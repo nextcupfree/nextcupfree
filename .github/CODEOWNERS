@@ -1,0 +1,8 @@
+# Every change needs approval from the maintainers team.
+# Create the team `maintainers` in the `nextcupfree` GitHub organization.
+* @nextcupfree/maintainers
+
+# Extra-sensitive paths
+/.github/            @nextcupfree/maintainers
+/packages/protocol/  @nextcupfree/maintainers
+/packages/conformance/ @nextcupfree/maintainers

@@ -1,0 +1,9 @@
+{
+  "id": "coffee-classic",
+  "title": { "ru": "Классические чашки", "en": "Classic cups" },
+  "stamp": { "empty": "cup-empty.svg", "filled": "cup-filled.svg" },
+  "reward": "cup-reward.svg",
+  "preview": "preview.svg",
+  "license": "CC0-1.0",
+  "author": "nextcupfree"
+}
