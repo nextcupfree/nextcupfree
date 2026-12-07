@@ -1,0 +1,102 @@
+// Guest API: push subscription and consent, Guest code lookup, client attrs, data deletion.
+import type { App } from "../app.ts";
+import { registerChannel } from "../events/hub.ts";
+import { visibleAttrs } from "../models/attrs.ts";
+import { notFound } from "../platform/errors.ts";
+import { newId } from "../platform/ids.ts";
+import { logger } from "../platform/log.ts";
+import type { Attrs, CustomerRec, S } from "../store/store.ts";
+import { type GuestCaller, registerFor, type StaffCaller } from "./access.ts";
+import { patchScope } from "./attrs.ts";
+import { createCustomer, publishToGuest, publishToRegisters, recentRegisters } from "./customers.ts";
+import { issueToken, peekToken } from "./tokens.ts";
+import { cards, feedScan, guestCustomer, isPushReady, staffCustomer } from "./views.ts";
+
+const log = logger("guest");
+const guestCodeTtlMs = 5 * 60 * 1000;
+
+/** Runs a change and emits `customer.pushReady` for every Customer of the guest whose state flipped. */
+export function trackPushReady(app: App, guestId: string, change: () => void): void {
+  const before = new Map(app.store.customersOfGuest(guestId).map((c) => [c.id, isPushReady(app, c)]));
+  change();
+  for (const c of app.store.customersOfGuest(guestId)) {
+    const now = isPushReady(app, c);
+    if (before.get(c.id) === now) continue;
+    log.info("push-ready changed", { customerId: c.id, pushReady: now });
+    publishToRegisters(app, recentRegisters(app, c.id), "customer.pushReady", { customer: staffCustomer(app, c) });
+    publishToGuest(app, c.guestId, "customer.pushReady", { customer: guestCustomer(app, c) });
+  }
+}
+
+export function subscribePush(app: App, caller: GuestCaller, input: S["PushSubscriptionInput"]): S["GuestCards"] {
+  const consent = input.consent;
+  const customer = consent && app.store.customerOf(caller.guest.id, consent.businessId);
+  if (consent && !customer) throw notFound("customer of this business");
+  trackPushReady(app, caller.guest.id, () => {
+    caller.device.push = structuredClone(input.subscription);
+    if (customer && consent) customer.consent = { textVersion: consent.textVersion, at: app.clock.now() };
+  });
+  log.info("push subscription saved", { deviceId: caller.device.id, consent: consent !== undefined });
+  return cards(app, caller.guest.id);
+}
+
+export function withdrawConsent(app: App, caller: GuestCaller, businessId: string): void {
+  const customer = app.store.customerOf(caller.guest.id, businessId);
+  if (!customer) throw notFound("customer of this business");
+  trackPushReady(app, caller.guest.id, () => {
+    delete customer.consent;
+  });
+  log.info("consent withdrawn", { customerId: customer.id });
+}
+
+export function guestCode(app: App, caller: GuestCaller): S["GuestCode"] {
+  const token = issueToken(app, "guest-code", guestCodeTtlMs, { guestId: caller.guest.id });
+  return { code: token.token, expiresAt: new Date(token.expiresAt).toISOString() };
+}
+
+/** Register lookup by Guest code; creates the Customer like a first scan when the guest has none here. */
+export function lookup(app: App, caller: StaffCaller, registerId: string, code: string): S["CustomerEntity"] {
+  const register = registerFor(app, caller, registerId);
+  const token = peekToken(app, code, ["guest-code"]);
+  const guest = token && app.store.guests.get(token.data["guestId"] ?? "");
+  if (!guest) throw notFound("guest code");
+  let customer = app.store.customerOf(guest.id, caller.business.id);
+  if (!customer) {
+    customer = createCustomer(app, guest.id, caller.business, register);
+    const now = app.clock.now();
+    const deviceId = app.store.devicesOfGuest(guest.id)[0]?.id ?? "";
+    const scan = { id: newId("scn"), businessId: caller.business.id, registerId: register.id, customerId: customer.id, deviceId, marker: customer.marker, scannedAt: now, createdAt: now };
+    app.store.scans.set(scan.id, scan);
+    app.hub.publish(registerChannel(register.id), "scan.created", feedScan(app, scan));
+    log.info("customer created by lookup", { customerId: customer.id, registerId: register.id });
+  }
+  customer.lastSeenAt = app.clock.now();
+  return staffCustomer(app, customer, caller.viewer);
+}
+
+export function patchClientAttrs(app: App, caller: GuestCaller, customerId: string, patch: unknown): Attrs {
+  const customer = app.store.customers.get(customerId);
+  if (!customer || customer.guestId !== caller.guest.id) throw notFound("customer");
+  patchScope(app, customer.businessId, "customer", customer.attrs, "guest", "client", patch);
+  return visibleAttrs(customer.attrs, "guest");
+}
+
+function dropCustomer(app: App, customer: CustomerRec): void {
+  for (const r of app.store.redemptions.values()) {
+    if (r.customerId !== customer.id || r.status !== "pending") continue;
+    r.status = "cancelled";
+    delete r.confirmToken;
+  }
+  for (const [id, s] of app.store.scans) if (s.customerId === customer.id) app.store.scans.delete(id);
+  app.store.customers.delete(customer.id);
+}
+
+/** Deletes the guest and everything personal; Operations stay in the businesses' logs. */
+export function deleteGuest(app: App, caller: GuestCaller): void {
+  const guestId = caller.guest.id;
+  const customers = app.store.customersOfGuest(guestId);
+  for (const c of customers) dropCustomer(app, c);
+  for (const d of app.store.devicesOfGuest(guestId)) app.store.devices.delete(d.token);
+  app.store.guests.delete(guestId);
+  log.info("guest deleted", { guestId, customers: customers.length });
+}

@@ -1,0 +1,187 @@
+// Redemptions (ADR-0002): staff request → Service notification with a one-time
+// confirmToken → the guest confirms within 5 minutes; counters change only then.
+import type { App } from "../app.ts";
+import { isDue, redemptionTtlMs } from "../models/redemption.ts";
+import { Failure, forbidden, invalid, notFound, unauthenticated } from "../platform/errors.ts";
+import type { Ctx } from "../platform/http.ts";
+import { newId, newToken } from "../platform/ids.ts";
+import { logger } from "../platform/log.ts";
+import { recordNotification } from "../push/outbox.ts";
+import type { RedemptionRec, S } from "../store/store.ts";
+import { customerFor, type GuestCaller, maybeGuest, maybeStaff, programFor, registerFor, type StaffCaller } from "./access.ts";
+import { applyOperation, balanceOf, publishToGuest, publishToRegisters } from "./customers.ts";
+import { guestCustomer, hasPushSubscription, isPushReady, operation, redemption as view, staffCustomer } from "./views.ts";
+
+const log = logger("redemption");
+const sweepMs = 1000;
+
+function emit(app: App, r: RedemptionRec, type: string, balance?: number): void {
+  const customer = app.store.customers.get(r.customerId);
+  if (!customer) return;
+  const extra = balance === undefined ? {} : { balance };
+  if (r.registerId) publishToRegisters(app, [r.registerId], type, { redemption: view(r), customer: staffCustomer(app, customer), ...extra });
+  publishToGuest(app, customer.guestId, type, { redemption: view(r), customer: guestCustomer(app, customer), ...extra });
+}
+
+function transition(r: RedemptionRec, to: RedemptionRec["status"]): void {
+  log.info("transition", { id: r.id, from: r.status, to });
+  r.status = to;
+  delete r.confirmToken;
+}
+
+/** Expires a pending redemption whose time is up (lazily and from the sweeper); emits once. */
+export function expireIfDue(app: App, r: RedemptionRec): void {
+  if (!isDue(r, app.clock.now())) return;
+  transition(r, "expired");
+  emit(app, r, "redemption.expired");
+}
+
+export function startSweeper(app: App): () => void {
+  const timer = setInterval(() => {
+    for (const r of app.store.redemptions.values()) {
+      if (!isDue(r, app.clock.now())) continue;
+      log.debug("sweeper expires", { id: r.id });
+      expireIfDue(app, r);
+    }
+  }, sweepMs);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
+function notify(app: App, r: RedemptionRec): void {
+  const program = app.store.programs.get(r.programId);
+  const reward = program?.rewards.find((x) => x.id === r.rewardId);
+  const title = reward?.attrs?.public?.["title"];
+  recordNotification(app, r.customerId, {
+    kind: "redemption.confirm",
+    title: "Подтвердите списание",
+    body: typeof title === "string" ? title : r.rewardId,
+    url: `/redemptions/${r.id}`,
+    businessId: r.businessId,
+    redemptionId: r.id,
+    confirmToken: r.confirmToken ?? "",
+  });
+}
+
+export function request(app: App, caller: StaffCaller, input: S["RedemptionRequestInput"]): S["RedemptionResult"] {
+  const businessId = caller.business.id;
+  const customer = customerFor(app, businessId, input.customerId);
+  const program = programFor(app, businessId, input.programId);
+  const register = input.registerId === undefined ? undefined : registerFor(app, caller, input.registerId);
+  const reward = program.rewards.find((r) => r.id === input.rewardId);
+  if (!reward) throw invalid("rewardId", `program has no reward ${input.rewardId}`);
+  if (!program.active) throw invalid("programId", "program is not active");
+
+  const balance = balanceOf(customer, program.id, reward.counter);
+  if (balance < reward.cost) throw new Failure("INSUFFICIENT_BALANCE", "balance is below the reward cost", { balance, cost: reward.cost });
+  if (!isPushReady(app, customer)) throw new Failure("PUSH_REQUIRED", "the customer is not push-ready");
+
+  for (const prev of app.store.redemptions.values()) {
+    if (prev.customerId !== customer.id || prev.programId !== program.id) continue;
+    expireIfDue(app, prev);
+    if (prev.status !== "pending") continue;
+    transition(prev, "cancelled");
+    emit(app, prev, "redemption.expired");
+  }
+
+  const now = app.clock.now();
+  const r: RedemptionRec = {
+    id: newId("rdm"),
+    businessId,
+    customerId: customer.id,
+    programId: program.id,
+    rewardId: reward.id,
+    counter: reward.counter,
+    cost: reward.cost,
+    status: "pending",
+    staffId: caller.staff.id,
+    ...(register ? { registerId: register.id } : {}),
+    requestedAt: now,
+    expiresAt: now + redemptionTtlMs,
+    confirmToken: newToken(24),
+  };
+  app.store.redemptions.set(r.id, r);
+  log.info("requested", { id: r.id, customerId: customer.id, rewardId: reward.id });
+  notify(app, r);
+  emit(app, r, "redemption.requested");
+  return { redemption: view(r) };
+}
+
+function pending(app: App, r: RedemptionRec): void {
+  expireIfDue(app, r);
+  if (r.status !== "pending") throw invalid("redemptionId", `redemption is ${r.status}`);
+}
+
+/** The guest of the Customer or staff of the business. */
+export function resend(app: App, ctx: Ctx, redemptionId: string): S["RedemptionResult"] {
+  const r = app.store.redemptions.get(redemptionId);
+  const staff = maybeStaff(ctx);
+  const guest = staff ? undefined : maybeGuest(ctx);
+  if (!staff && !guest) throw unauthenticated();
+  const customer = r && app.store.customers.get(r.customerId);
+  if (!r || !customer) throw notFound("redemption");
+  if (staff && r.businessId !== staff.business.id) throw notFound("redemption");
+  if (guest && customer.guestId !== guest.guest.id) throw notFound("redemption");
+  pending(app, r);
+  if (!hasPushSubscription(app, customer)) throw new Failure("PUSH_REQUIRED", "the customer has no Push subscription");
+  r.confirmToken = newToken(24);
+  log.info("resent", { id: r.id, by: staff ? "staff" : "guest" });
+  notify(app, r);
+  return { redemption: view(r) };
+}
+
+export function cancel(app: App, caller: StaffCaller, redemptionId: string): S["RedemptionResult"] {
+  const r = app.store.redemptions.get(redemptionId);
+  if (!r || r.businessId !== caller.business.id) throw notFound("redemption");
+  pending(app, r);
+  transition(r, "cancelled");
+  emit(app, r, "redemption.expired");
+  return { redemption: view(r) };
+}
+
+export function confirm(app: App, caller: GuestCaller, redemptionId: string, token: string): S["RedemptionResult"] {
+  const r = app.store.redemptions.get(redemptionId);
+  const customer = r && app.store.customers.get(r.customerId);
+  if (!r || !customer || customer.guestId !== caller.guest.id) throw notFound("redemption");
+  pending(app, r);
+  if (token !== r.confirmToken) {
+    log.warn("wrong confirm token", { id: r.id });
+    throw forbidden("wrong confirmation token");
+  }
+  const balance = balanceOf(customer, r.programId, r.counter);
+  if (balance < r.cost) throw new Failure("INSUFFICIENT_BALANCE", "balance is below the reward cost", { balance, cost: r.cost });
+  const applied = applyOperation(app, {
+    businessId: r.businessId,
+    customerId: customer.id,
+    programId: r.programId,
+    counter: r.counter,
+    kind: "redemption",
+    amount: -r.cost,
+    ...(r.staffId ? { staffId: r.staffId } : {}),
+    ...(r.registerId ? { registerId: r.registerId } : {}),
+  });
+  r.operationId = applied.op.id;
+  r.confirmedAt = app.clock.now();
+  transition(r, "confirmed");
+  emit(app, r, "redemption.confirmed", applied.balance);
+  return { redemption: view(r) };
+}
+
+export function adjust(app: App, caller: StaffCaller, input: S["OperationAdjustInput"]): S["AccrualResult"] {
+  const customer = customerFor(app, caller.business.id, input.customerId);
+  const program = programFor(app, caller.business.id, input.programId);
+  if (!program.counters[input.counter]) throw invalid("counter", `program has no counter ${input.counter}`);
+  const balance = balanceOf(customer, program.id, input.counter);
+  if (balance + input.amount < 0) throw new Failure("INSUFFICIENT_BALANCE", "the balance cannot become negative", { balance });
+  const applied = applyOperation(app, {
+    businessId: caller.business.id,
+    customerId: customer.id,
+    programId: program.id,
+    counter: input.counter,
+    kind: "adjustment",
+    amount: input.amount,
+    staffId: caller.staff.id,
+    reason: input.reason,
+  });
+  return { operation: operation(applied.op), balance: applied.balance };
+}

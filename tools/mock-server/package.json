@@ -1,7 +1,26 @@
 {
   "name": "@nextcupfree/mock-server",
-  "version": "0.0.0",
+  "version": "0.1.0-beta.1",
   "private": true,
   "license": "AGPL-3.0-only",
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "generate": "openapi-typescript ../../packages/protocol/openapi/openapi.yaml --no-default-non-nullable -o src/generated/schema.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@nextcupfree/protocol": "workspace:*",
+    "@simplewebauthn/server": "14.1.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
 }

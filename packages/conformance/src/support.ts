@@ -1,6 +1,6 @@
 // Shared helpers: per-actor cookie jars and a seeded world.
 import { type Client, createClient, ProtocolError, Transport } from "@nextcupfree/sdk";
-import type { ProgramConfig, RegisterEvent, TestBusiness } from "@nextcupfree/sdk";
+import type { GuestEvent, ProgramConfig, RegisterEvent, TestBusiness } from "@nextcupfree/sdk";
 
 export const serverUrl = (() => {
   const url = process.env.SERVER_URL;
@@ -136,17 +136,28 @@ export async function skipIfNotImplemented<T>(ctx: { skip: (note?: string) => ne
   }
 }
 
+/**
+ * Like protocolError, but skips the test when the server answers
+ * NOT_IMPLEMENTED instead of the expected refusal.
+ */
+export async function refusal(ctx: { skip: (note?: string) => never }, fn: () => Promise<unknown>): Promise<ProtocolError> {
+  const err = await protocolError(fn);
+  if (err.code === "NOT_IMPLEMENTED") ctx.skip(`not implemented by the server: ${String(err.details["operation"] ?? "operation")}`);
+  return err;
+}
+
 /** Lets a fresh stream subscribe before the first change. */
 export const settle = () => new Promise((r) => setTimeout(r, 300));
 
-/** Collects events of a register stream in the background. */
-export function listen(actor: Actor, registerId: string, lastEventId?: string) {
+type Stamped<E> = E & { at: number };
+
+/** Collects events of a stream in the background. */
+function collect<E extends { type: string; id: string }>(open: (signal: AbortSignal) => AsyncIterable<E>) {
   const ctrl = new AbortController();
-  const events: Array<RegisterEvent & { at: number }> = [];
+  const events: Array<Stamped<E>> = [];
   const waiters: Array<() => void> = [];
-  const opts = lastEventId === undefined ? { signal: ctrl.signal } : { signal: ctrl.signal, lastEventId };
   const done = (async () => {
-    for await (const ev of actor.client.registers.events(registerId, opts)) {
+    for await (const ev of open(ctrl.signal)) {
       events.push({ ...ev, at: performance.now() });
       for (const w of waiters.splice(0)) w();
     }
@@ -160,11 +171,11 @@ export function listen(actor: Actor, registerId: string, lastEventId?: string) {
       await done;
     },
     /** Waits until pred matches an event. */
-    async waitFor<T extends RegisterEvent>(pred: (ev: RegisterEvent) => ev is T, timeoutMs = 3000): Promise<T & { at: number }> {
+    async waitFor<T extends E>(pred: (ev: E) => ev is T, timeoutMs = 3000): Promise<Stamped<T>> {
       const deadline = performance.now() + timeoutMs;
       for (;;) {
         const hit = events.find((e) => pred(e));
-        if (hit) return hit as T & { at: number };
+        if (hit) return hit as Stamped<T>;
         const left = deadline - performance.now();
         if (left <= 0) throw new Error(`no matching event within ${timeoutMs} ms; got ${events.map((e) => e.type).join(", ")}`);
         await new Promise<void>((resolve) => {
@@ -176,3 +187,55 @@ export function listen(actor: Actor, registerId: string, lastEventId?: string) {
   };
 }
 
+/** Collects events of a register stream in the background. */
+export function listen(actor: Actor, registerId: string, lastEventId?: string) {
+  return collect<RegisterEvent>((signal) =>
+    actor.client.registers.events(registerId, lastEventId === undefined ? { signal } : { signal, lastEventId }),
+  );
+}
+
+/** Collects events of the guest stream in the background. */
+export function listenGuest(actor: Actor) {
+  return collect<GuestEvent>((signal) => actor.client.guest.events({ signal }));
+}
+
+/** Event type guard, e.g. `ofType("redemption.confirmed")`. */
+export function ofType<T extends string>(type: T) {
+  return <E extends { type: string }>(ev: E): ev is Extract<E, { type: T }> => ev.type === type;
+}
+
+/** Scans a register of business A and returns the guest's Customer id there. */
+export async function scanIn(b: TestBusiness, guest: Actor, location = 0): Promise<string> {
+  return (await guest.client.guest.scan({ registerCode: loc(b, location).registerCode })).customer.id;
+}
+
+/** Saves a Push subscription for the guest's device and the Marketing consent of one business. */
+export async function makePushReady(guest: Actor, businessId: string) {
+  return guest.client.guest.subscribePush({
+    subscription: {
+      endpoint: `https://push.example/${crypto.randomUUID()}`,
+      keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" },
+    },
+    consent: { businessId, textVersion: "conformance-1" },
+  });
+}
+
+/** The newest notification the server would have sent to a Customer. */
+export async function lastNotification(customerId: string) {
+  const { items } = await admin.client.testSupport.notifications({ customerId });
+  const n = items[0];
+  if (!n) throw new Error(`no notification for ${customerId}`);
+  return n;
+}
+
+/** The newest email of a kind the server would have sent to an address. */
+export async function lastEmail(to: string, kind: "sign-in" | "sign-up" | "invite" | "guest-recovery") {
+  const { items } = await admin.client.testSupport.emails({ to });
+  const e = items.find((x) => x.kind === kind);
+  if (!e) throw new Error(`no ${kind} email to ${to}`);
+  return e;
+}
+
+let emailSeq = 0;
+/** A fresh email address for one test. */
+export const freshEmail = (name: string) => `${name}.${Date.now().toString(36)}.${++emailSeq}@conformance.example`;

@@ -1,0 +1,205 @@
+// In-memory store: one map per kind. Everything lives in process memory.
+import type { components } from "../generated/schema.ts";
+import { logger } from "../platform/log.ts";
+
+const log = logger("store");
+
+export type S = components["schemas"];
+export type Scope = "client" | "staff" | "owner" | "public";
+export type ScopeData = Record<string, unknown>;
+export type Attrs = Partial<Record<Scope, ScopeData>>;
+
+export type PasskeyRec = {
+  id: string;
+  publicKey: Uint8Array;
+  counter: number;
+  transports?: string[];
+  name?: string;
+  createdAt: number;
+};
+
+export type BusinessRec = { id: string; name: string; plan: S["Plan"]; attrs: Attrs; createdAt: number };
+export type LocationRec = {
+  id: string;
+  businessId: string;
+  name: string;
+  address?: string;
+  timezone?: string;
+  attrs: Attrs;
+  createdAt: number;
+  archived: boolean;
+};
+export type RegisterRec = {
+  id: string;
+  businessId: string;
+  locationId: string;
+  name: string;
+  code: string;
+  attrs: Attrs;
+  createdAt: number;
+  archived: boolean;
+};
+export type StaffRec = {
+  id: string;
+  businessId: string;
+  role: "owner" | "cashier";
+  locationIds?: string[];
+  displayName: string;
+  email?: string;
+  attrs: Attrs;
+  createdAt: number;
+  passkeys: PasskeyRec[];
+};
+export type ProgramRec = {
+  id: string;
+  businessId: string;
+  mechanic: string;
+  assetPack?: string;
+  counters: Record<string, S["CounterConfig"]>;
+  rewards: S["Reward"][];
+  active: boolean;
+  locationIds?: string[];
+  attrs: Attrs;
+  createdAt: number;
+};
+export type GuestRec = { id: string; email?: string; passkeys: PasskeyRec[]; createdAt: number };
+export type PushSubscription = S["PushSubscriptionInput"]["subscription"];
+export type DeviceRec = { id: string; token: string; guestId: string; push?: PushSubscription; createdAt: number };
+export type CustomerRec = {
+  id: string;
+  businessId: string;
+  guestId: string;
+  marker: string;
+  attrs: Attrs;
+  consent?: { textVersion: string; at: number };
+  /** `{ [programId]: { [counter]: balance } }`; only counters with operations. */
+  balances: Record<string, Record<string, number>>;
+  createdAt: number;
+  lastSeenAt: number;
+};
+export type ScanRec = {
+  id: string;
+  businessId: string;
+  registerId: string;
+  customerId: string;
+  deviceId: string;
+  marker: string;
+  scannedAt: number;
+  createdAt: number;
+};
+export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment";
+export type OperationRec = {
+  id: string;
+  businessId: string;
+  customerId: string;
+  programId: string;
+  counter: string;
+  kind: OperationKind;
+  amount: number;
+  staffId?: string;
+  registerId?: string;
+  reason?: string;
+  createdAt: number;
+};
+export type RedemptionStatus = S["RedemptionStatus"];
+export type RedemptionRec = {
+  id: string;
+  businessId: string;
+  customerId: string;
+  programId: string;
+  rewardId: string;
+  counter: string;
+  cost: number;
+  status: RedemptionStatus;
+  staffId?: string;
+  registerId?: string;
+  operationId?: string;
+  requestedAt: number;
+  expiresAt: number;
+  confirmedAt?: number;
+  /** Current one-time token; replaced by resend, cleared when settled. */
+  confirmToken?: string;
+};
+export type SegmentRec = { id: string; businessId: string; name: string; query: S["Query"]; attrs: Attrs; createdAt: number };
+export type BroadcastRec = {
+  id: string;
+  businessId: string;
+  title: string;
+  body: string;
+  imageUrl?: string;
+  url?: string;
+  segmentId: string;
+  scheduledAt?: string;
+  status: S["BroadcastStatus"];
+  attrs: Attrs;
+  createdAt: number;
+};
+export type CustomRec = { id: string; businessId: string; kind: string; attrs: Attrs; createdAt: number; updatedAt: number };
+export type EntitySchemaRec = { businessId: string; kind: string; scopes: Partial<Record<Scope, Record<string, unknown>>>; updatedAt: number };
+export type SessionRec = { token: string; staffId: string; createdAt: number };
+export type TokenKind = "sign-in" | "sign-up" | "invite" | "invite-email" | "guest-recovery" | "install" | "guest-code";
+export type TokenRec = { token: string; kind: TokenKind; expiresAt: number; used: boolean; data: Record<string, string | undefined> };
+export type ChallengePurpose = "staff-register" | "staff-login" | "guest-register" | "guest-login";
+export type ChallengeRec = { id: string; challenge: string; purpose: ChallengePurpose; subjectId?: string; rpID: string; expiresAt: number };
+export type EmailKind = "sign-in" | "sign-up" | "invite" | "guest-recovery";
+export type EmailRec = { to: string; kind: EmailKind; token: string; sentAt: number };
+export type NotificationRec = { id: string; customerId?: string; payload: S["NotificationPayload"]; sentAt: number };
+
+export class Store {
+  businesses = new Map<string, BusinessRec>();
+  locations = new Map<string, LocationRec>();
+  registers = new Map<string, RegisterRec>();
+  staff = new Map<string, StaffRec>();
+  sessions = new Map<string, SessionRec>();
+  programs = new Map<string, ProgramRec>();
+  guests = new Map<string, GuestRec>();
+  /** By device token (the `ncf_device` cookie value). */
+  devices = new Map<string, DeviceRec>();
+  customers = new Map<string, CustomerRec>();
+  scans = new Map<string, ScanRec>();
+  operations = new Map<string, OperationRec>();
+  redemptions = new Map<string, RedemptionRec>();
+  segments = new Map<string, SegmentRec>();
+  broadcasts = new Map<string, BroadcastRec>();
+  custom = new Map<string, CustomRec>();
+  /** By `${businessId}:${kind}`. */
+  entitySchemas = new Map<string, EntitySchemaRec>();
+  tokens = new Map<string, TokenRec>();
+  challenges = new Map<string, ChallengeRec>();
+  emails: EmailRec[] = [];
+  notifications: NotificationRec[] = [];
+
+  reset(): void {
+    for (const value of Object.values(this)) {
+      if (value instanceof Map) value.clear();
+    }
+    this.emails = [];
+    this.notifications = [];
+    log.info("store reset");
+  }
+
+  customerOf(guestId: string, businessId: string): CustomerRec | undefined {
+    for (const c of this.customers.values()) if (c.guestId === guestId && c.businessId === businessId) return c;
+    return undefined;
+  }
+
+  customersOfGuest(guestId: string): CustomerRec[] {
+    return [...this.customers.values()].filter((c) => c.guestId === guestId);
+  }
+
+  devicesOfGuest(guestId: string): DeviceRec[] {
+    return [...this.devices.values()].filter((d) => d.guestId === guestId);
+  }
+
+  activeLocations(businessId: string): LocationRec[] {
+    return [...this.locations.values()].filter((l) => l.businessId === businessId && !l.archived);
+  }
+
+  activeRegisters(businessId: string): RegisterRec[] {
+    return [...this.registers.values()].filter((r) => r.businessId === businessId && !r.archived);
+  }
+
+  activePrograms(businessId: string): ProgramRec[] {
+    return [...this.programs.values()].filter((p) => p.businessId === businessId && p.active);
+  }
+}

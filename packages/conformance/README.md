@@ -1,6 +1,6 @@
 # @nextcupfree/conformance
 
-Protocol conformance suite. Checks core invariants through the SDK: only staff accrue, businesses are isolated, program limits hold under concurrency, retries are idempotent, events reach the register, the Origin check and rate limits apply, welcome Stamps go to a new Customer once, and with carry-over off the balance never exceeds the reward cost.
+Protocol conformance suite. Checks core invariants through the SDK: only staff accrue, businesses are isolated, program limits hold under concurrency, retries are idempotent, events reach the register and the guest, the Origin check and rate limits apply, welcome Stamps go to a new Customer once, with carry-over off the balance never exceeds the reward cost, and counters change on a redemption only after the guest confirms it.
 
 | Suite | Checks |
 |---|---|
@@ -11,11 +11,22 @@ Protocol conformance suite. Checks core invariants through the SDK: only staff a
 | `carry-over` | cap at the reward cost with `allowed`, `carryOver: true`, welcome counts, check order |
 | `events`, `feed` | register stream and Scan feed |
 | `origin`, `rate-limit` | Origin check and `RATE_LIMITED` |
+| `redemption` | request, one-time confirmation token, resend, cancel, 5-minute expiry, events, isolation |
+| `push` | push-ready needs a Push subscription and the Marketing consent; consent withdrawal |
+| `attrs` | read and write rights per scope and role, JSON Merge Patch, entity schemas, `attrs.maxBytes` |
+| `entities` | creatable and read-only kinds, isolation, Cashier rights, filters and cursor pages, archiving, `x-*` |
+| `quotas` | free plan `locations.max`, `registers.max`, `programs.max` |
+| `adjust` | `operation.adjust`: Owner only, no program limits, never below zero |
+| `auth` | sign-up and email links, single-use and 15-minute links, invites, logout, passkeys |
+| `guest` | cards, Guest code lookup, Install link, recovery by email and passkey with merging, data deletion |
 
-Operations a server answers with `NOT_IMPLEMENTED` can be wrapped in `skipIfNotImplemented(ctx, fn)` so the test is skipped instead of failed.
+Operations a server answers with `NOT_IMPLEMENTED` are wrapped in `skipIfNotImplemented(ctx, fn)` (or `refusal(ctx, fn)` for expected errors), so the test is skipped instead of failed.
+
+Passkeys are tested without a browser: `src/webauthn.ts` is a software authenticator (ES256 keys, `none` attestation) that answers `navigator.credentials.create()` and `get()` options.
 
 ```sh
 pnpm conformance --server http://127.0.0.1:8080
+pnpm conformance:mock          # against a fresh tools/mock-server; also runs in CI
 ```
 
 The server must be a test build: the suite resets data and moves the clock through `/_test/*`. The server URL must be an allowed `Origin`. Suites run one at a time because they share the server.

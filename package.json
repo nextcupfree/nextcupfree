@@ -12,6 +12,11 @@
     "lint": "pnpm -r --if-present run lint",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
-    "conformance": "pnpm --filter @nextcupfree/conformance run conformance"
+    "conformance": "pnpm --filter @nextcupfree/conformance run conformance",
+    "conformance:mock": "node scripts/conformance-mock.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
   }
 }

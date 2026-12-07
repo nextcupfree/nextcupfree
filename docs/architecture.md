@@ -106,6 +106,8 @@ SSE (`text/event-stream`):
 - **Unit**: Vitest.
 - **E2E**: Playwright против `tools/mock-server` (сценарии скан → начисление → push-ready → списание → подтверждение).
 - **Conformance**: `pnpm conformance --server <url>`, прогоняется против mock-сервера в CI и против приватного сервера локально.
+- **Mock-сервер** (`tools/mock-server`) реализует протокол v0.1 в памяти, кроме `/query`, `/export` и `broadcast.send` (отвечают 501 `NOT_IMPLEMENTED`). Запуск: `pnpm --filter @nextcupfree/mock-server start` (по умолчанию `http://127.0.0.1:4010`). `pnpm conformance:mock` поднимает свежий mock на свободном порту и прогоняет на нём conformance; этот же шаг выполняется в CI.
+- Push в mock-сервере не доставляется, а записывается: страница `/_dev/push` показывает уведомления, ссылка «Tap» открывает клиентское приложение, как нажатие на уведомление. Письма (вход, приглашения, восстановление) доступны через `/api/v1/_test/emails`.
 
 ## Деплой и безопасность
 
