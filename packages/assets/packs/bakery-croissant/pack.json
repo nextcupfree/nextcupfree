@@ -1,0 +1,9 @@
+{
+  "id": "bakery-croissant",
+  "title": { "ru": "Круассаны", "en": "Croissants" },
+  "stamp": { "empty": "croissant-empty.svg", "filled": "croissant-filled.svg" },
+  "reward": "croissant-reward.svg",
+  "preview": "preview.svg",
+  "license": "CC0-1.0",
+  "author": "nextcupfree"
+}

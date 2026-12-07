@@ -1,0 +1,58 @@
+.ncf-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ncf-space-2);
+  min-height: var(--ncf-touch-target);
+  padding: 0 var(--ncf-space-4);
+  border: 2px solid transparent;
+  border-radius: var(--ncf-radius-m);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--ncf-transition), opacity var(--ncf-transition);
+}
+
+.ncf-button--l {
+  min-height: 56px;
+  padding: 0 var(--ncf-space-5);
+  font-size: var(--ncf-font-size-l);
+}
+
+.ncf-button--full {
+  width: 100%;
+}
+
+.ncf-button--primary {
+  background: var(--ncf-color-accent);
+  color: var(--ncf-color-on-accent);
+}
+
+.ncf-button--secondary {
+  background: var(--ncf-color-surface);
+  border-color: var(--ncf-color-accent);
+  color: var(--ncf-color-text);
+}
+
+.ncf-button--ghost {
+  background: transparent;
+  color: var(--ncf-color-text);
+}
+
+.ncf-button--ghost:hover:not(:disabled) {
+  background: var(--ncf-color-surface-alt);
+}
+
+.ncf-button--danger {
+  background: var(--ncf-color-danger);
+  color: var(--ncf-color-surface);
+}
+
+.ncf-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.ncf-button[aria-busy="true"] {
+  cursor: progress;
+}

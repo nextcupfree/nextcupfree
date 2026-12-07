@@ -1,0 +1,33 @@
+.ncf-spinner-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ncf-spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ncf-spin 0.8s linear infinite;
+}
+
+.ncf-spinner-status--m .ncf-spinner {
+  width: 24px;
+  height: 24px;
+  border-width: 3px;
+}
+
+@keyframes ncf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ncf-spinner {
+    animation-duration: 2.4s;
+  }
+}

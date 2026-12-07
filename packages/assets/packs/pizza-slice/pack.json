@@ -1,0 +1,9 @@
+{
+  "id": "pizza-slice",
+  "title": { "ru": "Пицца", "en": "Pizza" },
+  "stamp": { "empty": "pizza-empty.svg", "filled": "pizza-filled.svg" },
+  "reward": "pizza-reward.svg",
+  "preview": "preview.svg",
+  "license": "CC0-1.0",
+  "author": "nextcupfree"
+}

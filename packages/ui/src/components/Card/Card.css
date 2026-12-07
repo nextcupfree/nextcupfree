@@ -1,0 +1,14 @@
+.ncf-card {
+  background: var(--ncf-color-surface);
+  border: 1px solid var(--ncf-color-border);
+  border-radius: var(--ncf-radius-l);
+  color: var(--ncf-color-text);
+}
+
+.ncf-card--pad-m {
+  padding: var(--ncf-space-4);
+}
+
+.ncf-card--pad-l {
+  padding: var(--ncf-space-5);
+}

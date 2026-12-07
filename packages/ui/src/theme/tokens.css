@@ -1,0 +1,94 @@
+/* Design tokens. Every component reads colors, spacing and type from these
+   custom properties; ThemeScope may override the accent with a brand color. */
+.ncf-root {
+  --ncf-color-bg: #f7f4f1;
+  --ncf-color-surface: #ffffff;
+  --ncf-color-surface-alt: #f1ece7;
+  --ncf-color-text: #1f1a17;
+  --ncf-color-text-muted: #5e5650;
+  --ncf-color-border: #d9d1ca;
+  --ncf-color-accent: #6b3e26;
+  --ncf-color-on-accent: #ffffff;
+  --ncf-color-success: #1e7a3d;
+  --ncf-color-warning: #8a5a00;
+  --ncf-color-danger: #b3261e;
+  --ncf-color-focus: #2563eb;
+
+  --ncf-radius-s: 6px;
+  --ncf-radius-m: 12px;
+  --ncf-radius-l: 20px;
+
+  --ncf-space-1: 4px;
+  --ncf-space-2: 8px;
+  --ncf-space-3: 12px;
+  --ncf-space-4: 16px;
+  --ncf-space-5: 24px;
+  --ncf-space-6: 32px;
+
+  --ncf-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ncf-font-size-s: 14px;
+  --ncf-font-size-m: 16px;
+  --ncf-font-size-l: 20px;
+  --ncf-font-size-xl: 28px;
+
+  --ncf-touch-target: 44px;
+  --ncf-transition: 120ms ease-out;
+
+  color-scheme: light;
+  background: var(--ncf-color-bg);
+  color: var(--ncf-color-text);
+  font-family: var(--ncf-font-family);
+  font-size: var(--ncf-font-size-m);
+  line-height: 1.4;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ncf-root:not([data-color-scheme="light"]) {
+    --ncf-color-bg: #141110;
+    --ncf-color-surface: #1f1b19;
+    --ncf-color-surface-alt: #2a2522;
+    --ncf-color-text: #f3eeea;
+    --ncf-color-text-muted: #b5aba3;
+    --ncf-color-border: #3d3632;
+    --ncf-color-accent: #d9a07a;
+    --ncf-color-on-accent: #1f1a17;
+    --ncf-color-success: #6fcf8e;
+    --ncf-color-warning: #f2c14e;
+    --ncf-color-danger: #f28b82;
+    --ncf-color-focus: #8ab4f8;
+    color-scheme: dark;
+  }
+}
+
+.ncf-root[data-color-scheme="dark"] {
+  --ncf-color-bg: #141110;
+  --ncf-color-surface: #1f1b19;
+  --ncf-color-surface-alt: #2a2522;
+  --ncf-color-text: #f3eeea;
+  --ncf-color-text-muted: #b5aba3;
+  --ncf-color-border: #3d3632;
+  --ncf-color-accent: #d9a07a;
+  --ncf-color-on-accent: #1f1a17;
+  --ncf-color-success: #6fcf8e;
+  --ncf-color-warning: #f2c14e;
+  --ncf-color-danger: #f28b82;
+  --ncf-color-focus: #8ab4f8;
+  color-scheme: dark;
+}
+
+.ncf-root *,
+.ncf-root *::before,
+.ncf-root *::after {
+  box-sizing: border-box;
+}
+
+.ncf-root :focus-visible {
+  outline: 3px solid var(--ncf-color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ncf-root {
+    --ncf-transition: 0s;
+  }
+}

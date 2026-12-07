@@ -1,0 +1,16 @@
+.ncf-guest-marker {
+  display: inline-block;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.ncf-guest-marker--m {
+  font-size: var(--ncf-font-size-l);
+}
+
+.ncf-guest-marker--xl {
+  font-size: 64px;
+  line-height: 1.1;
+}

@@ -1,0 +1,55 @@
+.ncf-stamps-editor__packs {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.ncf-stamps-editor__legend {
+  margin-bottom: var(--ncf-space-2);
+  padding: 0;
+  font-weight: 600;
+}
+
+.ncf-stamps-editor__pack-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--ncf-space-3);
+}
+
+.ncf-stamps-editor__pack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-2);
+  padding: var(--ncf-space-3);
+  border: 2px solid var(--ncf-color-border);
+  border-radius: var(--ncf-radius-m);
+  background: var(--ncf-color-surface);
+  cursor: pointer;
+}
+
+.ncf-stamps-editor__pack:has(input:checked) {
+  border-color: var(--ncf-color-accent);
+}
+
+.ncf-stamps-editor__pack input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ncf-stamps-editor__pack:has(input:focus-visible) {
+  outline: 3px solid var(--ncf-color-focus);
+  outline-offset: 2px;
+}
+
+.ncf-stamps-editor__preview {
+  width: 100%;
+  height: 40px;
+  object-fit: contain;
+}
+
+.ncf-stamps-editor__error {
+  margin: var(--ncf-space-2) 0 0;
+  color: var(--ncf-color-danger);
+  font-size: var(--ncf-font-size-s);
+}

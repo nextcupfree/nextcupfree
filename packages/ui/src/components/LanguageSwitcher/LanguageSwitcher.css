@@ -1,0 +1,24 @@
+.ncf-language-switcher {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--ncf-color-border);
+  border-radius: var(--ncf-radius-m);
+  background: var(--ncf-color-surface);
+}
+
+.ncf-language-switcher__option {
+  min-height: var(--ncf-touch-target);
+  padding: 0 var(--ncf-space-3);
+  border: none;
+  border-radius: calc(var(--ncf-radius-m) - 2px);
+  background: transparent;
+  color: var(--ncf-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ncf-language-switcher__option[aria-pressed="true"] {
+  background: var(--ncf-color-accent);
+  color: var(--ncf-color-on-accent);
+  font-weight: 600;
+}

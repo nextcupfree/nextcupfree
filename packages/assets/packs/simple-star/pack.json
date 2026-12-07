@@ -1,0 +1,9 @@
+{
+  "id": "simple-star",
+  "title": { "ru": "Звёзды", "en": "Stars" },
+  "stamp": { "empty": "star-empty.svg", "filled": "star-filled.svg" },
+  "reward": "star-reward.svg",
+  "preview": "preview.svg",
+  "license": "CC0-1.0",
+  "author": "nextcupfree"
+}
