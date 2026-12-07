@@ -18,6 +18,10 @@ describe("allowed origins", () => {
     expect(() => checkOrigin(mutation("http://localhost:5173"), cookies, app.allowedOrigins())).not.toThrow();
   });
 
+  it("allows the admin app origin for cookie-authenticated mutations", () => {
+    expect(() => checkOrigin(mutation("http://localhost:5174"), cookies, app.allowedOrigins())).not.toThrow();
+  });
+
   it("allows a configured guest app URL", () => {
     const custom = new App(loadConfig({ MOCK_GUEST_APP_URL: "http://192.168.1.5:5173/" }));
     custom.listening(4010);

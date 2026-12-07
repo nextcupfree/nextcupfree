@@ -1262,6 +1262,8 @@ export interface components {
             amount: number;
             staffId?: components["schemas"]["Id"];
             registerId?: components["schemas"]["Id"];
+            /** @description Reason of a manual adjustment; present only on kind `adjustment`. */
+            reason?: string;
             createdAt: components["schemas"]["Timestamp"];
         };
         AccrualResult: {

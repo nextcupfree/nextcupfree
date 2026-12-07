@@ -8,9 +8,9 @@ export type Config = {
   origins: string[];
   /** Serve `/api/v1/_test/*` and the dev panel. */
   testSupport: boolean;
-  /** Guest app origin used by the dev panel links (simulated notification clicks). */
+  /** Guest app origin: allowed `Origin`, base of the dev panel links (notification taps, recovery emails). */
   guestAppUrl: string;
-  /** Admin app origin used in staff invite links. */
+  /** Admin app origin: allowed `Origin`, base of staff invite links and of the emails dev panel links. */
   adminAppUrl: string;
 };
 
@@ -26,6 +26,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .filter(Boolean),
     testSupport: env["MOCK_TEST_SUPPORT"] !== "0",
     guestAppUrl: (env["MOCK_GUEST_APP_URL"] ?? "http://localhost:5173").replace(/\/+$/, ""),
-    adminAppUrl: (env["MOCK_ADMIN_APP_URL"] ?? "https://admin.nextcupfree.com").replace(/\/+$/, ""),
+    adminAppUrl: (env["MOCK_ADMIN_APP_URL"] ?? "http://localhost:5174").replace(/\/+$/, ""),
   };
 }
