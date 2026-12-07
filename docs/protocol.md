@@ -2,13 +2,14 @@
 
 # Протокол v0.1 — черновик
 
-> **Статус: черновик.** Транспорт и детали зависят от «особого» сервера, который ещё не описан. Формальная спецификация появится в `packages/protocol` (OpenAPI + JSON Schema). Этот документ задаёт смысл протокола.
+> **Статус: черновик v0.1.** Транспорт закреплён: REST + SSE. Формальная спецификация первого сценария (скан, лента кассы, начисление) — в [`packages/protocol/openapi/openapi.yaml`](../packages/protocol/openapi/openapi.yaml), остальные части переносятся туда по мере реализации. Этот документ задаёт смысл протокола.
 
 ## Общее
 
 - Базовый адрес: `/api/v1` на `nextcupfree.com` (гость) и `admin.nextcupfree.com` (сотрудники).
 - JSON, UTF-8. Время — ISO 8601 UTC. Идентификаторы — непрозрачные строки.
-- Все изменения принимают заголовок `Idempotency-Key`: повтор с тем же ключом не создаёт вторую операцию.
+- Все изменения принимают заголовок `Idempotency-Key`: повтор с тем же ключом и тем же телом возвращает сохранённый ответ и не создаёт вторую операцию. Тот же ключ с другим телом — `VALIDATION_FAILED`. Сохраняются только успешные ответы, ключ действует 24 часа.
+- Изменяющие запросы с cookie должны приходить с разрешённым заголовком `Origin`, иначе — `FORBIDDEN`.
 - Ошибки: `{ "error": { "code": "INSUFFICIENT_BALANCE", "message": "...", "details": {...} } }`.
 
 ### Коды ошибок ядра
@@ -19,11 +20,12 @@
 | `NOT_FOUND` | сущность не найдена или принадлежит другому бизнесу |
 | `VALIDATION_FAILED` | тело не прошло проверку, в том числе по зарегистрированной JSON Schema |
 | `INSUFFICIENT_BALANCE` | на счётчике меньше, чем стоит награда |
-| `LIMIT_EXCEEDED` | нарушен `maxPerOperation`, `maxPerDay` или `cooldownMinutes` программы |
+| `LIMIT_EXCEEDED` | нарушен `maxPerOperation`, `maxPerDay` или `cooldownMinutes` программы; в `details` — `limit`, `allowed` и, если поможет ожидание, `retryAfterSeconds` |
 | `PUSH_REQUIRED` | для списания клиент должен быть push-ready |
 | `FEATURE_NOT_IN_PLAN` | функции нет в тарифе |
 | `QUOTA_EXCEEDED` | квота исчерпана |
 | `PROTOCOL_UNSUPPORTED` | версия фронтенда не поддерживается |
+| `RATE_LIMITED` | слишком частые запросы (HTTP 429, заголовок `Retry-After`, в `details` — `retryAfterSeconds`) |
 
 ## Метаданные
 
@@ -31,6 +33,8 @@
 ```json
 { "protocol": "0.1.0", "supports": ">=0.1.0 <0.2.0", "vapidPublicKey": "B...", "limits": { "queryMaxRows": 10000 } }
 ```
+
+`vapidPublicKey` есть, только когда на сервере настроены уведомления.
 
 ## Attrs и права
 
@@ -109,7 +113,7 @@ DELETE /entities/{kind}/{id}
 
 | Команда | Кто | Что делает |
 |---|---|---|
-| `accrual.create` `{customerId, programId, counter, amount}` | Cashier, Owner | начисление с проверкой лимитов. Создаёт Operation |
+| `accrual.create` `{customerId, programId, counter, amount, registerId?}` | Cashier, Owner | начисление с проверкой лимитов. Создаёт Operation. Если указан `registerId`, касса получает событие `accrual.created` |
 | `redemption.request` `{customerId, programId, rewardId}` | Cashier, Owner | проверяет баланс и push-ready. Создаёт Redemption `pending` и отправляет служебное уведомление |
 | `redemption.resend` `{redemptionId}` | гость, Cashier | повторно отправляет уведомление |
 | `redemption.cancel` `{redemptionId}` | Cashier, Owner | отменяет ожидающее списание |
@@ -151,9 +155,13 @@ POST /auth/logout
 ```
 GET  /registers/{id}/events     SSE: scan.created, customer.pushReady, accrual.created,
                                       redemption.requested, redemption.confirmed, redemption.expired
-GET  /registers/{id}/scans?since=…   лента за последние N минут
+GET  /registers/{id}/scans?since=…   лента за последние 30 минут
 POST /registers/{id}/lookup     { guestCode } → customer   (запасной способ, камера)
 ```
+
+- **Повторный скан.** Если то же устройство сканирует ту же кассу в течение 60 секунд, новый скан не создаётся: у существующего обновляется `scannedAt`, и событие `scan.created` приходит снова с тем же `id`.
+- **Доставка событий** — «хотя бы один раз». После переподключения с `Last-Event-ID` сервер может повторить события, поэтому клиент отбрасывает повторы по `id` события. Каждые 15 секунд сервер шлёт строку-комментарий `: ping`.
+- **Guest marker** постоянный у клиента. Сервер старается не выдавать знак, который уже есть в ленте этой кассы за последние 30 минут.
 
 ## Последовательность списания
 
@@ -214,6 +222,23 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | `broadcasts.perCustomerPerYear` | 1 |
 | `broadcasts.perCustomerPerWeek` (жёсткий предел для всех тарифов) | 2 |
 | `attrs.maxBytes` | 4096 |
+
+## Лимиты программы
+
+- `maxPerOperation` — сколько единиц можно начислить за одну операцию.
+- `maxPerDay` — сколько можно начислить клиенту за любые **скользящие 24 часа** (часового пояса у бизнеса пока нет).
+- `cooldownMinutes` — сколько минут должно пройти между двумя начислениями; `0` — без ограничения.
+
+## Тестовое расширение
+
+Пути `/_test/*` есть **только в тестовых сборках** сервера и mock-сервера и никогда не доступны в продакшене. Ими пользуются тесты на соответствие протоколу:
+
+| Путь | Что делает |
+|---|---|
+| `POST /_test/reset` | удаляет все данные и сбрасывает сдвиг времени |
+| `POST /_test/businesses` | создаёт бизнес с точками, кассами и программой |
+| `POST /_test/staff-sessions` | создаёт сотрудника и выдаёт ему сессию (cookie) |
+| `POST /_test/clock` | сдвигает время сервера, чтобы проверять лимиты |
 
 ## См. также
 
