@@ -371,6 +371,7 @@ components:
         - QUOTA_EXCEEDED
         - PROTOCOL_UNSUPPORTED
         - RATE_LIMITED
+        - INTERNAL
     Error:
       type: object
       required: [error]

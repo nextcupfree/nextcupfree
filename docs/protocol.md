@@ -26,6 +26,7 @@
 | `QUOTA_EXCEEDED` | квота исчерпана |
 | `PROTOCOL_UNSUPPORTED` | версия фронтенда не поддерживается |
 | `RATE_LIMITED` | слишком частые запросы (HTTP 429, заголовок `Retry-After`, в `details` — `retryAfterSeconds`) |
+| `INTERNAL` | сбой на сервере (HTTP 5xx); подробности только в логах сервера, запрос можно повторить с тем же `Idempotency-Key` |
 
 ## Метаданные
 
