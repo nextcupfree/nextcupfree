@@ -1,0 +1,12 @@
+import { PROTOCOL_VERSION } from "@nextcupfree/protocol";
+import { type Handlers, ok } from "../platform/http.ts";
+
+export const metaHandlers: Handlers = {
+  getMeta: ({ app }) =>
+    ok({
+      protocol: PROTOCOL_VERSION,
+      supports: `>=${PROTOCOL_VERSION} <0.2.0`,
+      vapidPublicKey: app.vapidPublicKey,
+      limits: { queryMaxRows: 10000 },
+    }),
+};

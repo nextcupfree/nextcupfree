@@ -1,0 +1,15 @@
+// All operation handlers, keyed by operationId.
+import type { Handlers } from "../platform/http.ts";
+import { commandHandlers } from "./commands.ts";
+import { guestHandlers } from "./guest.ts";
+import { metaHandlers } from "./meta.ts";
+import { registerHandlers } from "./registers.ts";
+import { testSupportHandlers } from "./test-support.ts";
+
+export const handlers: Handlers = {
+  ...metaHandlers,
+  ...testSupportHandlers,
+  ...guestHandlers,
+  ...registerHandlers,
+  ...commandHandlers,
+};

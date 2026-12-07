@@ -1,0 +1,25 @@
+// Cookie parsing and Set-Cookie building for the device and staff cookies.
+
+export const deviceCookie = "ncf_device";
+export const staffCookie = "ncf_staff";
+
+const deviceMaxAge = 400 * 24 * 3600;
+
+export function parseCookies(header: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of (header ?? "").split(";")) {
+    const eq = part.indexOf("=");
+    if (eq <= 0) continue;
+    out[part.slice(0, eq).trim()] = decodeURIComponent(part.slice(eq + 1).trim());
+  }
+  return out;
+}
+
+export function setCookie(name: string, value: string, secure: boolean): string {
+  const maxAge = name === deviceCookie ? `; Max-Age=${deviceMaxAge}` : "";
+  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax${maxAge}${secure ? "; Secure" : ""}`;
+}
+
+export function clearCookie(name: string, secure: boolean): string {
+  return `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? "; Secure" : ""}`;
+}
