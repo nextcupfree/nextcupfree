@@ -1,0 +1,13 @@
+.ncf-recovery__subtitle {
+  margin: 0;
+  font-size: var(--ncf-font-size-m);
+}
+
+.ncf-recovery__methods {
+  margin: 0;
+  padding-left: var(--ncf-space-4);
+}
+
+.ncf-recovery__form {
+  width: 100%;
+}

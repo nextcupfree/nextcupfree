@@ -1,7 +1,7 @@
 import { resolveMechanic } from "@nextcupfree/mechanics";
 import { Card, GuestMarker, Notice, Spinner, Stack, useT } from "@nextcupfree/ui";
 import { useEffect, useMemo } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useCards, useCardsActions } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { InstallAppButton, useClaimInstall } from "../install/index.ts";
@@ -26,6 +26,7 @@ export function MyCardsPage() {
   const list = useMemo(() => Object.values(cards).sort(byLastSeen), [cards]);
   const nudge = useRecoveryNudge(list);
   const claim = useClaimInstall();
+  const deleted = (useLocation().state as { deleted?: boolean } | null)?.deleted === true;
 
   // Wait for an Install link claim: a cards request sent before it would see no guest.
   useEffect(() => {
@@ -35,6 +36,7 @@ export function MyCardsPage() {
   return (
     <Stack gap={4}>
       <h1>{t("myCards.title")}</h1>
+      {deleted ? <Notice tone="success">{t("myCards.deleted")}</Notice> : null}
       {claim === "claiming" ? <Spinner label={t("myCards.claiming")} /> : null}
       {claim === "failed" ? <Notice tone="warning">{t("myCards.claimFailed")}</Notice> : null}
       {nudge ? (

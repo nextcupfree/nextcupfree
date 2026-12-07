@@ -108,7 +108,8 @@ function PushFailure({ error }: { error: unknown }) {
   return <ErrorNotice error={error} />;
 }
 
-function ConsentSwitch({ card }: { card: GuestCard }) {
+/** Marketing consent of one Business with a confirmed withdrawal; also used in settings. */
+export function ConsentSwitch({ card }: { card: GuestCard }) {
   const t = useT(pushMessages);
   const sdk = useSdk();
   const { refresh } = useCardsActions();

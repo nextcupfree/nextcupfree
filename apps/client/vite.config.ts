@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { operator, operatorPlaceholders } from "./src/features/privacy/operator.ts";
 
 /** Mock server (or any protocol server) the dev server proxies `/api` and `/_dev` to. */
 const apiTarget = process.env["MOCK_URL"] ?? "http://127.0.0.1:4010";
@@ -46,8 +47,21 @@ function devServiceWorker(): Plugin {
   };
 }
 
+/** Release builds (`REQUIRE_OPERATOR=1`) must not ship a privacy policy without operator details. */
+function requireOperator(): Plugin {
+  return {
+    name: "ncf-require-operator",
+    apply: "build",
+    buildStart() {
+      if (process.env["REQUIRE_OPERATOR"] !== "1") return;
+      const missing = operatorPlaceholders(operator);
+      if (missing.length > 0) this.error(`privacy policy operator details are placeholders: ${missing.join(", ")} (src/features/privacy/operator.ts)`);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), cspMeta(), devServiceWorker()],
+  plugins: [react(), cspMeta(), devServiceWorker(), requireOperator()],
   define: {
     __CACHE_VERSION__: JSON.stringify("dev"),
   },

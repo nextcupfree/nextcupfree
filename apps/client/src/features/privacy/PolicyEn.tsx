@@ -1,0 +1,39 @@
+import type { OperatorDetails } from "./PolicyPage.tsx";
+
+/** Privacy policy, English translation. The Russian text prevails. */
+export function PolicyEn({ operator }: { operator: OperatorDetails }) {
+  return (
+    <>
+      <p>Effective from {operator.effectiveDate}. This is a translation; the Russian version prevails.</p>
+      <h2>Who processes the data</h2>
+      <p>
+        The personal data operator is {operator.name} ({operator.registration}), address: {operator.address}. Questions and data requests: {operator.contactEmail}.
+      </p>
+      <h2>What we store</h2>
+      <ul>
+        <li>A random device identifier in a cookie, to recognise your cards. The cookie lasts up to 400 days.</li>
+        <li>Your cards at businesses: guest number, stamps and the history of earning and redeeming them.</li>
+        <li>Your notification subscription, if you turned notifications on: the address your browser issued for delivering them.</li>
+        <li>Consents to receive offers and news: the business, the consent text version and when you gave or withdrew it.</li>
+        <li>Recovery methods, if you added them: the passkey public key and the email.</li>
+      </ul>
+      <h2>What we do not ask</h2>
+      <p>We do not ask for your name, phone number or date of birth, and we do not use geolocation. The email is used only to restore cards, and only if you enter it yourself.</p>
+      <h2>Why</h2>
+      <p>To add stamps, confirm reward redemptions through a notification, restore cards and, with your consent, send offers from businesses.</p>
+      <h2>Where the data is stored</h2>
+      <p>
+        The data is stored on servers in Russia. Notifications are delivered by your browser's notification service (for example Apple, Google or Mozilla), which receives only the
+        encrypted notification content.
+      </p>
+      <h2>How long we keep it</h2>
+      <p>While you use your cards or until you delete your data. After deletion, operations stay in business reports without any link to you.</p>
+      <h2>Your rights</h2>
+      <ul>
+        <li>Withdraw consent to offers from a business — on the card or in settings.</li>
+        <li>Delete all data — the “Delete my data” button in settings. Stamps cannot be restored afterwards.</li>
+        <li>Request information about your data or its correction — at {operator.contactEmail}.</li>
+      </ul>
+    </>
+  );
+}
