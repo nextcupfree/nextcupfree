@@ -66,10 +66,15 @@ export function useRegisterFeed(registerId: string): RegisterFeed {
   useEffect(() => {
     if (!visible) return undefined;
     const controller = new AbortController();
-    dispatch({ type: "connection", connection: "live" });
+    dispatch({ type: "connection", connection: "connecting" });
+    const onConnection = (state: "open" | "reconnecting") => {
+      if (controller.signal.aborted) return;
+      if (import.meta.env.DEV) console.info("[admin] register events", state);
+      dispatch({ type: "connection", connection: state === "open" ? "live" : "reconnecting" });
+    };
     const run = async () => {
       try {
-        for await (const event of sdk.registers.events(registerId, { signal: controller.signal })) {
+        for await (const event of sdk.registers.events(registerId, { signal: controller.signal, onConnection })) {
           for (const action of eventActions(event)) dispatch(action);
         }
       } catch (error) {

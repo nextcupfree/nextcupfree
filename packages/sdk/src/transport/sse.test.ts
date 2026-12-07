@@ -50,6 +50,14 @@ describe("subscribe", () => {
     expect(header(f.calls[1], "Last-Event-ID")).toBe("8");
   });
 
+  it("reports when the stream is open and when it reconnects", async () => {
+    const states: string[] = [];
+    const f = fakeFetch([new TypeError("offline"), sse(["id: 1\nevent: a\ndata: 1\n\n"]), sse(["id: 2\nevent: a\ndata: 2\n\n"])]);
+    const evs = await take(subscribe(url, { fetch: f.fetch, reconnectDelayMs: 0, onConnection: (state) => states.push(state) }), 2);
+    expect(evs.map((e) => e.id)).toEqual(["1", "2"]);
+    expect(states).toEqual(["reconnecting", "open", "reconnecting", "open"]);
+  });
+
   it("stops on a protocol error without reconnecting", async () => {
     const f = fakeFetch([json(403, { error: { code: "FORBIDDEN", message: "no" } })]);
     const err = await take(subscribe(url, { fetch: f.fetch, reconnectDelayMs: 0 }), 1).catch((e: unknown) => e);

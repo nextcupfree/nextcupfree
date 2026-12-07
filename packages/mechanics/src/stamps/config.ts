@@ -119,3 +119,15 @@ export function validateStampsConfig(config: StampsConfig): ConfigErrors {
   if (!Number.isInteger(config.cooldownMinutes) || config.cooldownMinutes < 0) errors.cooldownMinutes = "error.nonNegative";
   return errors;
 }
+
+const counterFields = new Set<StampsConfigField>(["welcome", "maxPerOperation", "maxPerDay", "cooldownMinutes"]);
+
+/** Editor field of a server `VALIDATION_FAILED` path; only the counter and the Reward this editor owns map. */
+export function stampsProtocolField(path: string, program: ProgramLike): StampsConfigField | undefined {
+  if (path === "assetPack") return "assetPack";
+  const counter = /^counters\.stamps\.([A-Za-z]+)$/.exec(path)?.[1];
+  if (counter !== undefined) return counterFields.has(counter as StampsConfigField) ? (counter as StampsConfigField) : undefined;
+  const reward = /^rewards\.(\d+)\.(cost|attrs)(?:\.|$)/.exec(path);
+  if (!reward || program.rewards[Number(reward[1])] !== firstStampsReward(program)) return undefined;
+  return reward[2] === "cost" ? "reward.cost" : "reward.title";
+}

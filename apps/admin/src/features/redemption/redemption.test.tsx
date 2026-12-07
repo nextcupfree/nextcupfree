@@ -54,7 +54,7 @@ describe("Customer panel: redemption", () => {
   });
 
   it("sends the notification again without extending the time", async () => {
-    const pending = redemption();
+    const pending = redemption({ expiresAt: new Date(Date.now() + 125_000).toISOString() });
     const server = panelServer(full(), {
       "GET /entities/redemption": () => ({ body: { items: [pending] } }),
       "POST /commands/redemption.resend": () => ({ body: { redemption: pending } }),
@@ -64,6 +64,8 @@ describe("Customer panel: redemption", () => {
     expect(await screen.findByText("The notification was sent again.")).toBeTruthy();
     expect(server.find("POST /commands/redemption.resend")[0]?.body).toEqual({ redemptionId: "rdm_1" });
     expect(screen.getByText("Waiting for the guest to confirm…")).toBeTruthy();
+    // Still counting down to the original expiresAt (2:05 at the start), not a fresh 5 minutes.
+    expect(screen.getByText(/^2:0\d left$/)).toBeTruthy();
   });
 
   it("cancels a pending Redemption", async () => {

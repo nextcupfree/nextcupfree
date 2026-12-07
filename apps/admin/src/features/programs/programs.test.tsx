@@ -125,6 +125,27 @@ describe("ProgramEditorPage", () => {
     expect(server.find("DELETE /entities/program/prg_1")).toHaveLength(1);
   });
 
+  it.each([
+    ["counters.stamps.welcome", "Welcome stamps"],
+    ["rewards.0.cost", "Stamps needed for the reward"],
+  ])("marks the field the server refused (%s)", async (field, label) => {
+    const server = programServer({ "POST /entities/program": () => ({ status: 400, body: errorBody("VALIDATION_FAILED", { field }) }) });
+    await openNew(server);
+    await setRewardTitle("Кофе");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getByLabelText(label).getAttribute("aria-invalid")).toBe("true"));
+  });
+
+  it("marks the Location choice when the server refuses locationIds", async () => {
+    const server = programServer({ "POST /entities/program": () => ({ status: 400, body: errorBody("VALIDATION_FAILED", { field: "locationIds.0" }) }) });
+    await openNew(server);
+    await setRewardTitle("Кофе");
+    await userEvent.click(screen.getByRole("radio", { name: "Chosen locations" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Мира, 5" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Check the chosen locations.")).toBeTruthy();
+  });
+
   it("explains the plan limit of active Programs", async () => {
     const server = programServer({ "POST /entities/program": () => ({ status: 403, body: errorBody("QUOTA_EXCEEDED", { quota: "programs.max", limit: 1 }) }) });
     await openNew(server);

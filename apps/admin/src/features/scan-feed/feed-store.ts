@@ -12,7 +12,8 @@ export type FeedState = {
   /** Latest Redemption per Customer and Program (`redemptionKey`), any status. */
   redemptions: Record<string, Redemption>;
   /** The live event stream: running, or stopped after a fatal error. */
-  connection: "live" | "lost";
+  /** `lost`: the stream ended with a protocol error and is not retried. */
+  connection: "connecting" | "live" | "reconnecting" | "lost";
 };
 
 export type FeedAction =
@@ -23,7 +24,7 @@ export type FeedAction =
   | { type: "prune"; now: number }
   | { type: "connection"; connection: FeedState["connection"] };
 
-export const initialFeedState: FeedState = { scans: [], customers: {}, redemptions: {}, connection: "live" };
+export const initialFeedState: FeedState = { scans: [], customers: {}, redemptions: {}, connection: "connecting" };
 
 export function redemptionKey(customerId: string, programId: string): string {
   return `${customerId}:${programId}`;

@@ -103,6 +103,9 @@ function RegisterScreen({ info }: { info: RegisterInfo }) {
         <div>
           <h1>{register.name}</h1>
           {location ? <p className="ncf-muted">{location.name}</p> : null}
+          <span role="status" aria-label={t("connection.label")} className={`ncf-connection ncf-connection--${state.connection}`}>
+            {t(`connection.${state.connection}`)}
+          </span>
         </div>
         <Stack direction="row" gap={2} wrap>
           <Button variant="secondary" aria-expanded={lookingUp} onClick={() => setLookingUp((open) => !open)}>

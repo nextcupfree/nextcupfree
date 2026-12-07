@@ -69,6 +69,11 @@ export type MechanicDefinition<C> = {
   fromProgramConfig: (program: ProgramLike) => C;
   /** Writes the edited fields into `base` (or a new Program config), keeping everything else of `base`. */
   toProgramConfig: (config: C, base?: ProgramLike) => ProgramLike;
+  /**
+   * The editor field behind a `VALIDATION_FAILED` `details.field` path (e.g. `counters.stamps.welcome`)
+   * of the submitted `program`; `undefined` when the editor does not show that value.
+   */
+  protocolField: (path: string, program: ProgramLike) => string | undefined;
 };
 
 // Registry entries have different config types; `any` lets one map hold them

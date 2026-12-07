@@ -1,5 +1,5 @@
 import type { MechanicDefinition } from "../types.ts";
-import { defaultStampsConfig, fromProgramConfig, toProgramConfig, validateStampsConfig, type StampsConfig } from "./config.ts";
+import { defaultStampsConfig, fromProgramConfig, stampsProtocolField, toProgramConfig, validateStampsConfig, type StampsConfig } from "./config.ts";
 import { StampsAdminView } from "./StampsAdminView.tsx";
 import { StampsConfigEditor } from "./StampsConfigEditor.tsx";
 import { StampsGuestView } from "./StampsGuestView.tsx";
@@ -14,6 +14,7 @@ export const stamps: MechanicDefinition<StampsConfig> = {
   validateConfig: validateStampsConfig,
   fromProgramConfig,
   toProgramConfig,
+  protocolField: stampsProtocolField,
 };
 
 export { stampCard, stampsCounter, type StampCard, type StampCardReward } from "./card.ts";

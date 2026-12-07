@@ -15,9 +15,11 @@ export type LocationScopeProps = {
   value: string[] | undefined;
   onChange: (value: string[] | undefined) => void;
   disabled?: boolean;
+  /** Server-side refusal of the chosen Locations. */
+  error?: string | undefined;
 };
 
-export function LocationScope({ legend, locations, value, onChange, disabled = false }: LocationScopeProps) {
+export function LocationScope({ legend, locations, value, onChange, disabled = false, error }: LocationScopeProps) {
   const t = useT(messages);
   const name = useId();
   const toggle = (id: string, checked: boolean) => onChange(checked ? [...(value ?? []), id] : (value ?? []).filter((v) => v !== id));
@@ -43,6 +45,7 @@ export function LocationScope({ legend, locations, value, onChange, disabled = f
           {value.length === 0 ? <p className="ncf-field__error">{t("scope.none")}</p> : null}
         </div>
       ) : null}
+      {error ? <p className="ncf-field__error">{error}</p> : null}
     </fieldset>
   );
 }

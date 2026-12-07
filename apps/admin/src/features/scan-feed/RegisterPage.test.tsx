@@ -14,6 +14,7 @@ import {
   ownerSession,
   register,
   renderApp,
+  sseResponse,
   type Handler,
 } from "../../test-utils.tsx";
 
@@ -91,10 +92,17 @@ describe("RegisterPage", () => {
     expect(await screen.findByRole("link", { name: "Create a program" })).toBeTruthy();
   });
 
+  it("shows that live updates are on while the event stream is open", async () => {
+    const server = registerServer({ "GET /registers/reg_1/events": () => sseResponse([]) });
+    renderApp({ route: "/registers/reg_1", session: cashierSession(), server });
+    await waitFor(() => expect(screen.getByRole("status", { name: "Live updates" }).textContent).toBe("Live"));
+  });
+
   it("warns when live updates stop and reconnects on request", async () => {
     const server = registerServer();
     renderApp({ route: "/registers/reg_1", session: cashierSession(), server });
     await userEvent.click(await screen.findByRole("button", { name: "Reconnect" }));
+    expect(screen.getByRole("status", { name: "Live updates" }).textContent).not.toBe("Live");
     await waitFor(() => expect(server.find("GET /registers/reg_1/events")).toHaveLength(2));
   });
 

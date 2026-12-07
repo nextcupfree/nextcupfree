@@ -28,7 +28,7 @@ Request and response types come from the generated `operations`; `RegisterEvent`
 - Mutations send a fresh `Idempotency-Key`; retries after network errors or 5xx reuse it. Commands take `{ idempotencyKey }` as a second argument, so an app can repeat a call whose outcome is unknown (a "Retry" button) with the same key.
 - Error envelopes become `ProtocolError` with `code`, `status`, `details` and `requestId` (`X-Request-Id`). `LIMIT_EXCEEDED` carries `details.limit` (`maxPerOperation` | `carryOver` | `cooldownMinutes` | `maxPerDay`) and `details.allowed`.
 - `NOT_IMPLEMENTED` (HTTP 501) means the server does not implement the operation yet; it is not retried.
-- Event streams reconnect with `Last-Event-ID`.
+- Event streams reconnect with `Last-Event-ID`; `onConnection` reports `open` and `reconnecting` for a live indicator.
 - `testSupport.*` works only against test builds of a server.
 
 Types are generated with `pnpm --filter @nextcupfree/sdk generate` (root `openapi-typescript` with TypeScript 5.9, which it still needs). A test checks that every `operationId` of `openapi.yaml` has an SDK method.

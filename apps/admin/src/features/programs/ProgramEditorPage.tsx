@@ -1,11 +1,11 @@
-import { resolveMechanic } from "@nextcupfree/mechanics";
+import { resolveMechanic, type ConfigErrors, type ProgramLike } from "@nextcupfree/mechanics";
 import { Button, Card, Notice, Spinner, Stack, Switch, useT } from "@nextcupfree/ui";
 import { useCallback, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useConfirm } from "../../shared/ConfirmDialog.tsx";
 import { listAll } from "../../shared/entities.ts";
-import { detailNumber, protocolCode } from "../../shared/error-details.ts";
+import { detailNumber, detailString, protocolCode } from "../../shared/error-details.ts";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { errorCode } from "../../shared/errors.ts";
 import { LocationScope, scopeBody, scopePatch } from "../../shared/LocationScope.tsx";
@@ -49,19 +49,43 @@ function ProgramEditor({ program, locations }: EditorData) {
   const [saved, setSaved] = useState(false);
   const [tried, setTried] = useState(false);
 
+  // A VALIDATION_FAILED field of the last save, shown until that part of the form changes.
+  const [serverField, setServerField] = useState<{ config?: string; locations?: true } | null>(null);
+  const editConfig = (next: typeof config) => {
+    setConfig(next);
+    if (serverField?.config) setServerField(null);
+  };
+  const editScope = (next: string[] | undefined) => {
+    setScope(next);
+    if (serverField?.locations) setServerField(null);
+  };
+
   const errors = m.validateConfig(config);
+  const shownErrors: ConfigErrors = serverField?.config && !errors[serverField.config] ? { ...errors, [serverField.config]: "error.server" } : errors;
   const invalid = Object.keys(errors).length > 0 || (scope !== undefined && scope.length === 0);
   const preview = m.toProgramConfig(config);
   const previewCounter = mainCounter(preview) ?? "stamps";
 
-  const run = async <T,>(label: string, call: () => Promise<T>): Promise<T | undefined> => {
+  /** Which part of the form a VALIDATION_FAILED of `submitted` points at. */
+  const refusedField = (cause: unknown, submitted: ProgramLike | undefined) => {
+    const path = protocolCode(cause) === "VALIDATION_FAILED" ? detailString(cause, "field") : undefined;
+    if (!path) return null;
+    if (path === "locationIds" || path.startsWith("locationIds.")) return { locations: true as const };
+    const field = submitted ? m.protocolField(path, submitted) : undefined;
+    return field ? { config: field } : null;
+  };
+
+  const run = async <T,>(label: string, call: () => Promise<T>, submitted?: ProgramLike): Promise<T | undefined> => {
     setBusy(true);
     setError(null);
     setSaved(false);
+    setServerField(null);
     try {
       return await call();
     } catch (cause) {
-      if (import.meta.env.DEV) console.warn(`[admin] program ${label} failed`, errorCode(cause));
+      const refused = refusedField(cause, submitted);
+      if (import.meta.env.DEV) console.warn(`[admin] program ${label} failed`, errorCode(cause), refused);
+      setServerField(refused);
       setError(cause);
       return undefined;
     } finally {
@@ -74,13 +98,15 @@ function ProgramEditor({ program, locations }: EditorData) {
     setTried(true);
     if (invalid) return;
     if (!current) {
-      const created = await run("save", () => sdk.entities.create("program", { ...m.toProgramConfig(config), active, ...scopeBody(scope) }));
+      const program = m.toProgramConfig(config);
+      const created = await run("save", () => sdk.entities.create("program", { ...program, active, ...scopeBody(scope) }), program);
       if (created) void navigate(`/programs/${encodeURIComponent(created.id)}`, { replace: true });
       return;
     }
-    const { mechanic, assetPack, counters, rewards } = m.toProgramConfig(config, current);
+    const program = m.toProgramConfig(config, current);
+    const { mechanic, assetPack, counters, rewards } = program;
     const patch = { mechanic, ...(assetPack !== undefined ? { assetPack } : {}), counters, rewards, active, ...scopePatch(scope, current.locationIds, locations) };
-    const updated = await run("save", () => sdk.entities.update("program", current.id, patch));
+    const updated = await run("save", () => sdk.entities.update("program", current.id, patch), program);
     if (!updated) return;
     const next = updated as ProgramEntity;
     setCurrent(next);
@@ -103,9 +129,15 @@ function ProgramEditor({ program, locations }: EditorData) {
       <div className="ncf-program-editor">
         <form onSubmit={(event) => void save(event)} noValidate aria-label={current ? t("editor.editTitle") : t("editor.newTitle")}>
           <Stack gap={3}>
-            <m.ConfigEditor value={config} onChange={setConfig} errors={errors} />
+            <m.ConfigEditor value={config} onChange={editConfig} errors={shownErrors} />
             <Notice tone="info">{t("editor.restart")}</Notice>
-            <LocationScope legend={t("editor.where")} locations={locations} value={scope} onChange={setScope} />
+            <LocationScope
+              legend={t("editor.where")}
+              locations={locations}
+              value={scope}
+              onChange={editScope}
+              error={serverField?.locations ? t("editor.locationsInvalid") : undefined}
+            />
             <Switch label={t("editor.active")} hint={t("editor.activeHint")} checked={active} onChange={setActive} />
             {tried && invalid ? <Notice tone="warning">{t("editor.invalid")}</Notice> : null}
             {quotaLimit !== undefined ? <Notice tone="warning">{t("editor.quota", { limit: quotaLimit })}</Notice> : error ? <ErrorNotice error={error} /> : null}

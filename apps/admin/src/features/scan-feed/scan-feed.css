@@ -58,3 +58,27 @@
   flex: 1;
   min-width: 12rem;
 }
+
+.ncf-connection {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ncf-space-1);
+  font-size: var(--ncf-font-size-s);
+  color: var(--ncf-color-text-muted);
+}
+
+.ncf-connection::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ncf-connection--live {
+  color: var(--ncf-color-success);
+}
+
+.ncf-connection--lost {
+  color: var(--ncf-color-danger);
+}
