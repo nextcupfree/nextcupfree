@@ -53,3 +53,8 @@
   font-size: var(--ncf-font-size-s);
   font-weight: 600;
 }
+
+.ncf-guest-code__field {
+  flex: 1;
+  min-width: 12rem;
+}

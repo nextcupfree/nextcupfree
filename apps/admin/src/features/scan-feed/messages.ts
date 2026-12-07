@@ -3,6 +3,7 @@ import { defineMessages } from "@nextcupfree/ui";
 export const scanFeedMessages = defineMessages({
   ru: {
     "register.change": "Сменить кассу",
+    "register.guestCode": "Код гостя",
     "register.lost": "Нет обновлений в реальном времени.",
     "register.reconnect": "Подключиться снова",
     "feed.title": "Лента сканов",
@@ -19,6 +20,7 @@ export const scanFeedMessages = defineMessages({
   },
   en: {
     "register.change": "Change register",
+    "register.guestCode": "Guest code",
     "register.lost": "Live updates stopped.",
     "register.reconnect": "Reconnect",
     "feed.title": "Scan feed",

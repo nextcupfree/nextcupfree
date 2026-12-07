@@ -47,6 +47,11 @@ export type RequestOptions = {
   signal?: AbortSignal;
   /** Called with the response headers of a successful request. */
   onHeaders?: (headers: Headers) => void;
+  /**
+   * Idempotency-Key of a mutation. Default: a new key per call. Pass the same key to
+   * repeat a call whose outcome is unknown (e.g. a "Retry" after a network error).
+   */
+  idempotencyKey?: string;
 };
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -84,7 +89,7 @@ export class Transport {
       body = JSON.stringify(opts.body);
     }
     const mutation = method !== "GET";
-    if (mutation) headers["Idempotency-Key"] = this.newKey();
+    if (mutation) headers["Idempotency-Key"] = opts.idempotencyKey ?? this.newKey();
     // Reads are safe to retry too; the key makes mutation retries safe.
     let delay = this.retryDelayMs;
     for (let attempt = 0; ; attempt++) {

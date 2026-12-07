@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createClient } from "./index.ts";
-import { fakeFetch, json, sse } from "./transport/test-helpers.ts";
+import { fakeFetch, header, json, sse } from "./transport/test-helpers.ts";
 
 describe("createClient", () => {
   it("maps resources to protocol paths", async () => {
@@ -21,5 +21,14 @@ describe("createClient", () => {
       "http://s/api/v1/registers/reg_1/scans?since=t",
       "http://s/api/v1/registers/reg_1/events",
     ]);
+  });
+
+  it("passes a command's Idempotency-Key through", async () => {
+    const f = fakeFetch([json(200, {}), json(200, {})]);
+    const c = createClient({ baseUrl: "http://s/api/v1", fetch: f.fetch });
+    await c.commands.accrualCreate({ customerId: "cus_1", programId: "prg_1", counter: "stamps", amount: 1 }, { idempotencyKey: "key-1" });
+    await c.commands.accrualCreate({ customerId: "cus_1", programId: "prg_1", counter: "stamps", amount: 1 });
+    expect(header(f.calls[0], "Idempotency-Key")).toBe("key-1");
+    expect(header(f.calls[1], "Idempotency-Key")).not.toBe("key-1");
   });
 });

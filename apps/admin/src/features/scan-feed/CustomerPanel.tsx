@@ -1,7 +1,12 @@
 import { resolveMechanic } from "@nextcupfree/mechanics";
 import { Button, Card, GuestMarker, Stack, useT } from "@nextcupfree/ui";
 import type { Dispatch } from "react";
+import { AccrualButtons } from "../accrual/index.ts";
+import { AdjustmentForm } from "../adjustment/index.ts";
+import { useIsOwner } from "../../app/session.tsx";
+import { RedemptionBlock } from "../redemption/index.ts";
 import type { Customer, ProgramEntity, Redemption, Register } from "../../shared/types.ts";
+import { withBalance } from "./customer-update.ts";
 import type { FeedAction } from "./feed-store.ts";
 import { scanFeedMessages } from "./messages.ts";
 
@@ -16,8 +21,9 @@ export type CustomerPanelProps = {
 };
 
 /** The selected Customer: marker, push state and balance per Program, with the Cashier's actions. */
-export function CustomerPanel({ customer, programs, onClose }: CustomerPanelProps) {
+export function CustomerPanel({ customer, register, programs, redemptions, dispatch, onClose }: CustomerPanelProps) {
   const t = useT(scanFeedMessages);
+  const owner = useIsOwner();
   return (
     <Card className="ncf-customer-panel" aria-label={t("panel.title", { marker: customer.marker })} role="region">
       <Stack gap={3}>
@@ -33,9 +39,29 @@ export function CustomerPanel({ customer, programs, onClose }: CustomerPanelProp
           return (
             <Stack key={program.id} gap={2}>
               <AdminView program={program} balances={customer.balances[program.id] ?? {}} />
+              <AccrualButtons
+                customer={customer}
+                program={program}
+                registerId={register.id}
+                onAccrued={(counter, balance) => dispatch({ type: "customer", customer: withBalance(customer, program.id, counter, balance) })}
+              />
+              <RedemptionBlock
+                customer={customer}
+                program={program}
+                registerId={register.id}
+                redemption={redemptions[program.id]}
+                onRedemption={(redemption) => dispatch({ type: "redemption", redemption })}
+              />
             </Stack>
           );
         })}
+        {owner ? (
+          <AdjustmentForm
+            customer={customer}
+            programs={programs}
+            onAdjusted={(programId, counter, balance) => dispatch({ type: "customer", customer: withBalance(customer, programId, counter, balance) })}
+          />
+        ) : null}
       </Stack>
     </Card>
   );

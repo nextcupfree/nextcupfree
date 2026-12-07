@@ -16,3 +16,11 @@ export function rewardTitle(reward: Reward): string | undefined {
 export function mainCounter(program: Pick<ProgramEntity, "counters" | "rewards">): string | undefined {
   return program.rewards[0]?.counter ?? Object.keys(program.counters)[0];
 }
+
+/** Name to show for a Program: owner-set `attrs.public.title`, else the first Reward's title, else its id. */
+export function programLabel(program: ProgramEntity): string {
+  const title = program.attrs?.public?.["title"];
+  if (typeof title === "string" && title.trim() !== "") return title;
+  const reward = program.rewards[0];
+  return (reward && rewardTitle(reward)) ?? program.id;
+}

@@ -1,8 +1,9 @@
 import { Button, Notice, Spinner, Stack, useT } from "@nextcupfree/ui";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useIsOwner } from "../../app/session.tsx";
+import { GuestCodeLookup } from "../guest-code/index.ts";
 import { forgetRegister, rememberRegister } from "../../shared/current-register.ts";
 import { listAll } from "../../shared/entities.ts";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
@@ -59,6 +60,7 @@ function RegisterScreen({ info }: { info: RegisterInfo }) {
   const [search, setSearch] = useSearchParams();
   const selectedId = search.get("customer");
   const selected = selectedId ? state.customers[selectedId] : undefined;
+  const [lookingUp, setLookingUp] = useState(false);
 
   // A Customer opened by link (or found by Guest code elsewhere) may not be in the feed yet.
   useEffect(() => {
@@ -102,10 +104,26 @@ function RegisterScreen({ info }: { info: RegisterInfo }) {
           <h1>{register.name}</h1>
           {location ? <p className="ncf-muted">{location.name}</p> : null}
         </div>
-        <Button variant="ghost" onClick={changeRegister}>
-          {t("register.change")}
-        </Button>
+        <Stack direction="row" gap={2} wrap>
+          <Button variant="secondary" aria-expanded={lookingUp} onClick={() => setLookingUp((open) => !open)}>
+            {t("register.guestCode")}
+          </Button>
+          <Button variant="ghost" onClick={changeRegister}>
+            {t("register.change")}
+          </Button>
+        </Stack>
       </Stack>
+      {lookingUp ? (
+        <GuestCodeLookup
+          registerId={register.id}
+          onClose={() => setLookingUp(false)}
+          onFound={(customer) => {
+            dispatch({ type: "customer", customer });
+            setLookingUp(false);
+            select(customer.id);
+          }}
+        />
+      ) : null}
       {state.connection === "lost" ? (
         <Notice tone="warning">
           <Stack direction="row" gap={2} align="center" justify="between" wrap>

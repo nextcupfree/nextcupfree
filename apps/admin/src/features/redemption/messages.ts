@@ -1,0 +1,36 @@
+import { defineMessages } from "@nextcupfree/ui";
+
+export const redemptionMessages = defineMessages({
+  ru: {
+    "rewards.title": "Награды",
+    "reward.fallback": "Награда",
+    "reward.needMore": { one: "{reward}: нужна ещё {count} отметка", few: "{reward}: нужно ещё {count} отметки", many: "{reward}: нужно ещё {count} отметок", other: "{reward}: нужно ещё {count} отметки" },
+    "reward.redeem": "Списать на награду «{reward}»",
+    "reward.needPush": "Гость должен включить уведомления на своей карте — без них списание невозможно.",
+    "pending.title": "Ждём подтверждения гостя…",
+    "pending.text": "Гостю пришло уведомление «{reward}». Списание произойдёт, когда он его нажмёт.",
+    "pending.countdown": "Осталось {time}",
+    "pending.resend": "Отправить снова",
+    "pending.resent": "Уведомление отправлено снова.",
+    "pending.cancel": "Отменить",
+    "confirmed": "✅ Подтверждено — выдайте «{reward}».",
+    "expired": "Время вышло — гость не подтвердил списание.",
+    "cancelled": "Списание отменено.",
+  },
+  en: {
+    "rewards.title": "Rewards",
+    "reward.fallback": "Reward",
+    "reward.needMore": { one: "{reward}: {count} more stamp needed", other: "{reward}: {count} more stamps needed" },
+    "reward.redeem": "Redeem “{reward}”",
+    "reward.needPush": "The guest must turn on notifications on their card — a reward cannot be redeemed without them.",
+    "pending.title": "Waiting for the guest to confirm…",
+    "pending.text": "The guest got a notification for “{reward}”. The reward is redeemed when they tap it.",
+    "pending.countdown": "{time} left",
+    "pending.resend": "Send again",
+    "pending.resent": "The notification was sent again.",
+    "pending.cancel": "Cancel",
+    "confirmed": "✅ Confirmed — hand over “{reward}”.",
+    "expired": "Time is up — the guest did not confirm.",
+    "cancelled": "The redemption was cancelled.",
+  },
+});

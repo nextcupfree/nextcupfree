@@ -25,7 +25,7 @@ for await (const ev of api.registers.events(registerId)) {
 
 Request and response types come from the generated `operations`; `RegisterEvent` and `GuestEvent` are unions over the `x-events` of each stream.
 
-- Mutations send a fresh `Idempotency-Key`; retries after network errors or 5xx reuse it.
+- Mutations send a fresh `Idempotency-Key`; retries after network errors or 5xx reuse it. Commands take `{ idempotencyKey }` as a second argument, so an app can repeat a call whose outcome is unknown (a "Retry" button) with the same key.
 - Error envelopes become `ProtocolError` with `code`, `status`, `details` and `requestId` (`X-Request-Id`). `LIMIT_EXCEEDED` carries `details.limit` (`maxPerOperation` | `carryOver` | `cooldownMinutes` | `maxPerDay`) and `details.allowed`.
 - `NOT_IMPLEMENTED` (HTTP 501) means the server does not implement the operation yet; it is not retried.
 - Event streams reconnect with `Last-Event-ID`.
