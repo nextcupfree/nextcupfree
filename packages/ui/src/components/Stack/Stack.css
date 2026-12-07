@@ -1,0 +1,33 @@
+.ncf-stack {
+  display: flex;
+}
+
+.ncf-stack--column {
+  flex-direction: column;
+}
+
+.ncf-stack--row {
+  flex-direction: row;
+}
+
+.ncf-stack--wrap {
+  flex-wrap: wrap;
+}
+
+.ncf-stack--gap-0 { gap: 0; }
+.ncf-stack--gap-1 { gap: var(--ncf-space-1); }
+.ncf-stack--gap-2 { gap: var(--ncf-space-2); }
+.ncf-stack--gap-3 { gap: var(--ncf-space-3); }
+.ncf-stack--gap-4 { gap: var(--ncf-space-4); }
+.ncf-stack--gap-5 { gap: var(--ncf-space-5); }
+.ncf-stack--gap-6 { gap: var(--ncf-space-6); }
+
+.ncf-stack--align-start { align-items: flex-start; }
+.ncf-stack--align-center { align-items: center; }
+.ncf-stack--align-end { align-items: flex-end; }
+.ncf-stack--align-stretch { align-items: stretch; }
+
+.ncf-stack--justify-start { justify-content: flex-start; }
+.ncf-stack--justify-center { justify-content: center; }
+.ncf-stack--justify-end { justify-content: flex-end; }
+.ncf-stack--justify-between { justify-content: space-between; }

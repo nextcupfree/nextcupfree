@@ -1,0 +1,70 @@
+.ncf-switch-field {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ncf-space-3);
+}
+
+.ncf-switch-field__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-1);
+  padding-top: 10px;
+}
+
+.ncf-switch-field__label {
+  font-weight: 600;
+}
+
+.ncf-switch-field__hint {
+  color: var(--ncf-color-text-muted);
+  font-size: var(--ncf-font-size-s);
+}
+
+.ncf-switch {
+  position: relative;
+  flex: none;
+  width: 56px;
+  min-height: var(--ncf-touch-target);
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ncf-switch::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 52px;
+  height: 30px;
+  transform: translateY(-50%);
+  border-radius: 15px;
+  background: var(--ncf-color-border);
+  transition: background-color var(--ncf-transition);
+}
+
+.ncf-switch[aria-checked="true"]::before {
+  background: var(--ncf-color-accent);
+}
+
+.ncf-switch__thumb {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--ncf-color-surface);
+  transition: left var(--ncf-transition);
+}
+
+.ncf-switch[aria-checked="true"] .ncf-switch__thumb {
+  left: 25px;
+}
+
+.ncf-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

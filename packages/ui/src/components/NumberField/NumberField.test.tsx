@@ -1,0 +1,63 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { NumberField } from "./NumberField.tsx";
+
+function Controlled({ initial, integer, onChange }: { initial: number | undefined; integer?: boolean; onChange: (v: number | undefined) => void }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <NumberField
+      label="Cost"
+      value={value}
+      integer={integer ?? true}
+      onChange={(next) => {
+        setValue(next);
+        onChange(next);
+      }}
+    />
+  );
+}
+
+describe("NumberField", () => {
+  it("reports numbers and undefined when emptied", async () => {
+    const onChange = vi.fn();
+    render(<Controlled initial={6} onChange={onChange} />);
+    const input = screen.getByLabelText("Cost") as HTMLInputElement;
+    expect(input.value).toBe("6");
+    expect(input.getAttribute("inputmode")).toBe("numeric");
+    await userEvent.clear(input);
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+    await userEvent.type(input, "12");
+    expect(onChange).toHaveBeenLastCalledWith(12);
+  });
+
+  it("ignores characters that cannot form an integer", async () => {
+    const onChange = vi.fn();
+    render(<Controlled initial={undefined} onChange={onChange} />);
+    const input = screen.getByLabelText("Cost") as HTMLInputElement;
+    await userEvent.type(input, "1a.-5");
+    expect(input.value).toBe("15");
+    expect(onChange).toHaveBeenLastCalledWith(15);
+  });
+
+  it("accepts a decimal comma and keeps the raw text while typing", async () => {
+    const onChange = vi.fn();
+    render(<Controlled initial={undefined} integer={false} onChange={onChange} />);
+    const input = screen.getByLabelText("Cost") as HTMLInputElement;
+    await userEvent.type(input, "1,");
+    expect(input.value).toBe("1,");
+    expect(onChange).toHaveBeenLastCalledWith(1);
+    await userEvent.type(input, "5");
+    expect(input.value).toBe("1,5");
+    expect(onChange).toHaveBeenLastCalledWith(1.5);
+  });
+
+  it("shows a new value set from outside", () => {
+    const { rerender } = render(<NumberField label="Cost" value={3} onChange={() => {}} />);
+    rerender(<NumberField label="Cost" value={7} onChange={() => {}} error="Too big" />);
+    const input = screen.getByLabelText("Cost") as HTMLInputElement;
+    expect(input.value).toBe("7");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+  });
+});
