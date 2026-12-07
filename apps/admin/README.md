@@ -1,5 +1,62 @@
 # @nextcupfree/admin
 
-Owner & cashier PWA served at `admin.nextcupfree.com`: businesses, locations, registers, programs, register scan feed, accruals, redemptions, broadcasts, reports.
+Owner and Cashier PWA served at `admin.nextcupfree.com`: sign-in by email link or passkey, the Register page with the live Scan feed (accrual, redemption, Guest code lookup, Owner's balance correction), Business setup (Locations, Registers, QR printing), Programs, Cashier invites and the Operation log. Talks to the server only through `@nextcupfree/sdk` (`/api/v1`, same origin).
+
+## Run against the mock server
+
+```sh
+pnpm --filter @nextcupfree/mock-server start   # http://127.0.0.1:4010
+pnpm --filter @nextcupfree/admin dev           # http://localhost:5174
+pnpm --filter @nextcupfree/client dev          # guest app, http://localhost:5173
+```
+
+The dev server proxies `/api` and `/_dev` to `MOCK_URL` (default `http://127.0.0.1:4010`). The mock sends no email: `http://127.0.0.1:4010/_dev/emails` lists the emails it would send, and "Open link" opens the sign-in or invite link in the admin app.
+
+A full pass by hand:
+
+1. `/sign-up` → enter a business name and email → open the link from `/_dev/emails`.
+2. `/setup` → add a Location and a Register → "Print QR" opens `/registers/<id>/print`.
+3. `/programs/new` → set the reward → save.
+4. Open the Register page, scan the printed QR code with the guest app (or open `http://localhost:5173/q/<registerCode>`), turn on notifications on the guest card.
+5. The scan appears in the feed → select it → "+1" until the reward is reached → "Redeem".
+6. `http://127.0.0.1:4010/_dev/push` → "Tap" → confirm in the guest app → the Register page shows ✅.
+
+## Routes
+
+| Path | Slice | Who | What |
+|---|---|---|---|
+| `/sign-in` | `auth` | anyone | email link (`?token=` is verified once and removed from the URL) or passkey |
+| `/sign-up` | `auth` | anyone | new Business and its Owner |
+| `/invite/:token` | `auth` | anyone | accept a staff invite |
+| `/` | `app` | staff | remembered Register, else `/registers` (an Owner without Locations goes to `/setup`) |
+| `/registers` | `registers` | staff | Register picker by Location |
+| `/registers/:registerId` | `scan-feed`, `accrual`, `redemption`, `guest-code`, `adjustment` | staff | Scan feed and the selected Customer (`?customer=`) |
+| `/account` | `account` | staff | profile, passkeys, language, sign out |
+| `/operations` | `operations` | staff | Operation log |
+| `/setup` | `business` | Owner | Business name, Locations, Registers, quotas |
+| `/registers/:registerId/print` | `business` | Owner | the Register QR code for printing |
+| `/programs`, `/programs/new`, `/programs/:programId` | `programs` | Owner | Programs and the editor with a preview |
+| `/staff` | `staff` | Owner | Staff members and invites |
+
+Code lives in `src/features/<slice>/` (each slice exports its pages from `index.ts`); shared helpers in `src/shared/`, the shell (session, guards, layout, router) in `src/app/`. Owner pages load lazily. The device remembers its Register in `localStorage` (`ncf.admin.registerId`); signing out forgets it.
+
+Some glue is copied from `apps/client` (error mapping, WebAuthn helpers, update banner, meta context): each copy starts with a `Mirrors apps/client/src/<path>` comment, keep the two in sync.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MOCK_URL` | `http://127.0.0.1:4010` | where the dev server proxies `/api` and `/_dev` |
+| `GUEST_APP_URL` | `https://nextcupfree.com` (build), `http://localhost:5173` (dev) | base of the Register QR link `<GUEST_APP_URL>/q/<code>` |
+
+## Build and checks
+
+```sh
+pnpm --filter @nextcupfree/admin test
+pnpm --filter @nextcupfree/admin typecheck
+pnpm --filter @nextcupfree/admin build
+```
+
+The app is installable (web app manifest and icons) but has no service worker: the Register page needs the network anyway. Production builds inject the same Content Security Policy `<meta>` as the guest app (`contentSecurityPolicy` in `vite.config.ts`): scripts, styles, images and connections only from the same origin.
 
 See [docs/architecture.md](../../docs/architecture.md).
