@@ -32,8 +32,25 @@ function cspMeta(): Plugin {
   };
 }
 
+/** Dev only: serve the service worker source at `/service-worker.js` (root scope, module worker). */
+function devServiceWorker(): Plugin {
+  return {
+    name: "ncf-dev-service-worker",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url === "/service-worker.js") req.url = "/src/service-worker.ts";
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), cspMeta()],
+  plugins: [react(), cspMeta(), devServiceWorker()],
+  define: {
+    __CACHE_VERSION__: JSON.stringify("dev"),
+  },
   server: {
     port: 5173,
     strictPort: true,

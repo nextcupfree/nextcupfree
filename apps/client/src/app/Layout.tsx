@@ -1,5 +1,6 @@
 import { LanguageSwitcher, useT } from "@nextcupfree/ui";
 import { Link, NavLink, Outlet } from "react-router";
+import { PushResync } from "../features/push/index.ts";
 import { InAppBrowserBanner } from "./InAppBrowserBanner.tsx";
 import { appMessages } from "./messages.ts";
 import { UpdateBanner } from "./UpdateBanner.tsx";
@@ -10,6 +11,7 @@ export function Layout() {
   const t = useT(appMessages);
   return (
     <div className="ncf-app">
+      <PushResync />
       <header className="ncf-app__header">
         <nav className="ncf-app__nav" aria-label={t("nav.main")}>
           <NavLink to="/" end className="ncf-app__nav-link">

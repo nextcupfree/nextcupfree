@@ -1,0 +1,38 @@
+import { defineMessages } from "@nextcupfree/ui";
+
+export const redemptionMessages = defineMessages({
+  ru: {
+    "redemption.pending": "Мы отправили уведомление. Нажмите на него, чтобы подтвердить списание {cost} отметок на «{reward}».",
+    "redemption.timeLeft": "Осталось {time}",
+    "redemption.notArrived": "Не пришло?",
+    "redemption.resend": "Отправить снова",
+    "redemption.resent": "Отправили ещё раз.",
+    "redemption.pushRequired": "Уведомления на этом устройстве не работают. Включите их снова на карте.",
+    "redemption.confirmed": "Списание подтверждено: «{reward}». Покажите экран кассиру.",
+    "redemption.ended": "Списание отменено.",
+    "redemption.dismiss": "Закрыть",
+    "redemption.confirming": "Подтверждаем списание…",
+    "redemption.expiredLink": "Ссылка устарела или уже использована.",
+    "redemption.noToken": "Чтобы подтвердить списание, нажмите на уведомление, которое мы прислали.",
+    "redemption.toCard": "К карте",
+    "redemption.toCards": "К моим картам",
+    "redemption.rewardFallback": "награду",
+  },
+  en: {
+    "redemption.pending": "We sent you a notification. Tap it to confirm redeeming {cost} stamps for “{reward}”.",
+    "redemption.timeLeft": "{time} left",
+    "redemption.notArrived": "Didn't get it?",
+    "redemption.resend": "Send again",
+    "redemption.resent": "Sent again.",
+    "redemption.pushRequired": "Notifications do not work on this device. Turn them on again on the card.",
+    "redemption.confirmed": "Redemption confirmed: “{reward}”. Show this screen to the cashier.",
+    "redemption.ended": "The redemption was cancelled.",
+    "redemption.dismiss": "Close",
+    "redemption.confirming": "Confirming the redemption…",
+    "redemption.expiredLink": "The link has expired or was already used.",
+    "redemption.noToken": "To confirm the redemption, tap the notification we sent you.",
+    "redemption.toCard": "Back to the card",
+    "redemption.toCards": "Back to my cards",
+    "redemption.rewardFallback": "the reward",
+  },
+});

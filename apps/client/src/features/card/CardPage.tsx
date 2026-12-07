@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useCard, useCards, useCardsActions } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
+import { PushPanel } from "../push/index.ts";
+import { PendingRedemption } from "../redemption/index.ts";
 import { GuestCodeButton } from "../../shared/GuestCode.tsx";
 import type { GuestCard } from "../../shared/types.ts";
 import { brandColor, logoUrl } from "./brand.ts";
@@ -55,6 +57,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
           <p className="ncf-muted">{t("card.markerCaption")}</p>
         </section>
 
+        <PendingRedemption card={card} />
+
         {programs
           .filter((program) => program.active)
           .map((program) => {
@@ -67,6 +71,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
           })}
 
         {customer.pushReady ? null : <Notice tone="info">{t("card.pushHint")}</Notice>}
+
+        <PushPanel card={card} />
 
         <GuestCodeButton />
 
