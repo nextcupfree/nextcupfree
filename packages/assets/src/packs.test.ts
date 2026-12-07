@@ -1,0 +1,69 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { assetPacks, defaultAssetPackId, getAssetPack, resolveAssetPack } from "./index.ts";
+
+const packsDir = join(import.meta.dirname, "..", "packs");
+const folders = readdirSync(packsDir).filter((name) => statSync(join(packsDir, name)).isDirectory()).sort();
+
+type Manifest = { id: string; stamp: { empty: string; filled: string }; reward: string; preview: string };
+const manifest = (id: string) => JSON.parse(readFileSync(join(packsDir, id, "pack.json"), "utf8")) as Manifest;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("asset packs", () => {
+  it("loads every pack folder, the default first", () => {
+    expect(folders).toContain(defaultAssetPackId);
+    expect(assetPacks.map((pack) => pack.id)).toEqual([defaultAssetPackId, ...folders.filter((id) => id !== defaultAssetPackId)]);
+  });
+
+  describe.each(folders)("%s", (folder) => {
+    const pack = manifest(folder);
+    const referenced = [pack.stamp.empty, pack.stamp.filled, pack.reward, pack.preview];
+
+    it("has id equal to the folder name", () => {
+      expect(pack.id).toBe(folder);
+    });
+
+    it("references existing files", () => {
+      for (const file of referenced) expect(existsSync(join(packsDir, folder, file)), file).toBe(true);
+    });
+
+    it("resolves every image to a URL", () => {
+      const loaded = getAssetPack(folder);
+      expect(loaded).toBeDefined();
+      for (const url of [loaded?.stamp.empty, loaded?.stamp.filled, loaded?.reward, loaded?.preview]) {
+        expect(typeof url).toBe("string");
+        expect(url).not.toBe("");
+      }
+    });
+
+    it.each(readdirSync(join(packsDir, folder)).filter((file) => file.endsWith(".svg")))("%s is a safe SVG", (file) => {
+      const svg = readFileSync(join(packsDir, folder, file), "utf8");
+      expect(svg).toMatch(/<svg[^>]*\sviewBox="[^"]+"/);
+      expect(svg).not.toMatch(/<script/i);
+      expect(svg).not.toMatch(/<foreignObject/i);
+      expect(svg).not.toMatch(/\son[a-z]+\s*=/i);
+      expect(svg).not.toMatch(/href\s*=\s*["']\s*(https?:|data:|javascript:)/i);
+    });
+  });
+});
+
+describe("resolveAssetPack", () => {
+  it("returns the requested pack", () => {
+    expect(resolveAssetPack("pizza-slice").id).toBe("pizza-slice");
+  });
+
+  it("falls back to the default pack for a missing id", () => {
+    expect(resolveAssetPack(undefined).id).toBe(defaultAssetPackId);
+    expect(resolveAssetPack("").id).toBe(defaultAssetPackId);
+  });
+
+  it("falls back to the default pack for an unknown id and warns", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(resolveAssetPack("nope").id).toBe(defaultAssetPackId);
+    expect(warn).toHaveBeenCalledWith("[assets] unknown asset pack", { id: "nope" });
+  });
+});

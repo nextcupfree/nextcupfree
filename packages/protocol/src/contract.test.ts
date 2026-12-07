@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Ajv } from "ajv";
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -217,9 +217,17 @@ describe("representative documents", () => {
     expect(validate(definition), JSON.stringify(validate.errors)).toBe(true);
   });
 
-  it("validates the coffee-classic asset pack against asset-pack.schema.json", () => {
+  const packIds = readdirSync(root("packages/assets/packs"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+
+  it("finds the asset packs", () => {
+    expect(packIds).toContain("coffee-classic");
+  });
+
+  it.each(packIds)("validates the %s asset pack against asset-pack.schema.json", (id) => {
     const validate = schemaValidator("asset-pack.schema.json");
-    const pack = JSON.parse(read("packages/assets/packs/coffee-classic/pack.json")) as unknown;
+    const pack = JSON.parse(read(`packages/assets/packs/${id}/pack.json`)) as unknown;
     expect(validate(pack), JSON.stringify(validate.errors)).toBe(true);
   });
 });
