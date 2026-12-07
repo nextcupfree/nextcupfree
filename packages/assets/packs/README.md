@@ -1,6 +1,6 @@
 # Asset packs
 
-Each pack is a folder `packs/<id>/` containing `pack.json` and its images (SVG preferred).
+Each pack is a folder `packs/<id>/` containing `pack.json` and its images (SVG preferred). The folder name equals `id` (kebab-case).
 
 ```json
 {
@@ -14,4 +14,23 @@ Each pack is a folder `packs/<id>/` containing `pack.json` and its images (SVG p
 }
 ```
 
-Rules: original or permissively licensed artwork only; state the license in `pack.json`.
+| Pack | Title |
+|---|---|
+| `coffee-classic` | Classic cups (default) |
+| `bakery-croissant` | Croissants |
+| `pizza-slice` | Pizza |
+| `simple-star` | Stars (fits any business) |
+
+## Adding a pack
+
+1. Create `packs/<id>/` with `pack.json` (format: `packages/protocol/schemas/asset-pack.schema.json`) and the four images.
+2. Icons: square `viewBox="0 0 64 64"`; `empty` is an outline on a white fill, `filled` is colored, `reward` is clearly distinct. They must read on light and dark cards.
+3. `preview`: a strip of four icons (filled, filled, empty, reward), `viewBox="0 0 256 64"`.
+4. Run `pnpm --filter @nextcupfree/assets test` and `pnpm --filter @nextcupfree/protocol test`.
+
+No code change is needed: the loader finds the folder.
+
+## Rules
+
+- Original or permissively licensed artwork only; state the SPDX license in `pack.json`.
+- SVGs must be static images: a `viewBox`, no `<script>`, no `<foreignObject>`, no `on*` event attributes, no links to `http(s):`, `data:` or `javascript:` URLs. The test suite enforces this.
