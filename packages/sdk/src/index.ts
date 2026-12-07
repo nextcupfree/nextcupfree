@@ -1,7 +1,7 @@
 export { createClient } from "./client.ts";
 export type * from "./client.ts";
 export { ProtocolError, Transport } from "./transport/http.ts";
-export type { ErrorCode, RequestOptions, TransportOptions } from "./transport/http.ts";
+export type { ErrorCode, Method, QueryValue, RequestOptions, TransportOptions } from "./transport/http.ts";
 export { subscribe } from "./transport/sse.ts";
 export type { ServerEvent, SubscribeOptions } from "./transport/sse.ts";
-export type { components, paths } from "./generated/schema.ts";
+export type { components, operations, paths } from "./generated/schema.ts";

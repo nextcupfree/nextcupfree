@@ -208,10 +208,10 @@ importers:
         version: 5.9.3
       vite:
         specifier: 8.4.1
-        version: 8.4.1(@types/node@24.19.4)
+        version: 8.4.1(@types/node@24.19.4)(yaml@2.9.1)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4))
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(yaml@2.9.1))
 
   packages/mechanics: {}
 
@@ -250,6 +250,9 @@ importers:
         specifier: workspace:*
         version: link:../protocol
     devDependencies:
+      '@types/node':
+        specifier: 24.19.4
+        version: 24.19.4
       openapi-typescript:
         specifier: 7.13.0
         version: 7.13.0(typescript@5.9.3)
@@ -258,10 +261,13 @@ importers:
         version: 5.9.3
       vite:
         specifier: 8.4.1
-        version: 8.4.1(@types/node@24.19.4)
+        version: 8.4.1(@types/node@24.19.4)(yaml@2.9.1)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4))
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(yaml@2.9.1))
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
   packages/ui: {}
 
@@ -934,15 +940,6 @@ snapshots:
     optionalDependencies:
       vite: 8.4.1(@types/node@24.19.4)(yaml@2.9.1)
 
-  '@vitest/mocker@5.1.2(vite@8.4.1(@types/node@24.19.4))':
-    dependencies:
-      '@jridgewell/trace-mapping': 0.3.31
-      '@vitest/spy': 5.1.2
-      estree-walker: 3.0.3
-      magic-string: 1.4.5
-    optionalDependencies:
-      vite: 8.4.1(@types/node@24.19.4)
-
   '@vitest/spy@5.1.2': {}
 
   agent-base@7.1.4: {}
@@ -1163,18 +1160,6 @@ snapshots:
 
   uri-js-replace@1.0.3: {}
 
-  vite@8.4.1(@types/node@24.19.4):
-    dependencies:
-      lightningcss: 1.33.0
-      picomatch: 4.0.7
-      postcss: 8.5.34
-      rolldown: 1.3.4
-      tinyglobby: 0.2.17
-    optionalDependencies:
-      '@types/node': 24.19.4
-      fsevents: 2.3.3
-      napi-windows-process-start-time: 0.1.0
-
   vite@8.4.1(@types/node@24.19.4)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
@@ -1203,27 +1188,6 @@ snapshots:
       tinyexec: 1.5.0
       tinyglobby: 0.2.17
       vite: 8.4.1(@types/node@24.19.4)(yaml@2.9.1)
-      why-is-node-running: 3.2.1
-    optionalDependencies:
-      '@types/node': 24.19.4
-    transitivePeerDependencies:
-      - msw
-
-  vitest@5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.1(@types/node@24.19.4))
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 6.2.5
-      tinyexec: 1.5.0
-      tinyglobby: 0.2.17
-      vite: 8.4.1(@types/node@24.19.4)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 24.19.4

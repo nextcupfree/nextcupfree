@@ -60,6 +60,24 @@ describe("Transport", () => {
     expect(f.calls).toHaveLength(1);
   });
 
+  it("carries the X-Request-Id of a failed response", async () => {
+    const f = fakeFetch([json(404, { error: { code: "NOT_FOUND", message: "x" } }, { "x-request-id": "req-42" })]);
+    const err = await new Transport({ baseUrl: base, fetch: f.fetch }).request("GET", "/meta").catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: "NOT_FOUND", requestId: "req-42" });
+  });
+
+  it("does not retry 501 NOT_IMPLEMENTED", async () => {
+    const f = fakeFetch([json(501, { error: { code: "NOT_IMPLEMENTED", message: "x" } })]);
+    const err = await new Transport({ baseUrl: base, fetch: f.fetch, retryDelayMs: 0 }).request("POST", "/guest/install-links").catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: "NOT_IMPLEMENTED", status: 501 });
+    expect(f.calls).toHaveLength(1);
+  });
+
+  it("returns undefined for an empty 202", async () => {
+    const f = fakeFetch([new Response(null, { status: 202 })]);
+    expect(await new Transport({ baseUrl: base, fetch: f.fetch }).request("POST", "/auth/email-link", { body: {} })).toBeUndefined();
+  });
+
   it("maps 429 to RATE_LIMITED with retryAfterSeconds", async () => {
     const f = fakeFetch([json(429, { error: { code: "RATE_LIMITED", message: "slow down", details: { retryAfterSeconds: 7 } } }, { "retry-after": "7" })]);
     const err = await new Transport({ baseUrl: base, fetch: f.fetch }).request("POST", "/guest/scan", { body: {} }).catch((e: unknown) => e);

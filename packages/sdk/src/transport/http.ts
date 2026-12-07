@@ -1,14 +1,7 @@
-/** Error codes of the protocol error envelope, plus client-side NETWORK. */
-export type ErrorCode =
-  | "UNAUTHENTICATED"
-  | "FORBIDDEN"
-  | "NOT_FOUND"
-  | "VALIDATION_FAILED"
-  | "LIMIT_EXCEEDED"
-  | "RATE_LIMITED"
-  | "INTERNAL"
-  | "NETWORK"
-  | (string & {});
+import type { components } from "../generated/schema.ts";
+
+/** Error codes of the protocol error envelope, plus client-side NETWORK and UNKNOWN. */
+export type ErrorCode = components["schemas"]["ErrorCode"] | "NETWORK" | "UNKNOWN" | (string & {});
 
 /** A failed request: a protocol error envelope or a network failure. */
 export class ProtocolError extends Error {
@@ -16,13 +9,16 @@ export class ProtocolError extends Error {
   /** HTTP status; 0 for network failures. */
   readonly status: number;
   readonly details: Record<string, unknown>;
+  /** `X-Request-Id` of the failed response, for support and server logs. */
+  readonly requestId: string | undefined;
 
-  constructor(code: ErrorCode, status: number, message: string, details: Record<string, unknown> = {}) {
+  constructor(code: ErrorCode, status: number, message: string, details: Record<string, unknown> = {}, requestId?: string) {
     super(message);
     this.name = "ProtocolError";
     this.code = code;
     this.status = status;
     this.details = details;
+    this.requestId = requestId;
   }
 }
 
@@ -41,15 +37,19 @@ export type TransportOptions = {
   newIdempotencyKey?: () => string;
 };
 
+export type QueryValue = string | number | boolean | undefined;
+
 export type RequestOptions = {
   body?: unknown;
-  query?: Record<string, string | undefined>;
+  query?: Record<string, QueryValue>;
+  /** `text` returns the body as a string (CSV export); default parses JSON. */
+  responseType?: "json" | "text";
   signal?: AbortSignal;
   /** Called with the response headers of a successful request. */
   onHeaders?: (headers: Headers) => void;
 };
 
-type Method = "GET" | "POST";
+export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** HTTP transport: JSON, error envelope, idempotent retries of mutations. */
 export class Transport {
@@ -69,9 +69,9 @@ export class Transport {
     this.newKey = opts.newIdempotencyKey ?? (() => crypto.randomUUID());
   }
 
-  url(path: string, query?: Record<string, string | undefined>): string {
+  url(path: string, query?: Record<string, QueryValue>): string {
     const params = new URLSearchParams();
-    for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined) params.set(k, v);
+    for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined) params.set(k, String(v));
     const qs = params.toString();
     return `${this.baseUrl}${path}${qs ? `?${qs}` : ""}`;
   }
@@ -102,7 +102,8 @@ export class Transport {
         delay *= 2;
         continue;
       }
-      if (res.status >= 500 && !last) {
+      // 501 NOT_IMPLEMENTED is permanent: retrying cannot help.
+      if (res.status >= 500 && res.status !== 501 && !last) {
         await res.body?.cancel();
         await sleep(delay);
         delay *= 2;
@@ -110,8 +111,10 @@ export class Transport {
       }
       if (!res.ok) throw await toError(res);
       opts.onHeaders?.(res.headers);
-      if (res.status === 204) return undefined as T;
-      return (await res.json()) as T;
+      // 202 and 204 carry no body.
+      const text = await res.text();
+      if (opts.responseType === "text") return text as T;
+      return (text === "" ? undefined : JSON.parse(text)) as T;
     }
   }
 }
@@ -119,15 +122,16 @@ export class Transport {
 /** Reads the error envelope of a failed response. */
 export async function toError(res: Response): Promise<ProtocolError> {
   const text = await res.text().catch(() => "");
+  const requestId = res.headers.get("X-Request-Id") ?? undefined;
   try {
     const env = JSON.parse(text) as { error?: { code?: string; message?: string; details?: Record<string, unknown> } };
     if (env.error?.code) {
-      return new ProtocolError(env.error.code, res.status, env.error.message ?? env.error.code, env.error.details ?? {});
+      return new ProtocolError(env.error.code, res.status, env.error.message ?? env.error.code, env.error.details ?? {}, requestId);
     }
   } catch {
     // not an envelope
   }
-  return new ProtocolError(res.status >= 500 ? "INTERNAL" : "UNKNOWN", res.status, `HTTP ${res.status}`);
+  return new ProtocolError(res.status >= 500 ? "INTERNAL" : "UNKNOWN", res.status, `HTTP ${res.status}`, {}, requestId);
 }
 
 function sleep(ms: number): Promise<void> {

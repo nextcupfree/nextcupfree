@@ -45,7 +45,8 @@ export async function* subscribe(url: string, opts: SubscribeOptions = {}): Asyn
       await sleep(delay, opts.signal);
       continue;
     }
-    if (res.status >= 400 && res.status < 500) throw await toError(res);
+    // 4xx and 501 NOT_IMPLEMENTED are permanent: end the stream.
+    if ((res.status >= 400 && res.status < 500) || res.status === 501) throw await toError(res);
     if (!res.ok || !res.body) {
       await res.body?.cancel();
       await sleep(delay, opts.signal);

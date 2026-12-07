@@ -1952,11 +1952,11 @@ components:
         protocol:
           type: string
           description: Protocol version implemented by the server (semver).
-          example: 0.1.0-alpha.1
+          example: 0.1.0-beta.1
         supports:
           type: string
           description: Semver range of frontend protocol versions the server accepts.
-          example: ">=0.1.0-alpha.1 <0.2.0"
+          example: ">=0.1.0-beta.1 <0.2.0"
         vapidPublicKey:
           type: string
           description: Web Push VAPID public key; present when Web Push is configured.

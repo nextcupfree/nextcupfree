@@ -1,0 +1,55 @@
+import type { components, operations } from "../generated/schema.ts";
+import type { ServerEvent } from "../transport/sse.ts";
+
+/** Shapes of the protocol, generated from openapi.yaml. */
+export type Schemas = components["schemas"];
+
+type OperationId = keyof operations;
+type JsonOf<T> = T extends { content: { "application/json": infer B } } ? B : never;
+type ResponsesOf<K extends OperationId> = operations[K]["responses"];
+
+/** JSON request body of an operation. */
+export type Body<K extends OperationId> = operations[K] extends { requestBody?: infer R } ? JsonOf<NonNullable<R>> : never;
+/** JSON body of the 200/201 response of an operation. */
+export type Ok<K extends OperationId> = JsonOf<ResponsesOf<K>[Extract<keyof ResponsesOf<K>, 200 | 201>]>;
+/** Query parameters of an operation. */
+export type QueryOf<K extends OperationId> = NonNullable<operations[K]["parameters"]["query"]>;
+
+export type Meta = Schemas["Meta"];
+export type GuestScanInput = Schemas["GuestScanInput"];
+export type GuestScanResult = Schemas["GuestScanResult"];
+export type ScanFeed = Schemas["ScanFeed"];
+export type FeedScan = Schemas["FeedScan"];
+export type AccrualCreateInput = Schemas["AccrualCreateInput"];
+export type AccrualResult = Schemas["AccrualResult"];
+export type TestBusinessInput = Schemas["TestBusinessInput"];
+export type TestBusiness = Schemas["TestBusiness"];
+export type TestStaffSessionInput = Schemas["TestStaffSessionInput"];
+export type TestStaffSession = Schemas["TestStaffSession"];
+export type TestClock = Schemas["TestClock"];
+export type ProgramConfig = Schemas["ProgramConfig"];
+export type CounterConfig = Schemas["CounterConfig"];
+export type Customer = Schemas["Customer"];
+export type Operation = Schemas["Operation"];
+export type Entity = Schemas["Entity"];
+export type EntityKind = Schemas["EntityKind"];
+export type Redemption = Schemas["Redemption"];
+
+export type ScanCreatedEvent = Schemas["ScanCreatedEvent"];
+export type AccrualCreatedEvent = Schemas["AccrualCreatedEvent"];
+export type CustomerPushReadyEvent = Schemas["CustomerPushReadyEvent"];
+export type RedemptionEvent = Schemas["RedemptionEvent"];
+
+type Typed<T extends string, D> = ServerEvent<D> & { type: T };
+
+/** Events of a register stream (`x-events` of `GET /registers/{registerId}/events`). */
+export type RegisterEvent =
+  | Typed<"scan.created", ScanCreatedEvent>
+  | Typed<"accrual.created", AccrualCreatedEvent>
+  | Typed<"customer.pushReady", CustomerPushReadyEvent>
+  | Typed<"redemption.requested", RedemptionEvent>
+  | Typed<"redemption.confirmed", RedemptionEvent>
+  | Typed<"redemption.expired", RedemptionEvent>;
+
+/** Events of the guest stream (`GET /guest/events`): the register set without scans. */
+export type GuestEvent = Exclude<RegisterEvent, { type: "scan.created" }>;
