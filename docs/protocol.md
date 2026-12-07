@@ -2,7 +2,7 @@
 
 # Протокол v0.1 — черновик
 
-> **Статус: черновик v0.1.** Транспорт закреплён: REST + SSE. Формальная спецификация первого сценария (скан, лента кассы, начисление) — в [`packages/protocol/openapi/openapi.yaml`](../packages/protocol/openapi/openapi.yaml), остальные части переносятся туда по мере реализации. Этот документ задаёт смысл протокола.
+> **Статус: v0.1, бета (`0.1.0-beta.1`).** Транспорт: REST + SSE. Весь протокол формально описан в [`packages/protocol/openapi/openapi.yaml`](../packages/protocol/openapi/openapi.yaml), документы вне HTTP — в [`packages/protocol/schemas`](../packages/protocol/schemas). Сервер реализует часть протокола, остальные операции отвечают `NOT_IMPLEMENTED`. Этот документ задаёт смысл протокола.
 
 ## Общее
 
@@ -33,10 +33,12 @@
 
 `GET /meta` → 
 ```json
-{ "protocol": "0.1.0", "supports": ">=0.1.0 <0.2.0", "vapidPublicKey": "B...", "limits": { "queryMaxRows": 10000 } }
+{ "protocol": "0.1.0-beta.1", "supports": ">=0.1.0-beta.1 <0.2.0", "vapidPublicKey": "B...", "limits": { "queryMaxRows": 10000 } }
 ```
 
 `vapidPublicKey` есть, только когда на сервере настроены уведомления.
+
+**Версии.** Пока сервер реализует не весь контракт, версия — `0.1.0-beta.N`; нереализованные операции отвечают HTTP 501 `NOT_IMPLEMENTED`, и фронтенд показывает функцию недоступной. Версия `0.1.0` выходит, когда сервер реализует весь контракт (до пилота).
 
 ## Attrs и права
 
@@ -107,7 +109,21 @@ PATCH  /entities/{kind}/{id}/attrs    # { "scope": "owner", "patch": {…} }
 DELETE /entities/{kind}/{id}
 ```
 
+- `filter` — JSON-массив условий языка отчётов, например `[{"field":"locationId","op":"eq","value":"loc_…"}]`; `cursor` — `nextCursor` предыдущей страницы, `limit` — до 200.
+- Создаются через CRUD только `location`, `register`, `program`, `segment`, `broadcast` (черновиком) и `x-*`. Бизнес и владелец появляются при регистрации, сотрудники — по приглашению, клиенты — при скане, операции и списания — командами. `operation` и `redemption` только читаются.
+- Удаление точки или кассы с историей переводит её в архив, программы — выключает (балансы и журнал остаются). Клиента удаляет только сам гость (`DELETE /guest`).
+
 Счётчики, операции, подтверждения и тариф через CRUD **не меняются**, только командами ядра.
+
+### Схемы attrs
+
+```
+GET    /entity-schemas/{kind}
+PUT    /entity-schemas/{kind}         { "scopes": { "owner": {JSON Schema}, "public": {…} } }   (Owner)
+DELETE /entity-schemas/{kind}
+```
+
+После регистрации схемы сервер проверяет по ней каждую запись attrs в этих областях (`VALIDATION_FAILED`, в `details.field` — поле). Уже сохранённые данные не перепроверяются.
 
 ## Команды ядра
 
@@ -116,11 +132,11 @@ DELETE /entities/{kind}/{id}
 | Команда | Кто | Что делает |
 |---|---|---|
 | `accrual.create` `{customerId, programId, counter, amount, registerId?}` | Cashier, Owner | начисление с проверкой лимитов. Создаёт Operation. Если указан `registerId`, касса получает событие `accrual.created` |
-| `redemption.request` `{customerId, programId, rewardId}` | Cashier, Owner | проверяет баланс и push-ready. Создаёт Redemption `pending` и отправляет служебное уведомление |
-| `redemption.resend` `{redemptionId}` | гость, Cashier | повторно отправляет уведомление |
-| `redemption.cancel` `{redemptionId}` | Cashier, Owner | отменяет ожидающее списание |
-| `operation.adjust` `{customerId, programId, counter, amount, reason}` | Owner | ручная корректировка. Создаёт Operation |
-| `staff.invite` `{role, locationIds?}` | Owner | возвращает одноразовую ссылку-приглашение |
+| `redemption.request` `{customerId, programId, rewardId, registerId?}` | Cashier, Owner | проверяет баланс и push-ready. Создаёт Redemption `pending` и отправляет служебное уведомление с одноразовым `confirmToken`. У клиента в программе может быть только одно ожидающее списание: новый запрос отменяет прежнее |
+| `redemption.resend` `{redemptionId}` | гость, Cashier | повторно отправляет уведомление с новым `confirmToken` (старый перестаёт действовать), срок не продлевает |
+| `redemption.cancel` `{redemptionId}` | Cashier, Owner | отменяет ожидающее списание: статус `cancelled`, касса и гость получают `redemption.expired` |
+| `operation.adjust` `{customerId, programId, counter, amount, reason}` | Owner | ручная корректировка. Создаёт Operation `adjustment`. Лимиты и `carryOver` не действуют, баланс не может стать отрицательным (`INSUFFICIENT_BALANCE`) |
+| `staff.invite` `{role, locationIds?}` | Owner | возвращает одноразовую ссылку-приглашение на 7 дней |
 | `broadcast.send` `{broadcastId}` | Owner | проверяет функцию тарифа, квоты, тихие часы и согласия, ставит рассылку в очередь |
 
 ## API гостя
@@ -129,28 +145,47 @@ DELETE /entities/{kind}/{id}
 POST /guest/scan                     { registerCode } → { business(public), program(s), customer, marker }
 GET  /guest/cards                    → все Customer гостя во всех бизнесах
 GET  /guest/events                   SSE
-POST /guest/push-subscriptions       { subscription, consent: { businessId, textVersion } }
+POST /guest/push-subscriptions       { subscription, consent?: { businessId, textVersion } }
 DELETE /guest/consents/{businessId}  отписка от рассылок бизнеса
-POST /guest/install-links            → { manifestUrl }    (ADR-0008)
-GET  /manifest/{token}.webmanifest   манифест с start_url=/?install=<token>
+POST /guest/install-links            → { manifestUrl, expiresAt }    (ADR-0008)
+GET  /manifest/{token}               манифест (application/manifest+json) с start_url=/?install=<token>
 POST /guest/claim-install            { token }
-POST /guest/redemptions/{id}/confirm вызывается из обработчика нажатия на уведомление
-GET  /guest/code                     → Guest code для сканирования кассиром
-PATCH /guest/customers/{id}/attrs    только область client
-POST /guest/recovery/passkey/*       по желанию
-POST /guest/recovery/email           по желанию
+POST /guest/redemptions/{id}/confirm { token } — вызывается из обработчика нажатия на уведомление
+GET  /guest/code                     → { code, expiresAt } — Guest code для сканирования кассиром
+PATCH /guest/customers/{id}/attrs    { patch } — только область client
+GET  /guest/recovery                 → { email? (маскированный), passkeys }
+POST /guest/recovery/passkey/register/options | /verify   по желанию
+POST /guest/recovery/passkey/login/options | /verify      восстановление на новом устройстве
+POST /guest/recovery/email           { email } — по желанию
+POST /guest/recovery/email/verify    { token }
 DELETE /guest                        удаление данных (152-ФЗ)
 ```
+
+- **Манифест.** Путь без расширения `.webmanifest`: тип задаёт заголовок `Content-Type`, а браузеру достаточно `<link rel="manifest">`.
+- **Подтверждение списания** требует `confirmToken` из уведомления (ADR-0002): одной cookie устройства недостаточно, иначе гость мог бы подтвердить списание без уведомления.
+- **Guest code** живёт 5 минут и обновляется на экране. Если у гостя ещё нет клиента в этом бизнесе, `lookup` на кассе создаёт его так же, как первый скан.
+- **Восстановление.** Passkey и email гость привязывает по желанию. На новом устройстве после входа по passkey или по ссылке из письма устройство становится устройством того же гостя. Если у нового устройства уже были свои клиенты, они объединяются с восстановленными по бизнесам: балансы и журнал сохраняются.
+- **Удаление данных** удаляет гостя, устройства, подписки, согласия, способы восстановления и клиентов во всех бизнесах. Операции остаются в журналах бизнесов без связи с человеком.
+
+### События гостя
+
+`GET /guest/events` — тот же формат, что у кассы. Приходят только события клиентов этого гостя: `accrual.created`, `customer.pushReady`, `redemption.requested`, `redemption.confirmed`, `redemption.expired`.
 
 ## Сотрудники: вход
 
 ```
+POST /auth/sign-up          { email, businessName, locale? } → письмо со ссылкой (регистрация бизнеса)
 POST /auth/email-link       { email } → письмо со ссылкой
-POST /auth/email-link/verify { token }
-POST /auth/passkey/register/* и /auth/passkey/login/*
-POST /auth/invite/accept    { token }
+POST /auth/email-link/verify { token } → { staff, business }, cookie сессии
+POST /auth/passkey/register/options | /verify    (в сессии)
+POST /auth/passkey/login/options | /verify
+POST /auth/invite/accept    { token, email, displayName } → письмо со ссылкой
 POST /auth/logout
+GET  /auth/session          → { staff, business }
 ```
+
+- Ответ на запросы с email всегда `202`, чтобы нельзя было узнать, зарегистрирован ли адрес. Ссылка действует 15 минут и один раз.
+- `verify` принимает токены всех писем: входа, регистрации (создаёт бизнес с бесплатным тарифом и владельца) и приглашения (создаёт сотрудника с личным аккаунтом).
 
 ## Касса
 
@@ -178,7 +213,7 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
   │                │◄─ redemption.confirmed ── redemption.confirmed ►│ ✅ «выдать бесплатно»
 ```
 
-Ожидающее списание живёт 5 минут, затем `redemption.expired`.
+Ожидающее списание живёт 5 минут, затем `redemption.expired`. В уведомлении (`NotificationPayload`) есть `redemptionId` и одноразовый `confirmToken`; обработчик нажатия отправляет его в `POST /guest/redemptions/{id}/confirm`.
 
 ## Язык отчётов
 
@@ -249,6 +284,8 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | `POST /_test/businesses` | создаёт бизнес с точками, кассами и программой |
 | `POST /_test/staff-sessions` | создаёт сотрудника и выдаёт ему сессию (cookie) |
 | `POST /_test/clock` | сдвигает время сервера, чтобы проверять лимиты |
+| `GET /_test/notifications?customerId=` | уведомления, которые сервер отправил бы (в тестовой сборке ничего не доставляется), с payload и `confirmToken` |
+| `GET /_test/emails?to=` | письма, которые сервер отправил бы: вход, регистрация, приглашение, восстановление — с токенами |
 
 ## См. также
 

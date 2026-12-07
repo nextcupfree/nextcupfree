@@ -1,12 +1,14 @@
 openapi: 3.0.3
 info:
   title: nextcupfree protocol
-  version: 0.1.0-alpha.1
+  version: 0.1.0-beta.1
   description: |
     Contract between nextcupfree frontends and any server. Semantics: docs/protocol.md.
 
-    This version covers the first slice: guest scan, register scan feed and
-    events, accrual. Every server must pass `packages/conformance`.
+    Version 0.1 covers the whole protocol of docs/protocol.md. A server may
+    not implement every operation yet: such operations answer HTTP 501 with
+    `NOT_IMPLEMENTED`, and frontends treat the feature as unavailable. Every
+    server must pass `packages/conformance`.
 
     Conventions:
     - JSON, UTF-8; times are ISO 8601 UTC; ids are opaque strings.
@@ -28,8 +30,14 @@ tags:
     description: Guest API (nextcupfree.com).
   - name: register
     description: Register page for staff (admin.nextcupfree.com).
+  - name: auth
+    description: Staff sign-in, sign-up and invites (admin.nextcupfree.com).
+  - name: entities
+    description: Generic CRUD of core and custom entities, attrs and entity schemas (staff).
   - name: commands
-    description: Core commands that change counters.
+    description: Core commands that change counters, redemptions, staff and broadcasts.
+  - name: reports
+    description: Report query language and export (Owner).
   - name: test-support
     description: Test builds only. Never available in production.
 paths:
@@ -57,7 +65,10 @@ paths:
         visit and a Customer on the first scan in this business. A repeat scan
         from the same device on the same register within 60 seconds returns the
         same scan with an updated `scannedAt` and emits `scan.created` again.
-        A scan never accrues.
+        A scan never creates an `accrual`. When the scan creates the Customer,
+        the server grants welcome Stamps: for every active program that applies
+        to the register's location and every counter with `welcome > 0`, an
+        Operation of kind `welcome` (ADR-0009). The returned balances include them.
       security:
         - guestDevice: []
         - {}
@@ -89,6 +100,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /registers/{registerId}/scans:
     get:
       tags: [register]
@@ -119,6 +132,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /registers/{registerId}/events:
     get:
       tags: [register]
@@ -137,6 +152,14 @@ paths:
           $ref: "#/components/schemas/ScanCreatedEvent"
         accrual.created:
           $ref: "#/components/schemas/AccrualCreatedEvent"
+        customer.pushReady:
+          $ref: "#/components/schemas/CustomerPushReadyEvent"
+        redemption.requested:
+          $ref: "#/components/schemas/RedemptionEvent"
+        redemption.confirmed:
+          $ref: "#/components/schemas/RedemptionEvent"
+        redemption.expired:
+          $ref: "#/components/schemas/RedemptionEvent"
       security:
         - staffSession: []
       parameters:
@@ -160,14 +183,18 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /commands/accrual.create:
     post:
       tags: [commands]
       operationId: accrualCreate
       summary: Accrue units of a counter to a Customer
       description: |
-        Staff only. Checks the program counter limits: `maxPerOperation`,
-        `maxPerDay` (rolling 24 hours) and `cooldownMinutes`. Creates an
+        Staff only. Checks the program counter limits in this order:
+        `maxPerOperation`, `carryOver` (when false, the balance may not exceed
+        the largest reward cost of the counter), `cooldownMinutes`, `maxPerDay`
+        (rolling 24 hours); the first violation is reported. Creates an
         Operation of kind `accrual`. When `registerId` is given, the register
         stream receives `accrual.created`.
       security:
@@ -199,6 +226,8 @@ paths:
           $ref: "#/components/responses/LimitExceeded"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /_test/reset:
     post:
       tags: [test-support]
@@ -209,6 +238,8 @@ paths:
       responses:
         "204":
           description: All data deleted, clock offset reset.
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /_test/businesses:
     post:
       tags: [test-support]
@@ -231,6 +262,8 @@ paths:
                 $ref: "#/components/schemas/TestBusiness"
         "400":
           $ref: "#/components/responses/ValidationFailed"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /_test/staff-sessions:
     post:
       tags: [test-support]
@@ -260,6 +293,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "404":
           $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /_test/clock:
     post:
       tags: [test-support]
@@ -280,6 +315,1424 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TestClock"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /entities/{kind}:
+    get:
+      tags: [entities]
+      operationId: listEntities
+      summary: List entities of a kind
+      description: |
+        Staff only, own business. Read rights follow the role: Cashier sees
+        registers and customers of their locations, programs, locations;
+        Owner sees everything. `operation` and `redemption` are read-only
+        kinds. Attrs are returned only in scopes the caller may read.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/Kind"
+        - $ref: "#/components/parameters/Filter"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of entities, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EntityPage"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+    post:
+      tags: [entities]
+      operationId: createEntity
+      summary: Create an entity
+      description: |
+        Owner only. Creatable kinds: `location`, `register`, `program`,
+        `segment`, `broadcast` (as `draft`) and custom `x-*` kinds. Business,
+        staff, customers, operations and redemptions are created by sign-up,
+        invites, scans and commands. Quotas (`locations.max`, `registers.max`,
+        `programs.max`, `attrs.maxBytes`) are checked; a registered entity
+        schema validates attrs.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/Kind"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EntityInput"
+      responses:
+        "200":
+          description: Created entity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entity"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrNotInPlan"
+        "422":
+          $ref: "#/components/responses/QuotaExceeded"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /entities/{kind}/{id}:
+    get:
+      tags: [entities]
+      operationId: getEntity
+      summary: Get an entity
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/Kind"
+        - $ref: "#/components/parameters/EntityId"
+      responses:
+        "200":
+          description: The entity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entity"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+    patch:
+      tags: [entities]
+      operationId: updateEntity
+      summary: Change core fields of an entity
+      description: |
+        Core fields only, by role (Owner; Cashier may not change anything).
+        Counters, operations, redemptions, confirmations and the plan are
+        never changed through CRUD, only by core commands. Attrs are changed
+        with `PATCH .../attrs`.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/Kind"
+        - $ref: "#/components/parameters/EntityId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EntityPatch"
+      responses:
+        "200":
+          description: Updated entity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entity"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrNotInPlan"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+    delete:
+      tags: [entities]
+      operationId: deleteEntity
+      summary: Delete an entity
+      description: |
+        Owner only. Deletable kinds: `location` and `register` (without
+        history they are deleted, otherwise archived), `program` (deactivated;
+        balances and the operation log are kept), `segment`, `broadcast` in
+        `draft`, `staff` (a Cashier; the Owner cannot delete themselves) and
+        `x-*`. Customers are deleted only by the guest (`DELETE /guest`).
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/Kind"
+        - $ref: "#/components/parameters/EntityId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /entities/{kind}/{id}/attrs:
+    patch:
+      tags: [entities]
+      operationId: patchEntityAttrs
+      summary: Change attrs in one scope (JSON Merge Patch)
+      description: |
+        `staff` scope: Cashier and Owner; `owner` and `public`: Owner;
+        `client`: only the guest (`PATCH /guest/customers/{customerId}/attrs`).
+        The merged scope must fit `attrs.maxBytes` and a registered entity
+        schema.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/Kind"
+        - $ref: "#/components/parameters/EntityId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttrsPatch"
+      responses:
+        "200":
+          description: Attrs after the change (scopes the caller may read).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attrs"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/QuotaExceeded"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /entity-schemas/{kind}:
+    get:
+      tags: [entities]
+      operationId: getEntitySchema
+      summary: Registered JSON Schemas of attrs for a kind
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/Kind"
+      responses:
+        "200":
+          description: Registered schemas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EntitySchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+    put:
+      tags: [entities]
+      operationId: putEntitySchema
+      summary: Register JSON Schemas of attrs for a kind
+      description: |
+        Owner only. Later writes of attrs in these scopes are validated
+        (`VALIDATION_FAILED` with `details.field`). Existing data is not
+        re-validated.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/Kind"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EntitySchemaInput"
+      responses:
+        "200":
+          description: Registered schemas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EntitySchema"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+    delete:
+      tags: [entities]
+      operationId: deleteEntitySchema
+      summary: Remove registered schemas of a kind
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/Kind"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/sign-up:
+    post:
+      tags: [auth]
+      operationId: authSignUp
+      summary: Start Business sign-up
+      description: |
+        Sends an email link. Verifying its token (`/auth/email-link/verify`)
+        creates the Business with the free plan and its Owner and signs the
+        Owner in. Always answers 202 so the email's existence is not revealed.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignUpInput"
+      responses:
+        "202":
+          description: Email link sent if the address can receive it.
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/email-link:
+    post:
+      tags: [auth]
+      operationId: authEmailLink
+      summary: Send a sign-in email link to a staff member
+      description: Always answers 202 so the email's existence is not revealed. The link is valid for 15 minutes and once.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailInput"
+      responses:
+        "202":
+          description: Email link sent if the address belongs to a staff member.
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/email-link/verify:
+    post:
+      tags: [auth]
+      operationId: authEmailLinkVerify
+      summary: Verify an email-link token and sign in
+      description: |
+        Accepts tokens of sign-in, sign-up and invite emails. Sign-up creates
+        the Business and its Owner; an invite creates the Cashier or Owner.
+        Sets the `ncf_staff` cookie.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenInput"
+      responses:
+        "200":
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              description: "`ncf_staff` session token (HttpOnly, Secure, SameSite=Lax)."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/passkey/register/options:
+    post:
+      tags: [auth]
+      operationId: authPasskeyRegisterOptions
+      summary: WebAuthn options to add a passkey to the signed-in staff member
+      x-read-only: true
+      security:
+        - staffSession: []
+      responses:
+        "200":
+          description: Creation options for `navigator.credentials.create`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/passkey/register/verify:
+    post:
+      tags: [auth]
+      operationId: authPasskeyRegisterVerify
+      summary: Store a new passkey of the signed-in staff member
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyVerifyInput"
+      responses:
+        "200":
+          description: Passkey stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Passkey"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/passkey/login/options:
+    post:
+      tags: [auth]
+      operationId: authPasskeyLoginOptions
+      summary: WebAuthn options to sign a staff member in with a passkey
+      x-read-only: true
+      security: []
+      responses:
+        "200":
+          description: Request options for `navigator.credentials.get`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/passkey/login/verify:
+    post:
+      tags: [auth]
+      operationId: authPasskeyLoginVerify
+      summary: Sign a staff member in with a passkey assertion
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyVerifyInput"
+      responses:
+        "200":
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              description: "`ncf_staff` session token."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/invite/accept:
+    post:
+      tags: [auth]
+      operationId: authInviteAccept
+      summary: Accept a staff invite
+      description: |
+        The invite token comes from the link of `staff.invite`. The server
+        sends an email link to the given address; verifying it creates the
+        staff member with a personal account and signs them in. Always 202.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteAcceptInput"
+      responses:
+        "202":
+          description: Email link sent.
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: authLogout
+      summary: End the staff session
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Session ended, cookie cleared.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/session:
+    get:
+      tags: [auth]
+      operationId: getSession
+      summary: Current staff member and business
+      security:
+        - staffSession: []
+      responses:
+        "200":
+          description: Current session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /registers/{registerId}/lookup:
+    post:
+      tags: [register]
+      operationId: lookupCustomer
+      summary: Find a Customer by Guest code (camera fallback)
+      description: |
+        The cashier scans the Guest code on the guest's screen. Finds the
+        Customer of this business; when the guest has none yet, creates it
+        (with welcome Stamps, like a first scan) and emits `scan.created` on
+        the register stream.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/RegisterId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LookupInput"
+      responses:
+        "200":
+          description: The Customer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerEntity"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/redemption.request:
+    post:
+      tags: [commands]
+      operationId: redemptionRequest
+      summary: Request a Redemption of a Reward
+      description: |
+        Cashier or Owner. Checks the balance against the reward cost
+        (`INSUFFICIENT_BALANCE`) and that the Customer is push-ready
+        (`PUSH_REQUIRED`, ADR-0002). Creates a Redemption `pending` for 5
+        minutes and sends a Service notification with a one-time
+        `confirmToken`. At most one pending Redemption per Customer and
+        Program: a new request cancels the previous one. Emits
+        `redemption.requested` to the register (when `registerId` is given)
+        and to the guest. Counters do not change until confirmation.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedemptionRequestInput"
+      responses:
+        "200":
+          description: Result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RedemptionResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/RedemptionRefused"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/redemption.resend:
+    post:
+      tags: [commands]
+      operationId: redemptionResend
+      summary: Send the Redemption notification again
+      description: |
+        The guest of the Customer or a Cashier/Owner. Only for `pending`
+        redemptions; issues a new `confirmToken` (the previous one stops
+        working) and does not extend `expiresAt`. `PUSH_REQUIRED` when the
+        Customer has no working Push subscription any more.
+      security:
+        - staffSession: []
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedemptionRef"
+      responses:
+        "200":
+          description: Result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RedemptionResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/RedemptionRefused"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/redemption.cancel:
+    post:
+      tags: [commands]
+      operationId: redemptionCancel
+      summary: Cancel a pending Redemption
+      description: |
+        Cashier or Owner. Only `pending` redemptions; `VALIDATION_FAILED`
+        otherwise. The status becomes
+        `cancelled` and the register and guest receive `redemption.expired`
+        with that status.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedemptionRef"
+      responses:
+        "200":
+          description: Result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RedemptionResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/operation.adjust:
+    post:
+      tags: [commands]
+      operationId: operationAdjust
+      summary: Manual correction of a counter
+      description: |
+        Owner only. Creates an Operation of kind `adjustment` with
+        `reason`. Program limits and `carryOver` are not applied; the
+        balance may not become negative (`INSUFFICIENT_BALANCE`).
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationAdjustInput"
+      responses:
+        "200":
+          description: Result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccrualResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/InsufficientBalance"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/staff.invite:
+    post:
+      tags: [commands]
+      operationId: staffInvite
+      summary: Create a one-time staff invite link
+      description: |
+        Owner only. The link is valid for 7 days and once; the invited
+        person accepts it with `/auth/invite/accept`.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffInviteInput"
+      responses:
+        "200":
+          description: Result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffInvite"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/broadcast.send:
+    post:
+      tags: [commands]
+      operationId: broadcastSend
+      summary: Queue a Broadcast
+      description: |
+        Owner only. Checks the plan feature, selects Customers of the
+        segment with Marketing consent and a working Push subscription, and
+        skips those over `broadcasts.perCustomerPerYear` or the hard limit
+        `broadcasts.perCustomerPerWeek`. `QUOTA_EXCEEDED` when nobody is
+        left. Delivery waits for the end of quiet hours (22:00–09:00 in the
+        location's time zone) and for `scheduledAt`.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BroadcastRef"
+      responses:
+        "200":
+          description: Result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BroadcastResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrNotInPlan"
+        "422":
+          $ref: "#/components/responses/QuotaExceeded"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/cards:
+    get:
+      tags: [guest]
+      operationId: listGuestCards
+      summary: All cards of the guest in all businesses
+      security:
+        - guestDevice: []
+      responses:
+        "200":
+          description: Cards, most recently seen first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestCards"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/events:
+    get:
+      tags: [guest]
+      operationId: streamGuestEvents
+      summary: Server-Sent Events of the guest
+      description: |
+        Same stream format as the register stream (`id:`, `event:`, `data:`,
+        `: ping` every 15 seconds, `Last-Event-ID`, at-least-once delivery).
+        Only events of the guest's own Customers.
+      x-events:
+        accrual.created:
+          $ref: "#/components/schemas/AccrualCreatedEvent"
+        customer.pushReady:
+          $ref: "#/components/schemas/CustomerPushReadyEvent"
+        redemption.requested:
+          $ref: "#/components/schemas/RedemptionEvent"
+        redemption.confirmed:
+          $ref: "#/components/schemas/RedemptionEvent"
+        redemption.expired:
+          $ref: "#/components/schemas/RedemptionEvent"
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/LastEventId"
+      responses:
+        "200":
+          description: Event stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/push-subscriptions:
+    post:
+      tags: [guest]
+      operationId: createPushSubscription
+      summary: Save the device's Push subscription and a Marketing consent
+      description: |
+        One Push subscription per device, shared by all businesses; a new one
+        replaces the old. `consent` stores the Marketing consent for one
+        business with the exact text version shown. A Customer becomes
+        push-ready when it has both; staff receive `customer.pushReady`.
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscriptionInput"
+      responses:
+        "200":
+          description: Cards with the new push-ready state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestCards"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/consents/{businessId}:
+    delete:
+      tags: [guest]
+      operationId: deleteMarketingConsent
+      summary: Withdraw the Marketing consent for one business
+      description: The Customer stops being push-ready; stamps are kept. A new consent is needed for the next Redemption.
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/BusinessId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Consent withdrawn.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/install-links:
+    post:
+      tags: [guest]
+      operationId: createInstallLink
+      summary: Create an Install link for adding the app to the Home Screen (ADR-0008)
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Manifest URL to put into `<link rel="manifest">` before the guest installs the app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallLink"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /manifest/{token}:
+    get:
+      tags: [guest]
+      operationId: getInstallManifest
+      summary: Web app manifest with the Install link token
+      description: |
+        Served as `application/manifest+json`; `start_url` is
+        `/?install=<token>`. Valid for 1 hour.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Token"
+      responses:
+        "200":
+          description: Web app manifest.
+          content:
+            application/manifest+json:
+              schema:
+                type: object
+                additionalProperties: true
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/claim-install:
+    post:
+      tags: [guest]
+      operationId: claimInstall
+      summary: Join the installed app to the guest of the Install link
+      description: |
+        Called by the installed app on its first start with the token from
+        `start_url`. The device becomes a device of the same guest and gets
+        its own `ncf_device` cookie. The token works once.
+      security:
+        - guestDevice: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenInput"
+      responses:
+        "200":
+          description: Cards of the joined guest.
+          headers:
+            Set-Cookie:
+              description: "`ncf_device` token of this device."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestCards"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/redemptions/{redemptionId}/confirm:
+    post:
+      tags: [guest]
+      operationId: confirmRedemption
+      summary: Redemption confirmation from the notification
+      description: |
+        Called by the notification click handler with the `confirmToken` of
+        the notification payload (ADR-0002): the device cookie alone is not
+        enough. Creates the `redemption` Operation (−cost); register and guest
+        receive `redemption.confirmed`. Expired or cancelled redemptions →
+        `VALIDATION_FAILED`; the balance is re-checked (`INSUFFICIENT_BALANCE`).
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/RedemptionId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenInput"
+      responses:
+        "200":
+          description: Confirmed redemption.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RedemptionResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InsufficientBalance"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/code:
+    get:
+      tags: [guest]
+      operationId: getGuestCode
+      summary: Guest code to show as a QR for the cashier's camera
+      description: Short-lived (5 minutes) and rotating; the screen refreshes it before `expiresAt`.
+      security:
+        - guestDevice: []
+      responses:
+        "200":
+          description: Current Guest code.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestCode"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/customers/{customerId}/attrs:
+    patch:
+      tags: [guest]
+      operationId: patchGuestCustomerAttrs
+      summary: Change the guest's own `client` attrs of a Customer
+      description: Body is a JSON Merge Patch of the `client` scope only; other scopes are read-only for the guest.
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/CustomerId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientAttrsPatch"
+      responses:
+        "200":
+          description: Attrs the guest may read after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attrs"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/QuotaExceeded"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/recovery:
+    get:
+      tags: [guest]
+      operationId: getGuestRecovery
+      summary: Card recovery methods of the guest
+      security:
+        - guestDevice: []
+      responses:
+        "200":
+          description: Linked recovery methods.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestRecovery"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/recovery/passkey/register/options:
+    post:
+      tags: [guest]
+      operationId: guestPasskeyRegisterOptions
+      summary: WebAuthn options to add a recovery passkey (optional for the guest)
+      x-read-only: true
+      security:
+        - guestDevice: []
+      responses:
+        "200":
+          description: Creation options.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/recovery/passkey/register/verify:
+    post:
+      tags: [guest]
+      operationId: guestPasskeyRegisterVerify
+      summary: Store a recovery passkey of the guest
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyVerifyInput"
+      responses:
+        "200":
+          description: Passkey stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Passkey"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/recovery/passkey/login/options:
+    post:
+      tags: [guest]
+      operationId: guestPasskeyLoginOptions
+      summary: WebAuthn options to recover cards on a new device
+      x-read-only: true
+      security:
+        - guestDevice: []
+        - {}
+      responses:
+        "200":
+          description: Request options.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/recovery/passkey/login/verify:
+    post:
+      tags: [guest]
+      operationId: guestPasskeyLoginVerify
+      summary: Recover cards on this device with a passkey
+      description: |
+        The device becomes a device of the guest that owns the passkey. If
+        this device already had its own guest, its Customers are merged into
+        the recovered guest per business (balances and operation logs are
+        kept; the recovered Customer wins where both exist).
+      security:
+        - guestDevice: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyVerifyInput"
+      responses:
+        "200":
+          description: Cards of the recovered guest.
+          headers:
+            Set-Cookie:
+              description: "`ncf_device` token of this device."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestCards"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/recovery/email:
+    post:
+      tags: [guest]
+      operationId: guestRecoveryEmailRequest
+      summary: Link an email for recovery or send a recovery link
+      description: |
+        Optional for the guest. Sends a one-time link (15 minutes). On a
+        device whose guest has no email it links the address after
+        verification; otherwise verifying the link recovers the guest that
+        owns the address. Always 202.
+      security:
+        - guestDevice: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailInput"
+      responses:
+        "202":
+          description: Email sent if possible.
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/recovery/email/verify:
+    post:
+      tags: [guest]
+      operationId: guestRecoveryEmailVerify
+      summary: Verify a recovery email link
+      description: Links the email, or recovers the guest that owns it on this device (merge as for passkeys).
+      security:
+        - guestDevice: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenInput"
+      responses:
+        "200":
+          description: Cards of the guest.
+          headers:
+            Set-Cookie:
+              description: "`ncf_device` token of this device."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestCards"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest:
+    delete:
+      tags: [guest]
+      operationId: deleteGuest
+      summary: Delete all data of the guest (152-FZ)
+      description: |
+        Deletes the guest, devices, Push subscriptions, consents, recovery
+        methods and Customers in all businesses. Operations stay in the
+        businesses' logs without a link to a person. Clears the cookie.
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /query:
+    post:
+      tags: [reports]
+      operationId: runQuery
+      summary: Run a report query
+      description: |
+        Owner only. The server always adds the filter by the current
+        business and limits rows (`limits.queryMaxRows` of `/meta`) and
+        execution time. Plan features limit datasets and measures
+        (`FEATURE_NOT_IN_PLAN`).
+      x-read-only: true
+      security:
+        - staffSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Query"
+      responses:
+        "200":
+          description: Result table.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrNotInPlan"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /export:
+    post:
+      tags: [reports]
+      operationId: runExport
+      summary: Export rows of a dataset
+      description: Owner only; plan feature `export`. Same query without measures; rows as CSV or JSON.
+      x-read-only: true
+      security:
+        - staffSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportInput"
+      responses:
+        "200":
+          description: Rows.
+          content:
+            text/csv:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrNotInPlan"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /_test/notifications:
+    get:
+      tags: [test-support]
+      operationId: testListNotifications
+      summary: Notifications the server would have sent (test builds only)
+      description: Simulated Web Push; nothing is delivered in test builds. Newest first.
+      x-test-only: true
+      security: []
+      parameters:
+        - name: customerId
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Sent notifications.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestNotifications"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /_test/emails:
+    get:
+      tags: [test-support]
+      operationId: testListEmails
+      summary: Emails the server would have sent (test builds only)
+      description: Nothing is delivered in test builds. Newest first.
+      x-test-only: true
+      security: []
+      parameters:
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Sent emails.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestEmails"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
 components:
   securitySchemes:
     guestDevice:
@@ -306,6 +1759,73 @@ components:
       required: true
       schema:
         $ref: "#/components/schemas/Id"
+    Kind:
+      name: kind
+      in: path
+      required: true
+      description: Entity kind; custom kinds are `x-<name>`.
+      schema:
+        $ref: "#/components/schemas/EntityKind"
+    EntityId:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: JSON-encoded array of `Filter` (report language operators), e.g. `[{"field":"locationId","op":"eq","value":"loc_…"}]`.
+      schema:
+        type: string
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: "`nextCursor` of the previous page."
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    BusinessId:
+      name: businessId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+    CustomerId:
+      name: customerId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+    RedemptionId:
+      name: redemptionId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+    Token:
+      name: token
+      in: path
+      required: true
+      schema:
+        type: string
+    LastEventId:
+      name: Last-Event-ID
+      in: header
+      required: false
+      description: Resume after this event id.
+      schema:
+        type: string
   responses:
     ValidationFailed:
       description: "`VALIDATION_FAILED`"
@@ -348,6 +1868,36 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    ForbiddenOrNotInPlan:
+      description: "`FORBIDDEN` (role, attrs scope) or `FEATURE_NOT_IN_PLAN` (`details.feature`)"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    QuotaExceeded:
+      description: "`QUOTA_EXCEEDED` (`details.quota`, `details.limit`)"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RedemptionRefused:
+      description: "`INSUFFICIENT_BALANCE` (`details.balance`, `details.cost`) or `PUSH_REQUIRED`"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InsufficientBalance:
+      description: "`INSUFFICIENT_BALANCE`"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotImplemented:
+      description: "`NOT_IMPLEMENTED`: the server does not implement this operation yet (HTTP 501)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   schemas:
     Id:
       type: string
@@ -371,6 +1921,7 @@ components:
         - QUOTA_EXCEEDED
         - PROTOCOL_UNSUPPORTED
         - RATE_LIMITED
+        - NOT_IMPLEMENTED
         - INTERNAL
     Error:
       type: object
@@ -390,8 +1941,9 @@ components:
               additionalProperties: true
               description: |
                 Code-specific data. `LIMIT_EXCEEDED`: `limit`
-                (`maxPerOperation` | `maxPerDay` | `cooldownMinutes`), `allowed`,
-                `retryAfterSeconds` when waiting helps. `RATE_LIMITED`:
+                (`maxPerOperation` | `carryOver` | `cooldownMinutes` | `maxPerDay`),
+                `allowed` (units still accepted), `retryAfterSeconds` when
+                waiting helps. `RATE_LIMITED`:
                 `retryAfterSeconds`. `VALIDATION_FAILED`: `field`.
     Meta:
       type: object
@@ -408,6 +1960,12 @@ components:
         vapidPublicKey:
           type: string
           description: Web Push VAPID public key; present when Web Push is configured.
+        limits:
+          type: object
+          properties:
+            queryMaxRows:
+              type: integer
+              description: Row limit of `/query` and `/export`.
     Attrs:
       type: object
       description: Free-form data by scope; each scope has its own read and write rights.
@@ -424,8 +1982,10 @@ components:
         public:
           type: object
           additionalProperties: true
-    CounterLimits:
+    CounterConfig:
       type: object
+      additionalProperties: false
+      description: Counter limits and options. Limits apply to staff accruals only.
       properties:
         maxPerOperation:
           type: integer
@@ -437,7 +1997,23 @@ components:
         cooldownMinutes:
           type: integer
           minimum: 0
-          description: Minimum minutes between two accruals; 0 means none.
+          description: Minimum minutes between two accruals; 0 means none. "One Stamp per N hours" is N·60.
+        welcome:
+          type: integer
+          minimum: 0
+          default: 0
+          description: |
+            Welcome Stamps granted to a new Customer on the first scan (ADR-0009);
+            0 or absent turns the option off. Must be less than the smallest
+            reward cost of this counter.
+        carryOver:
+          type: boolean
+          default: false
+          description: |
+            Whether units may accrue beyond the largest reward cost of this
+            counter. When false, such an accrual fails with `LIMIT_EXCEEDED`
+            (`limit: carryOver`, `allowed`: units still accepted); it is never
+            truncated.
     Reward:
       type: object
       required: [id, counter, cost]
@@ -467,7 +2043,7 @@ components:
           type: object
           minProperties: 1
           additionalProperties:
-            $ref: "#/components/schemas/CounterLimits"
+            $ref: "#/components/schemas/CounterConfig"
         rewards:
           type: array
           items:
@@ -518,6 +2094,8 @@ components:
           $ref: "#/components/schemas/Balances"
         lastSeenAt:
           $ref: "#/components/schemas/Timestamp"
+        attrs:
+          $ref: "#/components/schemas/Attrs"
     Scan:
       type: object
       required: [id, registerId, customerId, marker, scannedAt]
@@ -600,7 +2178,9 @@ components:
           type: string
         kind:
           type: string
-          enum: [accrual, redemption, adjustment]
+          enum: [accrual, welcome, redemption, adjustment]
+          description: "`welcome` operations are created by the server and have no `staffId` (ADR-0009)."
+
         amount:
           type: integer
         staffId:
@@ -700,3 +2280,976 @@ components:
           $ref: "#/components/schemas/Timestamp"
         offsetSeconds:
           type: integer
+    EntityKind:
+      type: string
+      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|x-[a-z][a-z0-9-]{0,31})$"
+      example: location
+    Plan:
+      type: object
+      required: [features, quotas]
+      description: Changed only by the service operator.
+      properties:
+        id:
+          type: string
+          example: free
+        features:
+          type: array
+          items:
+            type: string
+          example: [reports.builder, export]
+        quotas:
+          type: object
+          additionalProperties:
+            type: integer
+          example:
+            locations.max: 1
+            registers.max: 2
+    Business:
+      type: object
+      required: [id, name, plan, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: string
+        plan:
+          $ref: "#/components/schemas/Plan"
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    Location:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: string
+        address:
+          type: string
+        timezone:
+          type: string
+          description: IANA time zone for quiet hours, e.g. Europe/Moscow.
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    Register:
+      type: object
+      required: [id, locationId, name, code, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        locationId:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: string
+        code:
+          type: string
+          description: Register code issued by the server; the QR link is `https://nextcupfree.com/q/<code>`.
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    StaffRole:
+      type: string
+      enum: [owner, cashier]
+    StaffMember:
+      type: object
+      required: [id, role, displayName, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        role:
+          $ref: "#/components/schemas/StaffRole"
+        locationIds:
+          type: array
+          description: Locations a Cashier works in; absent means all.
+          items:
+            $ref: "#/components/schemas/Id"
+        displayName:
+          type: string
+        email:
+          type: string
+          format: email
+          description: Visible to the Owner and to the staff member only.
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    ProgramEntity:
+      allOf:
+        - $ref: "#/components/schemas/Program"
+        - type: object
+          required: [createdAt]
+          properties:
+            attrs:
+              $ref: "#/components/schemas/Attrs"
+            createdAt:
+              $ref: "#/components/schemas/Timestamp"
+    CustomerEntity:
+      description: Customer as staff see it.
+      allOf:
+        - $ref: "#/components/schemas/Customer"
+        - type: object
+          required: [createdAt]
+          properties:
+            marketingConsent:
+              type: boolean
+            createdAt:
+              $ref: "#/components/schemas/Timestamp"
+    Segment:
+      type: object
+      required: [id, name, query, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: string
+        query:
+          $ref: "#/components/schemas/Query"
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    BroadcastStatus:
+      type: string
+      enum: [draft, queued, sending, sent, cancelled]
+    Broadcast:
+      type: object
+      required: [id, title, body, segmentId, status, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        title:
+          type: string
+          maxLength: 64
+        body:
+          type: string
+          maxLength: 240
+        imageUrl:
+          type: string
+          format: uri
+        url:
+          type: string
+          format: uri
+        segmentId:
+          $ref: "#/components/schemas/Id"
+        scheduledAt:
+          $ref: "#/components/schemas/Timestamp"
+        status:
+          $ref: "#/components/schemas/BroadcastStatus"
+        recipients:
+          type: integer
+          description: Customers selected when the broadcast was queued.
+        delivered:
+          type: integer
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    CustomEntity:
+      type: object
+      required: [id, attrs, createdAt]
+      description: Document of a custom `x-*` kind; the server does not know its meaning.
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+        updatedAt:
+          $ref: "#/components/schemas/Timestamp"
+    Entity:
+      description: One entity; the shape follows the `kind` of the request path.
+      anyOf:
+        - $ref: "#/components/schemas/Business"
+        - $ref: "#/components/schemas/Location"
+        - $ref: "#/components/schemas/Register"
+        - $ref: "#/components/schemas/StaffMember"
+        - $ref: "#/components/schemas/ProgramEntity"
+        - $ref: "#/components/schemas/CustomerEntity"
+        - $ref: "#/components/schemas/Segment"
+        - $ref: "#/components/schemas/Broadcast"
+        - $ref: "#/components/schemas/Operation"
+        - $ref: "#/components/schemas/Redemption"
+        - $ref: "#/components/schemas/CustomEntity"
+    EntityPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Entity"
+        nextCursor:
+          type: string
+          description: Absent on the last page.
+    LocationInput:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        address:
+          type: string
+          maxLength: 300
+        timezone:
+          type: string
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+    RegisterInput:
+      type: object
+      required: [locationId, name]
+      additionalProperties: false
+      properties:
+        locationId:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+    ProgramInput:
+      allOf:
+        - $ref: "#/components/schemas/ProgramConfig"
+        - type: object
+          properties:
+            active:
+              type: boolean
+              default: true
+            locationIds:
+              type: array
+              items:
+                $ref: "#/components/schemas/Id"
+            attrs:
+              $ref: "#/components/schemas/Attrs"
+    SegmentInput:
+      type: object
+      required: [name, query]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        query:
+          $ref: "#/components/schemas/Query"
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+    BroadcastInput:
+      type: object
+      required: [title, body, segmentId]
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 64
+        body:
+          type: string
+          minLength: 1
+          maxLength: 240
+        imageUrl:
+          type: string
+          format: uri
+        url:
+          type: string
+          format: uri
+        segmentId:
+          $ref: "#/components/schemas/Id"
+        scheduledAt:
+          $ref: "#/components/schemas/Timestamp"
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+    CustomEntityInput:
+      type: object
+      required: [attrs]
+      additionalProperties: false
+      properties:
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+    EntityInput:
+      description: Body of `POST /entities/{kind}`; the shape follows `kind`.
+      anyOf:
+        - $ref: "#/components/schemas/LocationInput"
+        - $ref: "#/components/schemas/RegisterInput"
+        - $ref: "#/components/schemas/ProgramInput"
+        - $ref: "#/components/schemas/SegmentInput"
+        - $ref: "#/components/schemas/BroadcastInput"
+        - $ref: "#/components/schemas/CustomEntityInput"
+    BusinessPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+    LocationPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        address:
+          type: string
+          maxLength: 300
+        timezone:
+          type: string
+    RegisterPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        locationId:
+          $ref: "#/components/schemas/Id"
+        regenerateCode:
+          type: boolean
+          description: Issue a new Register code; the old QR stops working.
+    StaffPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          $ref: "#/components/schemas/StaffRole"
+        locationIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 120
+    ProgramPatch:
+      type: object
+      additionalProperties: false
+      description: Replaces the given top-level fields.
+      properties:
+        mechanic:
+          type: string
+        assetPack:
+          type: string
+        counters:
+          type: object
+          minProperties: 1
+          additionalProperties:
+            $ref: "#/components/schemas/CounterConfig"
+        rewards:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reward"
+        active:
+          type: boolean
+        locationIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+    SegmentPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        query:
+          $ref: "#/components/schemas/Query"
+    BroadcastPatch:
+      type: object
+      additionalProperties: false
+      description: Only for broadcasts in `draft`; a queued broadcast can be `cancelled`.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 64
+        body:
+          type: string
+          minLength: 1
+          maxLength: 240
+        imageUrl:
+          type: string
+          format: uri
+        url:
+          type: string
+          format: uri
+        segmentId:
+          $ref: "#/components/schemas/Id"
+        scheduledAt:
+          $ref: "#/components/schemas/Timestamp"
+        status:
+          type: string
+          enum: [cancelled]
+    EntityPatch:
+      description: Body of `PATCH /entities/{kind}/{id}`; the shape follows `kind`.
+      anyOf:
+        - $ref: "#/components/schemas/BusinessPatch"
+        - $ref: "#/components/schemas/LocationPatch"
+        - $ref: "#/components/schemas/RegisterPatch"
+        - $ref: "#/components/schemas/StaffPatch"
+        - $ref: "#/components/schemas/ProgramPatch"
+        - $ref: "#/components/schemas/SegmentPatch"
+        - $ref: "#/components/schemas/BroadcastPatch"
+    AttrsScope:
+      type: string
+      enum: [client, staff, owner, public]
+    AttrsPatch:
+      type: object
+      required: [scope, patch]
+      additionalProperties: false
+      properties:
+        scope:
+          $ref: "#/components/schemas/AttrsScope"
+        patch:
+          type: object
+          additionalProperties: true
+          description: JSON Merge Patch (RFC 7396) applied to this scope; `null` removes a field.
+    EntitySchemaInput:
+      type: object
+      required: [scopes]
+      additionalProperties: false
+      properties:
+        scopes:
+          type: object
+          additionalProperties: false
+          description: JSON Schema (draft 2020-12) per attrs scope.
+          properties:
+            client:
+              type: object
+              additionalProperties: true
+            staff:
+              type: object
+              additionalProperties: true
+            owner:
+              type: object
+              additionalProperties: true
+            public:
+              type: object
+              additionalProperties: true
+    EntitySchema:
+      allOf:
+        - $ref: "#/components/schemas/EntitySchemaInput"
+        - type: object
+          required: [kind, updatedAt]
+          properties:
+            kind:
+              $ref: "#/components/schemas/EntityKind"
+            updatedAt:
+              $ref: "#/components/schemas/Timestamp"
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+    EmailInput:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email:
+          $ref: "#/components/schemas/Email"
+    Locale:
+      type: string
+      enum: [ru, en]
+    SignUpInput:
+      type: object
+      required: [email, businessName]
+      additionalProperties: false
+      properties:
+        email:
+          $ref: "#/components/schemas/Email"
+        businessName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        locale:
+          $ref: "#/components/schemas/Locale"
+    TokenInput:
+      type: object
+      required: [token]
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 256
+    InviteAcceptInput:
+      type: object
+      required: [token, email, displayName]
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 256
+        email:
+          $ref: "#/components/schemas/Email"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 120
+    Session:
+      type: object
+      required: [staff, business]
+      properties:
+        staff:
+          $ref: "#/components/schemas/StaffMember"
+        business:
+          $ref: "#/components/schemas/Business"
+    PasskeyOptions:
+      type: object
+      required: [challengeId, options]
+      properties:
+        challengeId:
+          type: string
+          description: Echo it in the verify request; valid for 5 minutes and once.
+        options:
+          type: object
+          additionalProperties: true
+          description: WebAuthn `PublicKeyCredentialCreationOptionsJSON` or `PublicKeyCredentialRequestOptionsJSON`.
+    PasskeyVerifyInput:
+      type: object
+      required: [challengeId, credential]
+      additionalProperties: false
+      properties:
+        challengeId:
+          type: string
+        credential:
+          type: object
+          additionalProperties: true
+          description: WebAuthn `RegistrationResponseJSON` or `AuthenticationResponseJSON`.
+        name:
+          type: string
+          maxLength: 64
+          description: Label of a new passkey, e.g. the device name.
+    Passkey:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: string
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    LookupInput:
+      type: object
+      required: [guestCode]
+      additionalProperties: false
+      properties:
+        guestCode:
+          type: string
+          minLength: 1
+          maxLength: 64
+    RedemptionStatus:
+      type: string
+      enum: [pending, confirmed, cancelled, expired]
+    Redemption:
+      type: object
+      required: [id, customerId, programId, rewardId, counter, cost, status, requestedAt, expiresAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        customerId:
+          $ref: "#/components/schemas/Id"
+        programId:
+          $ref: "#/components/schemas/Id"
+        rewardId:
+          type: string
+        counter:
+          type: string
+        cost:
+          type: integer
+          minimum: 1
+        status:
+          $ref: "#/components/schemas/RedemptionStatus"
+        staffId:
+          $ref: "#/components/schemas/Id"
+        registerId:
+          $ref: "#/components/schemas/Id"
+        operationId:
+          type: string
+          description: Id of the `redemption` Operation, once confirmed.
+        requestedAt:
+          $ref: "#/components/schemas/Timestamp"
+        expiresAt:
+          $ref: "#/components/schemas/Timestamp"
+        confirmedAt:
+          $ref: "#/components/schemas/Timestamp"
+    RedemptionRequestInput:
+      type: object
+      required: [customerId, programId, rewardId]
+      additionalProperties: false
+      properties:
+        customerId:
+          $ref: "#/components/schemas/Id"
+        programId:
+          $ref: "#/components/schemas/Id"
+        rewardId:
+          type: string
+          minLength: 1
+          maxLength: 64
+        registerId:
+          $ref: "#/components/schemas/Id"
+    RedemptionRef:
+      type: object
+      required: [redemptionId]
+      additionalProperties: false
+      properties:
+        redemptionId:
+          $ref: "#/components/schemas/Id"
+    RedemptionResult:
+      type: object
+      required: [redemption]
+      properties:
+        redemption:
+          $ref: "#/components/schemas/Redemption"
+    OperationAdjustInput:
+      type: object
+      required: [customerId, programId, counter, amount, reason]
+      additionalProperties: false
+      properties:
+        customerId:
+          $ref: "#/components/schemas/Id"
+        programId:
+          $ref: "#/components/schemas/Id"
+        counter:
+          type: string
+          minLength: 1
+        amount:
+          type: integer
+          not:
+            enum: [0]
+          description: Positive adds, negative subtracts.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    StaffInviteInput:
+      type: object
+      required: [role]
+      additionalProperties: false
+      properties:
+        role:
+          $ref: "#/components/schemas/StaffRole"
+        locationIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+    StaffInvite:
+      type: object
+      required: [inviteUrl, expiresAt]
+      properties:
+        inviteUrl:
+          type: string
+          format: uri
+          description: One-time link `https://admin.nextcupfree.com/invite/<token>`.
+        expiresAt:
+          $ref: "#/components/schemas/Timestamp"
+    BroadcastRef:
+      type: object
+      required: [broadcastId]
+      additionalProperties: false
+      properties:
+        broadcastId:
+          $ref: "#/components/schemas/Id"
+    BroadcastResult:
+      type: object
+      required: [broadcast]
+      properties:
+        broadcast:
+          $ref: "#/components/schemas/Broadcast"
+    RedemptionEvent:
+      description: "`redemption.requested`, `redemption.confirmed` and `redemption.expired` data (`expired` also carries `cancelled`)."
+      type: object
+      required: [redemption, customer]
+      properties:
+        redemption:
+          $ref: "#/components/schemas/Redemption"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        balance:
+          type: integer
+          description: New counter value; present on `redemption.confirmed`.
+    CustomerPushReadyEvent:
+      description: "`customer.pushReady` data: the Customer became push-ready or stopped being so."
+      type: object
+      required: [customer]
+      properties:
+        customer:
+          $ref: "#/components/schemas/Customer"
+    GuestCard:
+      type: object
+      required: [business, customer, programs, marketingConsent]
+      properties:
+        business:
+          $ref: "#/components/schemas/PublicBusiness"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        programs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Program"
+        marketingConsent:
+          type: boolean
+    GuestCards:
+      type: object
+      required: [cards]
+      properties:
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuestCard"
+    PushSubscriptionInput:
+      type: object
+      required: [subscription]
+      additionalProperties: false
+      properties:
+        subscription:
+          type: object
+          required: [endpoint, keys]
+          description: "`PushSubscription.toJSON()`."
+          properties:
+            endpoint:
+              type: string
+              format: uri
+            expirationTime:
+              type: number
+              nullable: true
+            keys:
+              type: object
+              required: [p256dh, auth]
+              properties:
+                p256dh:
+                  type: string
+                auth:
+                  type: string
+        consent:
+          $ref: "#/components/schemas/MarketingConsentInput"
+    MarketingConsentInput:
+      type: object
+      required: [businessId, textVersion]
+      additionalProperties: false
+      properties:
+        businessId:
+          $ref: "#/components/schemas/Id"
+        textVersion:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Version of the consent text shown to the guest; the server stores it with the time.
+    InstallLink:
+      type: object
+      required: [manifestUrl, expiresAt]
+      properties:
+        manifestUrl:
+          type: string
+          description: Same-site path, e.g. `/api/v1/manifest/<token>`.
+        expiresAt:
+          $ref: "#/components/schemas/Timestamp"
+    GuestCode:
+      type: object
+      required: [code, expiresAt]
+      properties:
+        code:
+          type: string
+        expiresAt:
+          $ref: "#/components/schemas/Timestamp"
+    ClientAttrsPatch:
+      type: object
+      required: [patch]
+      additionalProperties: false
+      properties:
+        patch:
+          type: object
+          additionalProperties: true
+          description: JSON Merge Patch of the `client` scope.
+    GuestRecovery:
+      type: object
+      required: [passkeys]
+      properties:
+        email:
+          type: string
+          description: Masked linked address, e.g. `a***@mail.ru`; absent when none.
+        passkeys:
+          type: array
+          items:
+            $ref: "#/components/schemas/Passkey"
+    NotificationPayload:
+      type: object
+      required: [kind, title, body]
+      description: Data of a Web Push message (encrypted by the server, read by the service worker).
+      properties:
+        kind:
+          type: string
+          enum: [redemption.confirm, broadcast]
+        title:
+          type: string
+        body:
+          type: string
+        url:
+          type: string
+        imageUrl:
+          type: string
+        businessId:
+          $ref: "#/components/schemas/Id"
+        redemptionId:
+          $ref: "#/components/schemas/Id"
+        confirmToken:
+          type: string
+          description: One-time token for `POST /guest/redemptions/{redemptionId}/confirm`; only in `redemption.confirm`.
+    QueryDataset:
+      type: string
+      pattern: "^(customers|operations|scans|redemptions|notifications|entities:x-[a-z][a-z0-9-]{0,31})$"
+    QueryFilter:
+      type: object
+      required: [field, op]
+      additionalProperties: false
+      properties:
+        field:
+          type: string
+          minLength: 1
+        op:
+          type: string
+          enum: [eq, neq, gt, gte, lt, lte, in, contains, exists]
+        value:
+          description: Any JSON value; for `createdAt`-like fields also relative time such as `-30d` or `-1y`.
+    QueryOrder:
+      type: object
+      required: [field]
+      additionalProperties: false
+      properties:
+        field:
+          type: string
+        dir:
+          type: string
+          enum: [asc, desc]
+          default: asc
+    Query:
+      type: object
+      required: [dataset]
+      additionalProperties: false
+      properties:
+        dataset:
+          $ref: "#/components/schemas/QueryDataset"
+        measures:
+          type: array
+          items:
+            type: string
+            pattern: "^(count|countDistinct:.+|(sum|avg|min|max):.+)$"
+        dimensions:
+          type: array
+          items:
+            type: string
+        filters:
+          type: array
+          items:
+            $ref: "#/components/schemas/QueryFilter"
+        timeGrain:
+          type: string
+          enum: [hour, day, week, month]
+        order:
+          type: array
+          items:
+            $ref: "#/components/schemas/QueryOrder"
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 10000
+    QueryResult:
+      type: object
+      required: [columns, rows]
+      properties:
+        columns:
+          type: array
+          items:
+            type: object
+            required: [name, type]
+            properties:
+              name:
+                type: string
+              type:
+                type: string
+                enum: [string, number, boolean, time, json]
+        rows:
+          type: array
+          items:
+            type: array
+            items: {}
+        truncated:
+          type: boolean
+          description: True when the row limit cut the result.
+    ExportInput:
+      type: object
+      required: [dataset, format]
+      additionalProperties: false
+      properties:
+        dataset:
+          $ref: "#/components/schemas/QueryDataset"
+        fields:
+          type: array
+          items:
+            type: string
+          description: Columns to export; all allowed fields when absent.
+        filters:
+          type: array
+          items:
+            $ref: "#/components/schemas/QueryFilter"
+        order:
+          type: array
+          items:
+            $ref: "#/components/schemas/QueryOrder"
+        limit:
+          type: integer
+          minimum: 1
+        format:
+          type: string
+          enum: [csv, json]
+    TestNotifications:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, payload, sentAt]
+            properties:
+              id:
+                type: string
+              customerId:
+                $ref: "#/components/schemas/Id"
+              payload:
+                $ref: "#/components/schemas/NotificationPayload"
+              sentAt:
+                $ref: "#/components/schemas/Timestamp"
+    TestEmails:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [to, kind, token, sentAt]
+            properties:
+              to:
+                type: string
+              kind:
+                type: string
+                enum: [sign-in, sign-up, invite, guest-recovery]
+              token:
+                type: string
+              sentAt:
+                $ref: "#/components/schemas/Timestamp"

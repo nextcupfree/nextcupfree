@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nextcupfree.com/schemas/asset-pack.schema.json",
+  "title": "Asset pack",
+  "description": "packages/assets/packs/<id>/pack.json: icons for Stamps and Rewards. File names are relative to the pack folder.",
+  "type": "object",
+  "required": ["id", "title", "stamp", "reward", "preview", "license", "author"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Equals the pack folder name." },
+    "title": { "$ref": "#/$defs/localized" },
+    "stamp": {
+      "type": "object",
+      "required": ["empty", "filled"],
+      "additionalProperties": false,
+      "properties": {
+        "empty": { "$ref": "#/$defs/file" },
+        "filled": { "$ref": "#/$defs/file" }
+      }
+    },
+    "reward": { "$ref": "#/$defs/file" },
+    "preview": { "$ref": "#/$defs/file" },
+    "license": { "type": "string", "minLength": 1, "description": "SPDX identifier, e.g. CC0-1.0." },
+    "author": { "type": "string", "minLength": 1 }
+  },
+  "$defs": {
+    "file": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*\\.(svg|png|webp)$" },
+    "localized": {
+      "type": "object",
+      "required": ["ru", "en"],
+      "additionalProperties": false,
+      "properties": { "ru": { "type": "string", "minLength": 1 }, "en": { "type": "string", "minLength": 1 } }
+    }
+  }
+}
