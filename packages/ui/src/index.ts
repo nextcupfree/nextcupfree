@@ -11,6 +11,8 @@ export { Field, type FieldControlProps, type FieldProps } from "./components/Fie
 export { GuestMarker, type GuestMarkerProps } from "./components/GuestMarker/GuestMarker.tsx";
 export { LanguageSwitcher } from "./components/LanguageSwitcher/LanguageSwitcher.tsx";
 export { Notice, type NoticeProps, type NoticeTone } from "./components/Notice/Notice.tsx";
+export { QrCode, type QrCodeProps } from "./components/QrCode/QrCode.tsx";
+export { QrScanner, type QrScannerError, type QrScannerProps } from "./components/QrScanner/QrScanner.tsx";
 export { NumberField, type NumberFieldProps } from "./components/NumberField/NumberField.tsx";
 export { Spinner, type SpinnerProps } from "./components/Spinner/Spinner.tsx";
 export { Stack, type StackProps } from "./components/Stack/Stack.tsx";
