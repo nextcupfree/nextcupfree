@@ -3,6 +3,8 @@ import { defineMessages } from "@nextcupfree/ui";
 export const businessMessages = defineMessages({
   ru: {
     "setup.title": "Настройка",
+    "setup.nextProgram": "Точка и касса готовы. Осталось создать программу лояльности.",
+    "setup.createProgram": "Создать программу",
     "business.title": "Бизнес",
     "business.name": "Название",
     "business.save": "Сохранить",
@@ -45,6 +47,8 @@ export const businessMessages = defineMessages({
   },
   en: {
     "setup.title": "Setup",
+    "setup.nextProgram": "The location and register are ready. Now create a loyalty program.",
+    "setup.createProgram": "Create a program",
     "business.title": "Business",
     "business.name": "Name",
     "business.save": "Save",

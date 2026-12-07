@@ -1,0 +1,137 @@
+import { resolveMechanic } from "@nextcupfree/mechanics";
+import { Button, Card, Notice, Spinner, Stack, Switch, useT } from "@nextcupfree/ui";
+import { useCallback, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { useSdk } from "../../app/sdk-context.tsx";
+import { useConfirm } from "../../shared/ConfirmDialog.tsx";
+import { listAll } from "../../shared/entities.ts";
+import { detailNumber, protocolCode } from "../../shared/error-details.ts";
+import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
+import { errorCode } from "../../shared/errors.ts";
+import { LocationScope, scopeBody, scopePatch } from "../../shared/LocationScope.tsx";
+import { mainCounter } from "../../shared/programs.ts";
+import type { Location, ProgramEntity } from "../../shared/types.ts";
+import { useLoad } from "../../shared/useLoad.ts";
+import { programsMessages } from "./messages.ts";
+import "./programs.css";
+
+type EditorData = { program: ProgramEntity | undefined; locations: Location[] };
+
+/** `/programs/new` and `/programs/:programId` (Owner). */
+export function ProgramEditorPage() {
+  const { programId } = useParams();
+  const sdk = useSdk();
+  const load = useCallback(async (): Promise<EditorData> => {
+    const [program, locations] = await Promise.all([
+      programId ? sdk.entities.get("program", programId).then((p) => p as ProgramEntity) : Promise.resolve(undefined),
+      listAll<Location>(sdk, "location"),
+    ]);
+    return { program, locations: locations.items };
+  }, [sdk, programId]);
+  const { state, reload } = useLoad(load, "program");
+  if (state.status === "loading") return <Spinner />;
+  if (state.status === "error") return <ErrorNotice error={state.error} onRetry={reload} />;
+  return <ProgramEditor key={programId ?? "new"} {...state.data} />;
+}
+
+function ProgramEditor({ program, locations }: EditorData) {
+  const t = useT(programsMessages);
+  const sdk = useSdk();
+  const navigate = useNavigate();
+  const { confirm, dialog } = useConfirm();
+  const m = resolveMechanic(program?.mechanic ?? "stamps");
+  const [config, setConfig] = useState(() => (program ? m.fromProgramConfig(program) : m.defaultConfig));
+  const [active, setActive] = useState(program?.active ?? true);
+  const [scope, setScope] = useState<string[] | undefined>(program?.locationIds);
+  const [current, setCurrent] = useState(program);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [saved, setSaved] = useState(false);
+  const [tried, setTried] = useState(false);
+
+  const errors = m.validateConfig(config);
+  const invalid = Object.keys(errors).length > 0 || (scope !== undefined && scope.length === 0);
+  const preview = m.toProgramConfig(config);
+  const previewCounter = mainCounter(preview) ?? "stamps";
+
+  const run = async <T,>(label: string, call: () => Promise<T>): Promise<T | undefined> => {
+    setBusy(true);
+    setError(null);
+    setSaved(false);
+    try {
+      return await call();
+    } catch (cause) {
+      if (import.meta.env.DEV) console.warn(`[admin] program ${label} failed`, errorCode(cause));
+      setError(cause);
+      return undefined;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setTried(true);
+    if (invalid) return;
+    if (!current) {
+      const created = await run("save", () => sdk.entities.create("program", { ...m.toProgramConfig(config), active, ...scopeBody(scope) }));
+      if (created) void navigate(`/programs/${encodeURIComponent(created.id)}`, { replace: true });
+      return;
+    }
+    const { mechanic, assetPack, counters, rewards } = m.toProgramConfig(config, current);
+    const patch = { mechanic, ...(assetPack !== undefined ? { assetPack } : {}), counters, rewards, active, ...scopePatch(scope, current.locationIds, locations) };
+    const updated = await run("save", () => sdk.entities.update("program", current.id, patch));
+    if (!updated) return;
+    const next = updated as ProgramEntity;
+    setCurrent(next);
+    setScope(next.locationIds);
+    setSaved(true);
+  };
+
+  const deactivate = async () => {
+    if (!current) return;
+    const ok = await confirm({ title: t("editor.deactivateTitle"), message: t("editor.deactivateText"), confirmLabel: t("editor.deactivate"), danger: true });
+    if (!ok) return;
+    if ((await run("deactivate", () => sdk.entities.delete("program", current.id).then(() => true))) === true) void navigate("/programs");
+  };
+
+  const quotaLimit = protocolCode(error) === "QUOTA_EXCEEDED" ? detailNumber(error, "limit") : undefined;
+  return (
+    <Stack gap={3}>
+      <Link to="/programs">{t("editor.back")}</Link>
+      <h1>{current ? t("editor.editTitle") : t("editor.newTitle")}</h1>
+      <div className="ncf-program-editor">
+        <form onSubmit={(event) => void save(event)} noValidate aria-label={current ? t("editor.editTitle") : t("editor.newTitle")}>
+          <Stack gap={3}>
+            <m.ConfigEditor value={config} onChange={setConfig} errors={errors} />
+            <Notice tone="info">{t("editor.restart")}</Notice>
+            <LocationScope legend={t("editor.where")} locations={locations} value={scope} onChange={setScope} />
+            <Switch label={t("editor.active")} hint={t("editor.activeHint")} checked={active} onChange={setActive} />
+            {tried && invalid ? <Notice tone="warning">{t("editor.invalid")}</Notice> : null}
+            {quotaLimit !== undefined ? <Notice tone="warning">{t("editor.quota", { limit: quotaLimit })}</Notice> : error ? <ErrorNotice error={error} /> : null}
+            {saved ? <Notice tone="success">{t("editor.saved")}</Notice> : null}
+            <Stack direction="row" gap={2} wrap>
+              <Button type="submit" loading={busy}>
+                {t("editor.save")}
+              </Button>
+              {current?.active ? (
+                <Button variant="ghost" disabled={busy} onClick={() => void deactivate()}>
+                  {t("editor.deactivate")}
+                </Button>
+              ) : null}
+            </Stack>
+          </Stack>
+        </form>
+        <Card className="ncf-program-editor__preview">
+          <section aria-label={t("editor.preview")}>
+            <Stack gap={2}>
+              <h2>{t("editor.preview")}</h2>
+              <m.GuestView program={preview} balances={{ [previewCounter]: 2 }} />
+            </Stack>
+          </section>
+        </Card>
+      </div>
+      {dialog}
+    </Stack>
+  );
+}

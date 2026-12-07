@@ -32,11 +32,16 @@ export const routes: RouteObject[] = [
           { path: "registers", element: <RegistersPage /> },
           { path: "registers/:registerId", element: <RegisterPage /> },
           { path: "account", element: <AccountPage /> },
+          { path: "operations", lazy: async () => ({ Component: (await import("../features/operations/index.ts")).OperationsPage }) },
           {
             element: <RequireOwner />,
             children: [
               { path: "setup", lazy: async () => ({ Component: (await import("../features/business/index.ts")).SetupPage }) },
               { path: "registers/:registerId/print", lazy: async () => ({ Component: (await import("../features/business/index.ts")).PrintPage }) },
+              { path: "programs", lazy: async () => ({ Component: (await import("../features/programs/index.ts")).ProgramsPage }) },
+              { path: "programs/new", lazy: async () => ({ Component: (await import("../features/programs/index.ts")).ProgramEditorPage }) },
+              { path: "programs/:programId", lazy: async () => ({ Component: (await import("../features/programs/index.ts")).ProgramEditorPage }) },
+              { path: "staff", lazy: async () => ({ Component: (await import("../features/staff/index.ts")).StaffPage }) },
             ],
           },
         ],

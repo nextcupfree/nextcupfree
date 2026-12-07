@@ -1,0 +1,140 @@
+import { resolveMechanic } from "@nextcupfree/mechanics";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { docsProgram, errorBody, fakeServer, location, ownerSession, renderApp, type Handler } from "../../test-utils.tsx";
+
+const stamps = resolveMechanic("stamps");
+const locations = [location(), location({ id: "loc_2", name: "Мира, 5" })];
+
+function programServer(extra: Record<string, Handler> = {}) {
+  return fakeServer({
+    "GET /entities/location": () => ({ body: { items: locations } }),
+    "GET /entities/program/prg_1": () => ({ body: docsProgram() }),
+    ...extra,
+  });
+}
+
+async function openNew(server: ReturnType<typeof programServer>) {
+  const view = renderApp({ route: "/programs/new", session: ownerSession(), server });
+  await screen.findByRole("form", { name: "New program" });
+  return view;
+}
+
+async function setRewardTitle(title: string) {
+  const field = screen.getByLabelText("Reward");
+  await userEvent.clear(field);
+  await userEvent.type(field, title);
+}
+
+const created = { status: 201, body: docsProgram({ id: "prg_9" }) };
+
+describe("ProgramsPage", () => {
+  it("lists Programs with state and where they work", async () => {
+    const server = fakeServer({
+      "GET /entities/program": () => ({ body: { items: [docsProgram(), docsProgram({ id: "prg_2", active: false, locationIds: ["loc_1"], attrs: { public: { title: "Чай" } } })] } }),
+    });
+    renderApp({ route: "/programs", session: ownerSession(), server });
+    expect(await screen.findByRole("link", { name: /Бесплатный кофе.*Active · All locations/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Чай.*Off · 1 location/ })).toBeTruthy();
+    expect(screen.getByText("🔒 Plan limit: 1 active")).toBeTruthy();
+  });
+});
+
+describe("ProgramEditorPage", () => {
+  it("creates a Program from the default config, active, everywhere", async () => {
+    const server = programServer({ "POST /entities/program": () => created, "GET /entities/program/prg_9": () => ({ body: docsProgram({ id: "prg_9" }) }) });
+    const { router } = await openNew(server);
+    expect(screen.getByText("After the reward the card starts over.")).toBeTruthy();
+    await setRewardTitle("Бесплатный кофе");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/programs/prg_9"));
+    const expected = stamps.toProgramConfig({ ...stamps.defaultConfig, reward: { ...stamps.defaultConfig.reward, title: "Бесплатный кофе" } });
+    expect(server.find("POST /entities/program")[0]?.body).toEqual({ ...expected, active: true });
+  });
+
+  it("blocks saving an invalid config", async () => {
+    const server = programServer({ "POST /entities/program": () => created });
+    await openNew(server);
+    await setRewardTitle("Кофе");
+    const welcome = screen.getByLabelText("Welcome stamps");
+    await userEvent.clear(welcome);
+    await userEvent.type(welcome, "6");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("A whole number from 0, less than the reward cost")).toBeTruthy();
+    expect(screen.getByText("Fix the errors in the form.")).toBeTruthy();
+    expect(server.find("POST /entities/program")).toHaveLength(0);
+  });
+
+  it("restricts a Program to chosen Locations", async () => {
+    const server = programServer({ "POST /entities/program": () => created });
+    await openNew(server);
+    await setRewardTitle("Кофе");
+    await userEvent.click(screen.getByRole("radio", { name: "Chosen locations" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Choose at least one location.")).toBeTruthy();
+    expect(server.find("POST /entities/program")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Мира, 5" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.find("POST /entities/program")).toHaveLength(1));
+    expect(server.find("POST /entities/program")[0]?.body).toMatchObject({ locationIds: ["loc_2"], active: true });
+  });
+
+  it("keeps fields it does not edit when saving an existing Program", async () => {
+    const program = docsProgram({
+      counters: { stamps: { maxPerOperation: 3, welcome: 1 }, visits: { maxPerDay: 1 } },
+      rewards: [...docsProgram().rewards, { id: "visit-gift", counter: "visits", cost: 10 }],
+      locationIds: ["loc_1"],
+    });
+    const server = programServer({
+      "GET /entities/program/prg_1": () => ({ body: program }),
+      "PATCH /entities/program/prg_1": ({ body }) => ({ body: { ...program, ...(body as object) } }),
+    });
+    renderApp({ route: "/programs/prg_1", session: ownerSession(), server });
+    await screen.findByRole("form", { name: "Program" });
+    await setRewardTitle("Капучино");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    const body = server.find("PATCH /entities/program/prg_1")[0]?.body as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(["active", "assetPack", "counters", "locationIds", "mechanic", "rewards"]);
+    expect(body["counters"]).toMatchObject({ visits: { maxPerDay: 1 } });
+    expect(body["rewards"]).toContainEqual({ id: "visit-gift", counter: "visits", cost: 10 });
+    expect(body["locationIds"]).toEqual(["loc_1"]);
+  });
+
+  it("goes back to all Locations by listing every current one", async () => {
+    const server = programServer({
+      "GET /entities/program/prg_1": () => ({ body: docsProgram({ locationIds: ["loc_1"] }) }),
+      "PATCH /entities/program/prg_1": () => ({ body: docsProgram({ locationIds: ["loc_1", "loc_2"] }) }),
+    });
+    renderApp({ route: "/programs/prg_1", session: ownerSession(), server });
+    await userEvent.click(await screen.findByRole("radio", { name: "All locations" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved.");
+    expect(server.find("PATCH /entities/program/prg_1")[0]?.body).toMatchObject({ locationIds: ["loc_1", "loc_2"] });
+  });
+
+  it("turns a Program off after confirmation", async () => {
+    const server = programServer({ "DELETE /entities/program/prg_1": () => ({ status: 204 }), "GET /entities/program": () => ({ body: { items: [] } }) });
+    const { router } = renderApp({ route: "/programs/prg_1", session: ownerSession(), server });
+    await userEvent.click(await screen.findByRole("button", { name: "Turn off" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText(/balances and the operation log are kept/)).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Turn off" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/programs"));
+    expect(server.find("DELETE /entities/program/prg_1")).toHaveLength(1);
+  });
+
+  it("explains the plan limit of active Programs", async () => {
+    const server = programServer({ "POST /entities/program": () => ({ status: 403, body: errorBody("QUOTA_EXCEEDED", { quota: "programs.max", limit: 1 }) }) });
+    await openNew(server);
+    await setRewardTitle("Кофе");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/The plan limit is reached \(1 active\)/)).toBeTruthy();
+  });
+
+  it("previews the guest's card", async () => {
+    await openNew(programServer());
+    expect(within(screen.getByRole("region", { name: "What the guest sees" })).getAllByRole("img").length).toBeGreaterThan(0);
+  });
+});
