@@ -29,7 +29,7 @@ This repository holds the frontends and the contract. The production server is p
 | `packages/conformance` | Protocol test suite for any server |
 | `tools/mock-server` | In-memory dev server |
 
-Status: **design stage**. See [docs/roadmap.md](./docs/roadmap.md).
+Status: **early development**. The guest app (`apps/client`) runs against the in-memory mock server; the admin app is next. See [docs/roadmap.md](./docs/roadmap.md).
 
 ## Docs (in Russian)
 
