@@ -21,7 +21,7 @@ describe("guest scan", () => {
     expect(r.customer.pushReady).toBe(false);
   });
 
-  it("never accrues", async () => {
+  it("never accrues without a welcome Stamp", async () => {
     await w.guest.client.guest.scan({ registerCode: loc(w.a, 0).registerCode });
     const r = await w.guest.client.guest.scan({ registerCode: loc(w.a, 1).registerCode });
     expect(r.customer.balances).toEqual({});

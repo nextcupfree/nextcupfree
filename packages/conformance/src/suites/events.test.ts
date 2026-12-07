@@ -1,52 +1,12 @@
 import type { RegisterEvent } from "@nextcupfree/sdk";
 import { beforeEach, describe, expect, it } from "vitest";
-import { Actor, loc, protocolError, world, type World } from "../support.ts";
-
-/** Collects events of a register stream in the background. */
-function listen(actor: Actor, registerId: string, lastEventId?: string) {
-  const ctrl = new AbortController();
-  const events: Array<RegisterEvent & { at: number }> = [];
-  const waiters: Array<() => void> = [];
-  const opts = lastEventId === undefined ? { signal: ctrl.signal } : { signal: ctrl.signal, lastEventId };
-  const done = (async () => {
-    for await (const ev of actor.client.registers.events(registerId, opts)) {
-      events.push({ ...ev, at: performance.now() });
-      for (const w of waiters.splice(0)) w();
-    }
-  })().catch((err: unknown) => {
-    if (!ctrl.signal.aborted) throw err;
-  });
-  return {
-    events,
-    stop: async () => {
-      ctrl.abort();
-      await done;
-    },
-    /** Waits until pred matches an event. */
-    async waitFor<T extends RegisterEvent>(pred: (ev: RegisterEvent) => ev is T, timeoutMs = 3000): Promise<T & { at: number }> {
-      const deadline = performance.now() + timeoutMs;
-      for (;;) {
-        const hit = events.find((e) => pred(e));
-        if (hit) return hit as T & { at: number };
-        const left = deadline - performance.now();
-        if (left <= 0) throw new Error(`no matching event within ${timeoutMs} ms; got ${events.map((e) => e.type).join(", ")}`);
-        await new Promise<void>((resolve) => {
-          waiters.push(resolve);
-          setTimeout(resolve, left);
-        });
-      }
-    },
-  };
-}
+import { Actor, listen, loc, protocolError, settle, world, type World } from "../support.ts";
 
 type ScanEvent = Extract<RegisterEvent, { type: "scan.created" }>;
 type AccrualEvent = Extract<RegisterEvent, { type: "accrual.created" }>;
 const isScan = (e: RegisterEvent): e is ScanEvent => e.type === "scan.created";
 const isAccrual = (e: RegisterEvent): e is AccrualEvent => e.type === "accrual.created";
 const scanOf = (id: string) => (e: RegisterEvent): e is ScanEvent => isScan(e) && e.data.id === id;
-
-/** Lets a fresh stream subscribe before the first change. */
-const settle = () => new Promise((r) => setTimeout(r, 300));
 
 describe("register events", () => {
   let w: World;

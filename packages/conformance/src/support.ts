@@ -1,6 +1,6 @@
 // Shared helpers: per-actor cookie jars and a seeded world.
 import { type Client, createClient, ProtocolError, Transport } from "@nextcupfree/sdk";
-import type { ProgramConfig, TestBusiness } from "@nextcupfree/sdk";
+import type { ProgramConfig, RegisterEvent, TestBusiness } from "@nextcupfree/sdk";
 
 export const serverUrl = (() => {
   const url = process.env.SERVER_URL;
@@ -120,3 +120,59 @@ export async function advance(seconds: number): Promise<void> {
   await admin.client.testSupport.setClock(clockOffset);
 }
 let clockOffset = 0;
+
+/**
+ * Runs fn; if the server answers NOT_IMPLEMENTED, skips the test instead of
+ * failing it (a server may implement protocol v0.1 step by step).
+ */
+export async function skipIfNotImplemented<T>(ctx: { skip: (note?: string) => never }, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof ProtocolError && err.code === "NOT_IMPLEMENTED") {
+      ctx.skip(`not implemented by the server: ${String(err.details["operation"] ?? "operation")}`);
+    }
+    throw err;
+  }
+}
+
+/** Lets a fresh stream subscribe before the first change. */
+export const settle = () => new Promise((r) => setTimeout(r, 300));
+
+/** Collects events of a register stream in the background. */
+export function listen(actor: Actor, registerId: string, lastEventId?: string) {
+  const ctrl = new AbortController();
+  const events: Array<RegisterEvent & { at: number }> = [];
+  const waiters: Array<() => void> = [];
+  const opts = lastEventId === undefined ? { signal: ctrl.signal } : { signal: ctrl.signal, lastEventId };
+  const done = (async () => {
+    for await (const ev of actor.client.registers.events(registerId, opts)) {
+      events.push({ ...ev, at: performance.now() });
+      for (const w of waiters.splice(0)) w();
+    }
+  })().catch((err: unknown) => {
+    if (!ctrl.signal.aborted) throw err;
+  });
+  return {
+    events,
+    stop: async () => {
+      ctrl.abort();
+      await done;
+    },
+    /** Waits until pred matches an event. */
+    async waitFor<T extends RegisterEvent>(pred: (ev: RegisterEvent) => ev is T, timeoutMs = 3000): Promise<T & { at: number }> {
+      const deadline = performance.now() + timeoutMs;
+      for (;;) {
+        const hit = events.find((e) => pred(e));
+        if (hit) return hit as T & { at: number };
+        const left = deadline - performance.now();
+        if (left <= 0) throw new Error(`no matching event within ${timeoutMs} ms; got ${events.map((e) => e.type).join(", ")}`);
+        await new Promise<void>((resolve) => {
+          waiters.push(resolve);
+          setTimeout(resolve, left);
+        });
+      }
+    },
+  };
+}
+

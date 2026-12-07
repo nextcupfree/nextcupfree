@@ -68,6 +68,7 @@ describe("accrual.create", () => {
   });
 
   it("enforces maxPerDay over a rolling 24 hours", async () => {
+    w = await world(exampleProgram({ carryOver: true })); // the balance reaches 8, above the reward cost
     const cid = await customerOf(w);
     await w.ownerA.client.commands.accrualCreate(input(w, cid, 3));
     await advance(3600);
@@ -104,7 +105,7 @@ describe("accrual.create", () => {
   });
 
   it("keeps limits under 20 concurrent accruals", async () => {
-    w = await world(exampleProgram({ maxPerOperation: 1, maxPerDay: 10 }));
+    w = await world(exampleProgram({ maxPerOperation: 1, maxPerDay: 10, carryOver: true }));
     const cid = await customerOf(w);
     const second = await staff("ownerA2", w.a.businessId, "owner");
     const results = await Promise.allSettled(
