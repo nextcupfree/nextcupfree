@@ -37,7 +37,9 @@ function Root() {
 
 ## Components
 
-`Button`, `Card`, `Stack`, `Notice`, `Spinner`, `Field`, `TextField`, `NumberField`, `Switch`, `GuestMarker`, `LanguageSwitcher`. Class names use the `ncf-` prefix; touch targets are at least 44 px; form fields wire `aria-invalid` and `aria-describedby` to hints and errors.
+`Button`, `Card`, `Stack`, `Notice`, `Spinner`, `Field`, `TextField`, `NumberField`, `Switch`, `GuestMarker`, `LanguageSwitcher`.
+
+QR: `QrCode` renders a value as inline SVG (dark on light in both schemes, via `uqr`); `QrScanner` shows the rear camera and calls `onResult` once per distinct decoded text (native `BarcodeDetector`, `jsqr` where it is missing, e.g. iOS Safari) and `onError("permission-denied" | "no-camera" | "unsupported")`. Class names use the `ncf-` prefix; touch targets are at least 44 px; form fields wire `aria-invalid` and `aria-describedby` to hints and errors.
 
 ## Scripts
 

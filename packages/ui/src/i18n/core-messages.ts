@@ -28,6 +28,10 @@ export const coreMessages = defineMessages({
     "error.INTERNAL": "Ошибка сервера. Попробуйте ещё раз.",
     "error.NETWORK": "Нет связи с сервером. Проверьте интернет.",
     "error.UNKNOWN": "Неизвестная ошибка. Попробуйте ещё раз.",
+    "qr.scanHint": "Наведите камеру на QR-код",
+    "qr.cameraDenied": "Нет доступа к камере. Разрешите его в настройках браузера.",
+    "qr.noCamera": "Камера не найдена или занята другим приложением.",
+    "qr.unsupported": "Этот браузер не умеет работать с камерой.",
   },
   en: {
     "action.save": "Save",
@@ -55,6 +59,10 @@ export const coreMessages = defineMessages({
     "error.INTERNAL": "Server error. Please try again.",
     "error.NETWORK": "No connection to the server. Check your internet.",
     "error.UNKNOWN": "Unknown error. Please try again.",
+    "qr.scanHint": "Point the camera at the QR code",
+    "qr.cameraDenied": "No camera access. Allow it in the browser settings.",
+    "qr.noCamera": "No camera found, or another app is using it.",
+    "qr.unsupported": "This browser cannot use the camera.",
   },
 });
 

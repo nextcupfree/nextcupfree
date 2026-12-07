@@ -1,0 +1,30 @@
+.ncf-qr-scanner {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  margin-inline: auto;
+}
+
+.ncf-qr-scanner__video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--ncf-radius-l);
+  background: #000;
+}
+
+.ncf-qr-scanner__frame {
+  position: absolute;
+  inset: 15%;
+  border: 3px solid #fff;
+  border-radius: var(--ncf-radius-m);
+  pointer-events: none;
+}
+
+.ncf-qr-scanner__hint {
+  margin: var(--ncf-space-2) 0 0;
+  color: var(--ncf-color-text-muted);
+  font-size: var(--ncf-font-size-s);
+  text-align: center;
+}

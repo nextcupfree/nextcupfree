@@ -1,0 +1,14 @@
+.ncf-policy h2 {
+  margin: var(--ncf-space-3) 0 0;
+  font-size: var(--ncf-font-size-l);
+}
+
+.ncf-policy p,
+.ncf-policy ul {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.ncf-policy ul {
+  padding-left: var(--ncf-space-4);
+}

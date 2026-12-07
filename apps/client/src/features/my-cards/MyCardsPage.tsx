@@ -1,0 +1,86 @@
+import { resolveMechanic } from "@nextcupfree/mechanics";
+import { Card, GuestMarker, Notice, Spinner, Stack, useT } from "@nextcupfree/ui";
+import { useEffect, useMemo } from "react";
+import { Link, useLocation } from "react-router";
+import { useCards, useCardsActions } from "../../shared/cards-store.tsx";
+import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
+import { InstallAppButton, useClaimInstall } from "../install/index.ts";
+import type { GuestCard } from "../../shared/types.ts";
+import { myCardsMessages } from "./messages.ts";
+import { useRecoveryNudge } from "./useRecoveryNudge.ts";
+import "./my-cards.css";
+
+function byLastSeen(a: GuestCard, b: GuestCard): number {
+  return (b.customer.lastSeenAt ?? "").localeCompare(a.customer.lastSeenAt ?? "");
+}
+
+function hasCamera(): boolean {
+  return typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function";
+}
+
+/** `/` — all cards of this guest across businesses. */
+export function MyCardsPage() {
+  const t = useT(myCardsMessages);
+  const { status, error, cards } = useCards();
+  const { refresh } = useCardsActions();
+  const list = useMemo(() => Object.values(cards).sort(byLastSeen), [cards]);
+  const nudge = useRecoveryNudge(list);
+  const claim = useClaimInstall();
+  const deleted = (useLocation().state as { deleted?: boolean } | null)?.deleted === true;
+
+  // Wait for an Install link claim: a cards request sent before it would see no guest.
+  useEffect(() => {
+    if (claim !== "claiming") void refresh();
+  }, [claim, refresh]);
+
+  return (
+    <Stack gap={4}>
+      <h1>{t("myCards.title")}</h1>
+      {deleted ? <Notice tone="success">{t("myCards.deleted")}</Notice> : null}
+      {claim === "claiming" ? <Spinner label={t("myCards.claiming")} /> : null}
+      {claim === "failed" ? <Notice tone="warning">{t("myCards.claimFailed")}</Notice> : null}
+      {nudge ? (
+        <Notice tone="warning">
+          {t("myCards.saveNudge")} <Link to="/settings#recovery">{t("myCards.saveLink")}</Link>
+        </Notice>
+      ) : null}
+      {status === "error" && list.length === 0 ? <ErrorNotice error={error} onRetry={() => void refresh()} /> : null}
+      {status === "loading" && list.length === 0 ? <Spinner /> : null}
+      {status === "ready" && list.length === 0 ? (
+        <Stack gap={3} align="start">
+          <p>{t("myCards.empty")}</p>
+          <Link to="/settings#recovery">{t("myCards.restore")}</Link>
+        </Stack>
+      ) : null}
+      <ul className="ncf-my-cards">
+        {list.map((card) => (
+          <li key={card.business.id}>
+            <Link className="ncf-my-cards__link" to={`/cards/${encodeURIComponent(card.business.id)}`}>
+              <Card>
+                <Stack gap={2}>
+                  <Stack direction="row" justify="between" align="center">
+                    <strong>{card.business.name}</strong>
+                    <GuestMarker marker={card.customer.marker} />
+                  </Stack>
+                  {card.programs
+                    .filter((program) => program.active)
+                    .map((program) => {
+                      const { AdminView } = resolveMechanic(program.mechanic);
+                      return <AdminView key={program.id} program={program} balances={card.customer.balances[program.id] ?? {}} />;
+                    })}
+                  {card.customer.pushReady ? <span className="ncf-muted">🔔 {t("myCards.pushReady")}</span> : null}
+                </Stack>
+              </Card>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <InstallAppButton />
+      {hasCamera() ? (
+        <Link className="ncf-my-cards__scan" to="/scan">
+          {t("myCards.scan")}
+        </Link>
+      ) : null}
+    </Stack>
+  );
+}

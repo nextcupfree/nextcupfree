@@ -1,0 +1,25 @@
+.ncf-push__title {
+  margin: 0;
+  font-size: var(--ncf-font-size-l);
+}
+
+.ncf-push__on {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ncf-push__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ncf-space-2);
+  min-height: var(--ncf-touch-target);
+  cursor: pointer;
+}
+
+.ncf-push__consent input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 2px 0 0;
+  accent-color: var(--ncf-color-accent);
+}

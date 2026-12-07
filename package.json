@@ -2,6 +2,7 @@
   "name": "nextcupfree",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "license": "AGPL-3.0-only",
   "packageManager": "pnpm@12.26.0",
   "engines": {
@@ -13,7 +14,8 @@
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "conformance": "pnpm --filter @nextcupfree/conformance run conformance",
-    "conformance:mock": "node scripts/conformance-mock.ts"
+    "conformance:mock": "node scripts/conformance-mock.ts",
+    "dev:cashier": "node scripts/dev-cashier.ts"
   },
   "devDependencies": {
     "openapi-typescript": "7.13.0",

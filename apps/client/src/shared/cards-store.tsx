@@ -1,0 +1,105 @@
+// The guest's cards across businesses, kept fresh by `GET /guest/cards`, scans and guest events.
+import { createContext, useCallback, useContext, useMemo, useReducer, type ReactNode } from "react";
+import { useSdk } from "../app/sdk-context.tsx";
+import { isNoGuest } from "./errors.ts";
+import type { Customer, GuestCard, GuestScanResult, Redemption } from "./types.ts";
+
+export type CardsStatus = "idle" | "loading" | "ready" | "error";
+
+export type CardsState = {
+  status: CardsStatus;
+  error: unknown;
+  /** By business id. */
+  cards: Record<string, GuestCard>;
+  /** Latest Redemption per Customer id, from guest events or a confirmation. */
+  redemptions: Record<string, Redemption>;
+};
+
+export type CardsAction =
+  | { type: "loading" }
+  | { type: "failed"; error: unknown }
+  | { type: "loaded"; cards: readonly GuestCard[] }
+  | { type: "scanned"; result: GuestScanResult }
+  | { type: "customer"; customer: Customer }
+  | { type: "redemption"; redemption: Redemption }
+  | { type: "removed" };
+
+export const initialCardsState: CardsState = { status: "idle", error: null, cards: {}, redemptions: {} };
+
+function withCustomer(cards: Record<string, GuestCard>, customer: Customer): Record<string, GuestCard> {
+  const entry = Object.entries(cards).find(([, card]) => card.customer.id === customer.id);
+  if (!entry) return cards;
+  const [businessId, card] = entry;
+  return { ...cards, [businessId]: { ...card, customer } };
+}
+
+export function cardsReducer(state: CardsState, action: CardsAction): CardsState {
+  switch (action.type) {
+    case "loading":
+      return { ...state, status: "loading", error: null };
+    case "failed":
+      return { ...state, status: "error", error: action.error };
+    case "loaded":
+      return { ...state, status: "ready", error: null, cards: Object.fromEntries(action.cards.map((card) => [card.business.id, card])) };
+    case "scanned": {
+      const { business, customer, programs } = action.result;
+      const previous = state.cards[business.id];
+      const card: GuestCard = { business, customer, programs, marketingConsent: previous?.marketingConsent ?? false };
+      return { ...state, cards: { ...state.cards, [business.id]: card } };
+    }
+    case "customer":
+      return { ...state, cards: withCustomer(state.cards, action.customer) };
+    case "redemption":
+      return { ...state, redemptions: { ...state.redemptions, [action.redemption.customerId]: action.redemption } };
+    case "removed":
+      return { ...initialCardsState, status: "ready" };
+  }
+}
+
+type CardsContextValue = {
+  state: CardsState;
+  dispatch: (action: CardsAction) => void;
+  refresh: () => Promise<void>;
+};
+
+const CardsContext = createContext<CardsContextValue | null>(null);
+
+export function CardsProvider({ children, initial = initialCardsState }: { children: ReactNode; initial?: CardsState }) {
+  const sdk = useSdk();
+  const [state, dispatch] = useReducer(cardsReducer, initial);
+
+  const refresh = useCallback(async () => {
+    dispatch({ type: "loading" });
+    try {
+      const { cards } = await sdk.guest.cards();
+      dispatch({ type: "loaded", cards });
+    } catch (error) {
+      // No cookie yet: a guest without cards, not an error.
+      if (isNoGuest(error)) dispatch({ type: "loaded", cards: [] });
+      else dispatch({ type: "failed", error });
+    }
+  }, [sdk]);
+
+  const value = useMemo(() => ({ state, dispatch, refresh }), [state, refresh]);
+  return <CardsContext.Provider value={value}>{children}</CardsContext.Provider>;
+}
+
+function useCardsContext(): CardsContextValue {
+  const value = useContext(CardsContext);
+  if (!value) throw new Error("cards hooks must be used inside <CardsProvider>");
+  return value;
+}
+
+export function useCards(): CardsState {
+  return useCardsContext().state;
+}
+
+export function useCard(businessId: string | undefined): GuestCard | undefined {
+  const { cards } = useCards();
+  return businessId === undefined ? undefined : cards[businessId];
+}
+
+export function useCardsActions(): Pick<CardsContextValue, "dispatch" | "refresh"> {
+  const { dispatch, refresh } = useCardsContext();
+  return useMemo(() => ({ dispatch, refresh }), [dispatch, refresh]);
+}

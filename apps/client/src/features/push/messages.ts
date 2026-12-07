@@ -1,0 +1,38 @@
+import { defineMessages } from "@nextcupfree/ui";
+
+export const pushMessages = defineMessages({
+  ru: {
+    "push.title": "Уведомления",
+    "push.why": "Награду подтверждают нажатием на уведомление. Включите уведомления, чтобы получить её.",
+    "push.enable": "Включить уведомления",
+    "push.agree": "Согласен",
+    "push.on": "🔔 Уведомления включены",
+    "push.consentSwitch": "Получать акции и новости от «{business}»",
+    "push.withdrawConfirm": "Без уведомлений не получится получить награду. Отметки сохранятся.",
+    "push.withdraw": "Отписаться",
+    "push.keep": "Оставить",
+    "push.denied": "Уведомления запрещены в браузере. Разрешите их в настройках сайта (значок замка в адресной строке) и обновите страницу.",
+    "push.dismissed": "Вы закрыли запрос. Нажмите кнопку ещё раз, чтобы разрешить уведомления.",
+    "push.unavailable": "Уведомления в этом браузере недоступны. Откройте карту в Chrome или Safari.",
+    "push.serverUnavailable": "Уведомления пока недоступны.",
+    "push.updateIos": "Чтобы получать уведомления, обновите iOS до версии 16.4 или новее.",
+    "push.failed": "Не удалось включить уведомления. Попробуйте ещё раз.",
+  },
+  en: {
+    "push.title": "Notifications",
+    "push.why": "Rewards are confirmed by tapping a notification. Turn notifications on to get yours.",
+    "push.enable": "Turn on notifications",
+    "push.agree": "I agree",
+    "push.on": "🔔 Notifications on",
+    "push.consentSwitch": "Receive offers and news from “{business}”",
+    "push.withdrawConfirm": "Without notifications you cannot get a reward. Your stamps stay.",
+    "push.withdraw": "Unsubscribe",
+    "push.keep": "Keep",
+    "push.denied": "Notifications are blocked in the browser. Allow them in the site settings (the lock icon in the address bar) and reload the page.",
+    "push.dismissed": "You closed the prompt. Tap the button again to allow notifications.",
+    "push.unavailable": "Notifications are not available in this browser. Open the card in Chrome or Safari.",
+    "push.serverUnavailable": "Notifications are not available yet.",
+    "push.updateIos": "To receive notifications, update iOS to 16.4 or later.",
+    "push.failed": "Could not turn on notifications. Please try again.",
+  },
+});

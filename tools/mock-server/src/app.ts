@@ -48,7 +48,8 @@ export class App {
   listening(port: number): void {
     const host = this.config.host === "0.0.0.0" || this.config.host === "::" ? "127.0.0.1" : this.config.host;
     this.baseUrl = `http://${host.includes(":") ? `[${host}]` : host}:${port}`;
-    this.origins = new Set([this.baseUrl, `http://localhost:${port}`, `http://127.0.0.1:${port}`, ...this.config.origins]);
+    // The guest app origin is allowed so its dev server can proxy `/api` here without extra settings.
+    this.origins = new Set([this.baseUrl, `http://localhost:${port}`, `http://127.0.0.1:${port}`, this.config.guestAppUrl, ...this.config.origins]);
     log.info("origins", { allowed: [...this.origins] });
   }
 

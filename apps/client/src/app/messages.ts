@@ -1,0 +1,43 @@
+import { defineMessages } from "@nextcupfree/ui";
+
+/** App-wide strings: navigation, footer, banners, not found. */
+export const appMessages = defineMessages({
+  ru: {
+    "nav.myCards": "Мои карты",
+    "nav.settings": "Настройки",
+    "nav.main": "Основная навигация",
+    "footer.privacy": "Политика конфиденциальности",
+    "update.text": "Доступно обновление — обновите страницу.",
+    "update.reload": "Обновить",
+    "notFound.title": "Страница не найдена",
+    "notFound.home": "К моим картам",
+    "crash.title": "Что-то пошло не так",
+    "crash.reload": "Перезагрузить",
+    "inApp.titleIos": "Откройте страницу в Safari",
+    "inApp.titleAndroid": "Откройте страницу в Chrome",
+    "inApp.text": "Во встроенном браузере не работают уведомления, а карта может потеряться.",
+    "inApp.howIos": "Нажмите «•••» или «Поделиться» и выберите «Открыть в Safari».",
+    "inApp.howAndroid": "Нажмите «⋮» и выберите «Открыть в браузере».",
+    "inApp.copy": "Скопировать ссылку",
+    "inApp.copied": "Ссылка скопирована",
+  },
+  en: {
+    "nav.myCards": "My cards",
+    "nav.settings": "Settings",
+    "nav.main": "Main navigation",
+    "footer.privacy": "Privacy policy",
+    "update.text": "An update is available — please reload the page.",
+    "update.reload": "Reload",
+    "notFound.title": "Page not found",
+    "notFound.home": "Back to my cards",
+    "crash.title": "Something went wrong",
+    "crash.reload": "Reload",
+    "inApp.titleIos": "Open this page in Safari",
+    "inApp.titleAndroid": "Open this page in Chrome",
+    "inApp.text": "Notifications do not work in in-app browsers, and your card may get lost.",
+    "inApp.howIos": "Tap “•••” or “Share” and choose “Open in Safari”.",
+    "inApp.howAndroid": "Tap “⋮” and choose “Open in browser”.",
+    "inApp.copy": "Copy link",
+    "inApp.copied": "Link copied",
+  },
+});
