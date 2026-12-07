@@ -1,0 +1,9 @@
+extends:
+  - recommended
+rules:
+  # Same-site API: the server URL is relative by design (ADR-0003).
+  no-server-example.com: off
+  # Test-support and meta endpoints intentionally have no 4xx responses.
+  operation-4xx-response: off
+  # SSE event payloads are referenced from the `x-events` extension, which the linter does not follow.
+  no-unused-components: off
