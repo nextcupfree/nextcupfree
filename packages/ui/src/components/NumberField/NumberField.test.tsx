@@ -104,4 +104,31 @@ describe("NumberField regressions", () => {
     expect(input.getAttribute("aria-valuemin")).toBeNull();
     expect(input.getAttribute("aria-valuemax")).toBeNull();
   });
+
+  it("applies an outside change when another field has focus", async () => {
+    const { rerender } = render(
+      <>
+        <NumberField label="Cost" value={3} onChange={() => {}} />
+        <input aria-label="Other" />
+      </>,
+    );
+    await userEvent.click(screen.getByLabelText("Other"));
+    rerender(
+      <>
+        <NumberField label="Cost" value={9} onChange={() => {}} />
+        <input aria-label="Other" />
+      </>,
+    );
+    expect((screen.getByLabelText("Cost") as HTMLInputElement).value).toBe("9");
+  });
+
+  it("keeps typed text during an outside change while focused and shows the new value on blur", async () => {
+    const { rerender } = render(<NumberField label="Cost" value={3} onChange={() => {}} />);
+    const input = screen.getByLabelText("Cost") as HTMLInputElement;
+    await userEvent.click(input);
+    rerender(<NumberField label="Cost" value={9} onChange={() => {}} />);
+    expect(input.value).toBe("3");
+    await userEvent.tab();
+    expect(input.value).toBe("9");
+  });
 });

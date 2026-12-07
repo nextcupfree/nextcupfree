@@ -128,4 +128,39 @@ describe("StampsConfigEditor regressions", () => {
     const pizzas = screen.getAllByRole("radio", { name: "Pizza" }) as HTMLInputElement[];
     expect(pizzas[1]?.checked).toBe(true);
   });
+
+  it("keeps a decimal pause after leaving the field", async () => {
+    const onChange = vi.fn();
+    renderWithI18n(<Harness onChange={onChange} />);
+    const pause = screen.getByLabelText("Pause between accruals, hours") as HTMLInputElement;
+    await userEvent.clear(pause);
+    expect(pause.value).toBe("");
+    await userEvent.type(pause, "0,33");
+    await userEvent.tab();
+    expect(last(onChange).cooldownMinutes).toBe(20);
+    expect(pause.value).toBe("0,33");
+  });
+
+  it("shows the stored pause after typing more precision than minutes allow", async () => {
+    const onChange = vi.fn();
+    renderWithI18n(<Harness onChange={onChange} />);
+    const pause = screen.getByLabelText("Pause between accruals, hours") as HTMLInputElement;
+    await userEvent.clear(pause);
+    await userEvent.type(pause, "0,334");
+    await userEvent.tab();
+    expect(last(onChange).cooldownMinutes).toBe(20);
+    expect(Number(pause.value.replace(",", "."))).toBe(0.33);
+  });
+
+  it("shows 0 in an emptied required field after leaving it, with the value saved as 0", async () => {
+    const onChange = vi.fn();
+    renderWithI18n(<Harness onChange={onChange} />);
+    const welcome = screen.getByLabelText("Welcome stamps") as HTMLInputElement;
+    await userEvent.clear(welcome);
+    expect(welcome.value).toBe("");
+    await userEvent.tab();
+    expect(welcome.value).toBe("0");
+    expect(last(onChange).welcome).toBe(0);
+  });
 });
+
