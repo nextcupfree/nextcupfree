@@ -1,0 +1,7 @@
+.ncf-fallback {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ncf-font-size-l);
+  font-variant-numeric: tabular-nums;
+}

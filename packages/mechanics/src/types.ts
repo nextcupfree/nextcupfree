@@ -1,0 +1,76 @@
+import type { ComponentType } from "react";
+import type { AssetPack } from "@nextcupfree/assets";
+import type { MechanicsMessageKey } from "./messages.ts";
+
+// Structural subsets of the protocol's Program, Reward and CounterConfig
+// (packages/protocol/openapi/openapi.yaml). `mechanics` does not depend on the
+// SDK: apps pass SDK objects as they are, and these types accept them.
+
+export type AttrsLike = {
+  client?: Record<string, unknown>;
+  staff?: Record<string, unknown>;
+  owner?: Record<string, unknown>;
+  public?: Record<string, unknown>;
+};
+
+export type CounterConfigLike = {
+  maxPerOperation?: number;
+  maxPerDay?: number;
+  cooldownMinutes?: number;
+  welcome?: number;
+  carryOver?: boolean;
+};
+
+export type RewardLike = {
+  id: string;
+  counter: string;
+  cost: number;
+  attrs?: AttrsLike;
+};
+
+/** Program configuration fields the mechanics read and write (`ProgramConfig`). */
+export type ProgramLike = {
+  mechanic: string;
+  assetPack?: string;
+  counters: Record<string, CounterConfigLike>;
+  rewards: RewardLike[];
+};
+
+export type ViewProps = {
+  program: ProgramLike;
+  /** The Customer's balances in this Program: `customer.balances[programId]` (counter → units). */
+  balances: Readonly<Record<string, number>>;
+  /** Resolved Asset pack; when omitted the view resolves `program.assetPack` (unknown → default pack). */
+  assetPack?: AssetPack;
+};
+
+/** Field → message key in `mechanicsMessages`. Empty means valid. */
+export type ConfigErrors = Partial<Record<string, MechanicsMessageKey>>;
+
+export type ConfigEditorProps<C> = {
+  value: C;
+  onChange: (value: C) => void;
+  errors: ConfigErrors;
+};
+
+/** One registry entry: everything the apps need to show and set up a Program of this type. */
+export type MechanicDefinition<C> = {
+  /** `program.mechanic` value. */
+  type: string;
+  /** The guest's card. */
+  GuestView: ComponentType<ViewProps>;
+  /** Compact balance for the Customer card on the register page. */
+  AdminView: ComponentType<ViewProps>;
+  /** Owner's form for the mechanic's part of the Program config. */
+  ConfigEditor: ComponentType<ConfigEditorProps<C>>;
+  defaultConfig: C;
+  /** Client-side pre-check; the server stays authoritative. */
+  validateConfig: (config: C) => ConfigErrors;
+  fromProgramConfig: (program: ProgramLike) => C;
+  /** Writes the edited fields into `base` (or a new Program config), keeping everything else of `base`. */
+  toProgramConfig: (config: C, base?: ProgramLike) => ProgramLike;
+};
+
+// Registry entries have different config types; `any` lets one map hold them
+// while each entry stays fully typed where it is defined and used.
+export type AnyMechanicDefinition = MechanicDefinition<any>;
