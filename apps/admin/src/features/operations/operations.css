@@ -1,0 +1,31 @@
+.ncf-ops__filters > * {
+  min-width: 10rem;
+}
+
+.ncf-ops__scroll {
+  overflow-x: auto;
+}
+
+.ncf-ops {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ncf-font-size-s);
+}
+
+.ncf-ops th,
+.ncf-ops td {
+  padding: var(--ncf-space-2);
+  border-bottom: 1px solid var(--ncf-color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.ncf-ops th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ncf-ops__amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

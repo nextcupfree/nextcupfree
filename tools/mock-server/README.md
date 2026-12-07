@@ -15,10 +15,10 @@ Node runs the TypeScript sources directly; there is no build step. State lives i
 |---|---|---|
 | `PORT` | `4010` | `0` picks a free port |
 | `HOST` | `127.0.0.1` | listen address |
-| `MOCK_ORIGINS` | — | extra allowed `Origin`s, comma-separated; the server's own URL, `localhost` and `127.0.0.1` on its port and `MOCK_GUEST_APP_URL` are always allowed |
-| `MOCK_TEST_SUPPORT` | on | `0` turns off `/_test/*` and the dev panel |
+| `MOCK_ORIGINS` | — | extra allowed `Origin`s, comma-separated; the server's own URL, `localhost` and `127.0.0.1` on its port, `MOCK_GUEST_APP_URL` and `MOCK_ADMIN_APP_URL` are always allowed |
+| `MOCK_TEST_SUPPORT` | on | `0` turns off `/_test/*` and the dev panels |
 | `MOCK_GUEST_APP_URL` | `http://localhost:5173` | guest app the dev panel's "Tap" links open |
-| `MOCK_ADMIN_APP_URL` | `https://admin.nextcupfree.com` | base of invite links |
+| `MOCK_ADMIN_APP_URL` | `http://localhost:5174` | admin app: base of invite links and of the emails panel's sign-in links |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 
 ## Simulated push
@@ -27,7 +27,9 @@ Nothing is delivered. Every notification the server would send (redemption confi
 
 - `GET /_dev/push` — an HTML page with the notifications, newest first. "Tap" opens the guest app at the notification URL with `confirmToken`, like a notification click.
 - `GET /api/v1/_test/notifications?customerId=…` — the same as JSON, for tests.
-- Emails (sign-in, sign-up, invites, guest recovery) are recorded the same way: `GET /api/v1/_test/emails?to=…`.
+- Emails (sign-in, sign-up, invites, guest recovery) are recorded the same way:
+  - `GET /_dev/emails` — an HTML page with the emails, newest first. "Open link" opens the link the email would carry: `<MOCK_ADMIN_APP_URL>/sign-in?token=…` for staff emails, `<MOCK_GUEST_APP_URL>/recover?token=…` for guest recovery.
+  - `GET /api/v1/_test/emails?to=…` — the same as JSON, for tests.
 
 `GET /api/v1/meta` returns an ephemeral VAPID public key, so the guest app can subscribe to push as usual.
 

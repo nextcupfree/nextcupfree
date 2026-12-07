@@ -36,6 +36,7 @@ export const mechanicsMessages = defineMessages({
     "error.welcome": "Целое число от 0 и меньше стоимости награды",
     "error.nonNegative": "Число не меньше 0",
     "error.assetPack": "Выберите набор картинок",
+    "error.server": "Сервер не принял это значение",
   },
   en: {
     "fallback.balance": "{counter}: {count}",
@@ -66,6 +67,7 @@ export const mechanicsMessages = defineMessages({
     "error.welcome": "A whole number from 0, less than the reward cost",
     "error.nonNegative": "A number not less than 0",
     "error.assetPack": "Choose an image set",
+    "error.server": "The server did not accept this value",
   },
 });
 

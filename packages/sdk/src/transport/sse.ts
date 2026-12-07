@@ -11,6 +11,11 @@ export type SubscribeOptions = {
   /** Delay before reconnecting (default 1000 ms). */
   reconnectDelayMs?: number;
   signal?: AbortSignal;
+  /**
+   * Connection state for a live indicator: `open` when a response stream starts,
+   * `reconnecting` before every retry after a network error, 5xx or dropped stream.
+   */
+  onConnection?: (state: "open" | "reconnecting") => void;
 };
 
 /** How many recent ids are remembered to drop replayed duplicates. */
@@ -42,6 +47,7 @@ export async function* subscribe(url: string, opts: SubscribeOptions = {}): Asyn
       res = await fetchImpl(url, init);
     } catch {
       if (opts.signal?.aborted) return;
+      opts.onConnection?.("reconnecting");
       await sleep(delay, opts.signal);
       continue;
     }
@@ -49,9 +55,11 @@ export async function* subscribe(url: string, opts: SubscribeOptions = {}): Asyn
     if ((res.status >= 400 && res.status < 500) || res.status === 501) throw await toError(res);
     if (!res.ok || !res.body) {
       await res.body?.cancel();
+      opts.onConnection?.("reconnecting");
       await sleep(delay, opts.signal);
       continue;
     }
+    opts.onConnection?.("open");
     try {
       for await (const ev of parse(res.body)) {
         if (ev.id !== "") lastId = ev.id;
@@ -64,6 +72,8 @@ export async function* subscribe(url: string, opts: SubscribeOptions = {}): Asyn
       if (err instanceof ProtocolError) throw err;
       // Connection dropped: reconnect below.
     }
+    if (opts.signal?.aborted) return;
+    opts.onConnection?.("reconnecting");
     await sleep(delay, opts.signal);
   }
 }

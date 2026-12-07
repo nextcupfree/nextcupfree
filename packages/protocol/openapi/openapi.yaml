@@ -2187,6 +2187,9 @@ components:
           $ref: "#/components/schemas/Id"
         registerId:
           $ref: "#/components/schemas/Id"
+        reason:
+          type: string
+          description: Reason of a manual adjustment; present only on kind `adjustment`.
         createdAt:
           $ref: "#/components/schemas/Timestamp"
     AccrualResult:

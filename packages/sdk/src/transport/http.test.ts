@@ -28,6 +28,15 @@ describe("Transport", () => {
     expect(f.calls[0]?.init.body).toBe(JSON.stringify({ registerCode: "x" }));
   });
 
+  it("sends a given Idempotency-Key, so a manual retry repeats the same mutation", async () => {
+    const f = fakeFetch([json(200, {}), json(200, {})]);
+    const t = new Transport({ baseUrl: base, fetch: f.fetch });
+    await t.request("POST", "/commands/accrual.create", { body: {}, idempotencyKey: "key-accrual-1" });
+    await t.request("POST", "/commands/accrual.create", { body: {}, idempotencyKey: "key-accrual-1" });
+    expect(header(f.calls[0], "Idempotency-Key")).toBe("key-accrual-1");
+    expect(header(f.calls[1], "Idempotency-Key")).toBe("key-accrual-1");
+  });
+
   it("does not send Idempotency-Key on reads", async () => {
     const f = fakeFetch([json(200, {})]);
     await new Transport({ baseUrl: base, fetch: f.fetch }).request("GET", "/meta");

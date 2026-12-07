@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { protocolExampleProgram } from "../test-utils.tsx";
 import type { ProgramLike } from "../types.ts";
-import { defaultStampsConfig, fromProgramConfig, toProgramConfig, validateStampsConfig, type StampsConfig } from "./config.ts";
+import { defaultStampsConfig, fromProgramConfig, stampsProtocolField, toProgramConfig, validateStampsConfig, type StampsConfig } from "./config.ts";
 
 const example = protocolExampleProgram();
 
@@ -115,5 +115,31 @@ describe("reward id", () => {
     expect(config.reward.id).toBe("reward-3");
     const ids = toProgramConfig({ ...config, reward: { ...config.reward, title: "Кофе" } }, program).rewards.map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("stampsProtocolField", () => {
+  const program: ProgramLike = {
+    mechanic: "stamps",
+    counters: { visits: {}, stamps: { welcome: 1 } },
+    rewards: [
+      { id: "visit-gift", counter: "visits", cost: 10 },
+      { id: "free-coffee", counter: "stamps", cost: 6 },
+    ],
+  };
+
+  it("maps the stamps counter, the edited Reward and the Asset pack", () => {
+    expect(stampsProtocolField("counters.stamps.welcome", program)).toBe("welcome");
+    expect(stampsProtocolField("counters.stamps.cooldownMinutes", program)).toBe("cooldownMinutes");
+    expect(stampsProtocolField("rewards.1.cost", program)).toBe("reward.cost");
+    expect(stampsProtocolField("rewards.1.attrs.public.title", program)).toBe("reward.title");
+    expect(stampsProtocolField("assetPack", program)).toBe("assetPack");
+  });
+
+  it("ignores values the editor does not show", () => {
+    expect(stampsProtocolField("rewards.0.cost", program)).toBeUndefined();
+    expect(stampsProtocolField("counters.visits.welcome", program)).toBeUndefined();
+    expect(stampsProtocolField("counters.stamps.carryOver", program)).toBeUndefined();
+    expect(stampsProtocolField("locationIds.0", program)).toBeUndefined();
   });
 });

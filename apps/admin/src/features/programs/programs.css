@@ -1,0 +1,22 @@
+.ncf-program-row {
+  justify-content: space-between;
+  gap: var(--ncf-space-2);
+  flex-wrap: wrap;
+}
+
+.ncf-program-editor {
+  display: grid;
+  gap: var(--ncf-space-4);
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .ncf-program-editor {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+
+  .ncf-program-editor__preview {
+    position: sticky;
+    top: var(--ncf-space-3);
+  }
+}

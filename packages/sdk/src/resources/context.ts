@@ -1,7 +1,7 @@
 import type { Transport } from "../transport/http.ts";
 import { type ServerEvent, subscribe, type SubscribeOptions } from "../transport/sse.ts";
 
-export type EventsOptions = Pick<SubscribeOptions, "lastEventId" | "signal">;
+export type EventsOptions = Pick<SubscribeOptions, "lastEventId" | "signal" | "onConnection">;
 
 /** What every resource group needs: the transport and stream settings. */
 export type Context = {

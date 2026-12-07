@@ -178,6 +178,15 @@ DELETE /guest                        удаление данных (152-ФЗ)
 | `/?install=<token>` | `start_url` манифеста Install link (`GET /manifest/{token}`); `id` манифеста постоянный — `"/"`, иначе каждая установка станет отдельным приложением |
 | `/recover?token=<token>` | ссылка в письме восстановления; приложение передаёт токен в `POST /guest/recovery/email/verify` |
 
+### Ссылки на админку
+
+Сервер формирует ссылки на админку (`https://admin.nextcupfree.com`) только по этим путям — они тоже часть контракта:
+
+| Путь | Где используется |
+|---|---|
+| `/sign-in?token=<token>` | письма входа, регистрации бизнеса и приглашения (после `POST /auth/invite/accept`); админка передаёт токен в `POST /auth/email-link/verify` |
+| `/invite/<token>` | `inviteUrl` из ответа `staff.invite`; админка передаёт токен в `POST /auth/invite/accept` |
+
 ### События гостя
 
 `GET /guest/events` — тот же формат, что у кассы. Приходят только события клиентов этого гостя: `accrual.created`, `customer.pushReady`, `redemption.requested`, `redemption.confirmed`, `redemption.expired`.
@@ -283,7 +292,7 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 
 **Новая карта после награды** начинается всегда: списание вычитает стоимость награды, и карта продолжается с остатка (без переноса — с нуля). Отдельной настройки нет.
 
-Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка).
+Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка). У `adjustment` есть поле `reason` — причина, которую указал владелец.
 
 ## Тестовое расширение
 

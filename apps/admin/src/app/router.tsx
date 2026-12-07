@@ -1,0 +1,58 @@
+import { Spinner } from "@nextcupfree/ui";
+import { createBrowserRouter, type RouteObject } from "react-router";
+import { AccountPage } from "../features/account/index.ts";
+import { InvitePage, SignInPage, SignUpPage } from "../features/auth/index.ts";
+import { RegistersPage } from "../features/registers/index.ts";
+import { RegisterPage } from "../features/scan-feed/index.ts";
+import { ErrorBoundary } from "./ErrorBoundary.tsx";
+import { RedirectSignedIn, RequireOwner, RequireSession } from "./guards.tsx";
+import { HomeRedirect } from "./HomeRedirect.tsx";
+import { Layout } from "./Layout.tsx";
+import { NotFound } from "./NotFound.tsx";
+
+/**
+ * All admin routes. Pages come from the slices' public `index.ts` only.
+ * Owner pages are split out of the main bundle (`lazy`): a Cashier never needs them.
+ */
+export const routes: RouteObject[] = [
+  {
+    element: <Layout />,
+    errorElement: <ErrorBoundary />,
+    // Shown only when the app opens directly on a lazy page, until its code arrives.
+    hydrateFallbackElement: <Spinner />,
+    children: [
+      // Handles its own redirect: an emailed link must be verified even when someone is signed in.
+      { path: "sign-in", element: <SignInPage /> },
+      { element: <RedirectSignedIn />, children: [{ path: "sign-up", element: <SignUpPage /> }] },
+      { path: "invite/:token", element: <InvitePage /> },
+      {
+        element: <RequireSession />,
+        children: [
+          { index: true, element: <HomeRedirect /> },
+          { path: "registers", element: <RegistersPage /> },
+          { path: "registers/:registerId", element: <RegisterPage /> },
+          { path: "account", element: <AccountPage /> },
+          { path: "operations", lazy: async () => ({ Component: (await import("../features/operations/index.ts")).OperationsPage }) },
+          {
+            element: <RequireOwner />,
+            children: [
+              { path: "setup", lazy: async () => ({ Component: (await import("../features/business/index.ts")).SetupPage }) },
+              { path: "registers/:registerId/print", lazy: async () => ({ Component: (await import("../features/business/index.ts")).PrintPage }) },
+              { path: "programs", lazy: async () => ({ Component: (await import("../features/programs/index.ts")).ProgramsPage }) },
+              { path: "programs/new", lazy: async () => ({ Component: (await import("../features/programs/index.ts")).ProgramEditorPage }) },
+              { path: "programs/:programId", lazy: async () => ({ Component: (await import("../features/programs/index.ts")).ProgramEditorPage }) },
+              { path: "staff", lazy: async () => ({ Component: (await import("../features/staff/index.ts")).StaffPage }) },
+            ],
+          },
+        ],
+      },
+      { path: "*", element: <NotFound /> },
+    ],
+  },
+];
+
+export function createAppRouter() {
+  return createBrowserRouter(routes);
+}
+
+export type AppRouter = ReturnType<typeof createAppRouter>;

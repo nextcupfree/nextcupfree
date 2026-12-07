@@ -1,0 +1,154 @@
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--ncf-color-bg, #fff);
+}
+
+#root,
+#root > .ncf-root {
+  min-height: 100dvh;
+}
+
+.ncf-admin {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 1100px;
+  margin-inline: auto;
+  padding: env(safe-area-inset-top) max(var(--ncf-space-3), env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--ncf-space-3), env(safe-area-inset-left));
+  box-sizing: border-box;
+  color: var(--ncf-color-text);
+  font-family: var(--ncf-font-family);
+}
+
+.ncf-admin__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ncf-space-2);
+  padding-block: var(--ncf-space-2);
+}
+
+.ncf-admin__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ncf-space-1);
+  margin-bottom: var(--ncf-space-3);
+}
+
+.ncf-admin__nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ncf-touch-target);
+  padding-inline: var(--ncf-space-2);
+  border-radius: var(--ncf-radius-m);
+  color: var(--ncf-color-text);
+  text-decoration: none;
+}
+
+.ncf-admin__nav-link.active {
+  background: var(--ncf-color-surface-alt);
+  font-weight: 600;
+}
+
+.ncf-admin__banners:not(:empty) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-2);
+  margin-bottom: var(--ncf-space-3);
+}
+
+.ncf-admin__main {
+  flex: 1;
+  padding-bottom: var(--ncf-space-5);
+}
+
+.ncf-admin__main h1 {
+  margin: 0;
+  font-size: var(--ncf-font-size-xl);
+}
+
+.ncf-admin__main h2 {
+  margin: 0;
+  font-size: var(--ncf-font-size-l);
+}
+
+:where(.ncf-admin__main) a {
+  color: var(--ncf-color-accent);
+}
+
+.ncf-muted {
+  margin: 0;
+  color: var(--ncf-color-text-muted);
+  font-size: var(--ncf-font-size-s);
+}
+
+.ncf-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-2);
+}
+
+.ncf-auth {
+  max-width: 420px;
+}
+
+.ncf-row-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--ncf-touch-target);
+  padding: var(--ncf-space-2) var(--ncf-space-3);
+  color: var(--ncf-color-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ncf-confirm {
+  max-width: min(28rem, calc(100vw - 2 * var(--ncf-space-4)));
+  padding: var(--ncf-space-4);
+  border: 1px solid var(--ncf-color-border);
+  border-radius: var(--ncf-radius-l);
+  background: var(--ncf-color-surface);
+  color: var(--ncf-color-text);
+}
+
+.ncf-confirm::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.ncf-confirm h2 {
+  margin: 0;
+  font-size: var(--ncf-font-size-l);
+}
+
+/* A router link that looks like a ghost Button. */
+.ncf-button-link {
+  text-decoration: none;
+}
+
+.ncf-scope {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ncf-scope__option {
+  display: flex;
+  align-items: center;
+  gap: var(--ncf-space-2);
+  min-height: var(--ncf-touch-target);
+}
+
+.ncf-scope__locations {
+  padding-inline-start: var(--ncf-space-4);
+}

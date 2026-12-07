@@ -1,25 +1,31 @@
 import type { Context } from "./context.ts";
 import type { Body, Ok } from "./types.ts";
 
+export type CommandOptions = {
+  /** Reuse a key to repeat a call whose outcome is unknown; default: a new key per call. */
+  idempotencyKey?: string;
+};
+
 /** Business commands (`POST /commands/<name>`), staff only. */
 export function commands({ t }: Context) {
-  const run = <R>(name: string, body: unknown): Promise<R> => t.request("POST", `/commands/${name}`, { body });
+  const run = <R>(name: string, body: unknown, o: CommandOptions = {}): Promise<R> =>
+    t.request("POST", `/commands/${name}`, { body, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) });
   return {
     /**
      * Accrue units to a Customer. Limits are checked in protocol order:
      * maxPerOperation, carryOver, cooldownMinutes, maxPerDay; a rejected
      * accrual is LIMIT_EXCEEDED with `limit` and `allowed`, never truncated.
      */
-    accrualCreate: (input: Body<"accrualCreate">): Promise<Ok<"accrualCreate">> => run("accrual.create", input),
+    accrualCreate: (input: Body<"accrualCreate">, o?: CommandOptions): Promise<Ok<"accrualCreate">> => run("accrual.create", input, o),
     /** Ask the guest to confirm a Redemption; needs a push-ready Customer. One pending redemption at a time. */
-    redemptionRequest: (input: Body<"redemptionRequest">): Promise<Ok<"redemptionRequest">> => run("redemption.request", input),
-    redemptionResend: (input: Body<"redemptionResend">): Promise<Ok<"redemptionResend">> => run("redemption.resend", input),
-    redemptionCancel: (input: Body<"redemptionCancel">): Promise<Ok<"redemptionCancel">> => run("redemption.cancel", input),
+    redemptionRequest: (input: Body<"redemptionRequest">, o?: CommandOptions): Promise<Ok<"redemptionRequest">> => run("redemption.request", input, o),
+    redemptionResend: (input: Body<"redemptionResend">, o?: CommandOptions): Promise<Ok<"redemptionResend">> => run("redemption.resend", input, o),
+    redemptionCancel: (input: Body<"redemptionCancel">, o?: CommandOptions): Promise<Ok<"redemptionCancel">> => run("redemption.cancel", input, o),
     /** Owner correction of a counter with a reason; never below zero. */
-    operationAdjust: (input: Body<"operationAdjust">): Promise<Ok<"operationAdjust">> => run("operation.adjust", input),
+    operationAdjust: (input: Body<"operationAdjust">, o?: CommandOptions): Promise<Ok<"operationAdjust">> => run("operation.adjust", input, o),
     /** One-time staff invite link, valid 7 days. */
-    staffInvite: (input: Body<"staffInvite">): Promise<Ok<"staffInvite">> => run("staff.invite", input),
+    staffInvite: (input: Body<"staffInvite">, o?: CommandOptions): Promise<Ok<"staffInvite">> => run("staff.invite", input, o),
     /** Queue a Broadcast; checked against quotas and quiet hours. */
-    broadcastSend: (input: Body<"broadcastSend">): Promise<Ok<"broadcastSend">> => run("broadcast.send", input),
+    broadcastSend: (input: Body<"broadcastSend">, o?: CommandOptions): Promise<Ok<"broadcastSend">> => run("broadcast.send", input, o),
   };
 }

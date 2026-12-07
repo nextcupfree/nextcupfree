@@ -11,4 +11,5 @@ export const fallbackMechanic: MechanicDefinition<ProgramLike> = {
   validateConfig: () => ({}),
   fromProgramConfig: (program) => program,
   toProgramConfig: (config, base) => base ?? config,
+  protocolField: () => undefined,
 };

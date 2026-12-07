@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Hub } from "./events/hub.ts";
 import { generateVapidPublicKey } from "./push/vapid.ts";
+import { emailsPanel } from "./dev/emails-panel.ts";
 import { devPanel } from "./push/dev-panel.ts";
 import { Clock } from "./platform/clock.ts";
 import type { Config } from "./platform/config.ts";
@@ -48,8 +49,15 @@ export class App {
   listening(port: number): void {
     const host = this.config.host === "0.0.0.0" || this.config.host === "::" ? "127.0.0.1" : this.config.host;
     this.baseUrl = `http://${host.includes(":") ? `[${host}]` : host}:${port}`;
-    // The guest app origin is allowed so its dev server can proxy `/api` here without extra settings.
-    this.origins = new Set([this.baseUrl, `http://localhost:${port}`, `http://127.0.0.1:${port}`, this.config.guestAppUrl, ...this.config.origins]);
+    // The guest and admin app origins are allowed so their dev servers can proxy `/api` here without extra settings.
+    this.origins = new Set([
+      this.baseUrl,
+      `http://localhost:${port}`,
+      `http://127.0.0.1:${port}`,
+      this.config.guestAppUrl,
+      this.config.adminAppUrl,
+      ...this.config.origins,
+    ]);
     log.info("origins", { allowed: [...this.origins] });
   }
 
@@ -68,7 +76,7 @@ export type Running = { app: App; server: Server; url: string; close: () => Prom
 
 export async function start(config: Config): Promise<Running> {
   const app = new App(config);
-  const router = createRouter(app, handlers, (req, res, path) => devPanel(app, req, res, path));
+  const router = createRouter(app, handlers, (req, res, path) => devPanel(app, req, res, path) || emailsPanel(app, req, res, path));
   const server = createServer((req, res) => void router(req, res));
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
