@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { card, cardsState, customer, fakeServer, renderApp } from "../../test-utils.tsx";
+import { card, cardsState, customer, errorBody, fakeServer, renderApp } from "../../test-utils.tsx";
 import { clearAppStorage } from "./delete-data.ts";
 import { operator, operatorPlaceholder, operatorPlaceholders } from "./operator.ts";
 import { PolicyPage } from "./PolicyPage.tsx";
@@ -26,10 +26,14 @@ describe("Delete my data", () => {
     localStorage.setItem("ncf.locale", "en");
     localStorage.setItem("ncf.hint.installed", "1");
     localStorage.setItem("other.app", "x");
+    let deleted = false;
     const server = fakeServer({
-      "GET /guest/cards": () => ({ body: { cards: [card()] } }),
+      "GET /guest/cards": () => (deleted ? { status: 401, body: errorBody("UNAUTHENTICATED") } : { body: { cards: [card()] } }),
       "GET /guest/recovery": () => ({ body: { passkeys: [] } }),
-      "DELETE /guest": () => ({ status: 204 }),
+      "DELETE /guest": () => {
+        deleted = true;
+        return { status: 204 };
+      },
     });
     const { router } = renderApp({ route: "/settings", server, cards: cardsState([card()]) });
     await userEvent.click(await screen.findByRole("button", { name: "Delete my data" }));
@@ -42,6 +46,8 @@ describe("Delete my data", () => {
     expect(localStorage.getItem("ncf.hint.installed")).toBeNull();
     expect(localStorage.getItem("other.app")).toBe("x");
     expect(router.state.location.pathname).toBe("/");
+    // The home page reloads cards after the erase: none may come back.
+    await waitFor(() => expect(server.find("GET /guest/cards").length).toBeGreaterThan(1));
     expect(screen.queryByText("Кофейня A")).toBeNull();
   });
 

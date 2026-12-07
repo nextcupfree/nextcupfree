@@ -10,7 +10,7 @@ pnpm --filter @nextcupfree/client dev          # http://localhost:5173
 pnpm dev:cashier                               # seeds a business, plays the cashier
 ```
 
-The dev server proxies `/api` and `/_dev` to `MOCK_URL` (default `http://127.0.0.1:4010`). `pnpm dev:cashier` prints the guest link `http://localhost:5173/q/<registerCode>`; each Scan gets one Stamp, and once the balance reaches the Reward cost and the Customer is push-ready it requests a Redemption. `--no-auto` only prints register events; `--mock` and `--app` change the URLs.
+The dev server proxies `/api` and `/_dev` to `MOCK_URL` (default `http://127.0.0.1:4010`). `pnpm dev:cashier` prints the guest link `http://localhost:5173/q/<registerCode>`; each Scan gets one Stamp, and once the balance reaches the Reward cost and the Customer is push-ready it requests a Redemption. `--no-auto` only prints register events. `--mock` (or `MOCK_URL`, default `http://127.0.0.1:4010`) points the script at another mock server, `--app` (or `APP_URL`, default `http://localhost:5173`) changes the printed guest link; flags win over the variables.
 
 Push is not delivered by the mock: open `http://127.0.0.1:4010/_dev/push` and press "Tap" — it opens `/redemptions/<id>?confirmToken=…` like a notification click. Real Web Push needs HTTPS: on a phone use a tunnel to the dev server (iOS also needs the app added to the Home Screen).
 

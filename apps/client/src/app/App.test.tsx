@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { fakeServer, meta, renderApp } from "../test-utils.tsx";
+import { errorBody, fakeServer, meta, renderApp } from "../test-utils.tsx";
 
 describe("app shell", () => {
   it("renders navigation, footer and the not-found page", async () => {
@@ -23,5 +23,13 @@ describe("app shell", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(server.find("GET /meta")).toHaveLength(1);
     expect(screen.queryByText("An update is available — please reload the page.")).toBeNull();
+  });
+});
+
+describe("protocol version", () => {
+  it("shows the update banner when any request answers PROTOCOL_UNSUPPORTED", async () => {
+    const server = fakeServer({ "GET /guest/cards": () => ({ status: 400, body: errorBody("PROTOCOL_UNSUPPORTED") }) });
+    renderApp({ route: "/", server });
+    expect(await screen.findByRole("button", { name: "Reload" })).toBeTruthy();
   });
 });

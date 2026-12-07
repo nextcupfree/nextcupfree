@@ -1,6 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { act } from "@testing-library/react";
+import { useCardsActions } from "../../shared/cards-store.tsx";
+import { PendingRedemption } from "./PendingRedemption.tsx";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { card, cardsState, customer, errorBody, fakeServer, renderApp, sseResponse } from "../../test-utils.tsx";
 import type { Redemption } from "../../shared/types.ts";
 
@@ -58,5 +61,62 @@ describe("PendingRedemption", () => {
     expect(await screen.findByText("The redemption was cancelled.")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText("The redemption was cancelled.")).toBeNull();
+  });
+
+  describe("ended redemption", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("hides the cancelled notice by itself after a while", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderApp({ route: "/cards/bus_1", cards: cardsState([ready], { redemptions: { cus_1: redemption("cancelled") } }) });
+      expect(await screen.findByText("The redemption was cancelled.")).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(screen.queryByText("The redemption was cancelled.")).toBeNull();
+    });
+
+    it("restarts the timer when another redemption ends", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      function Harness() {
+        const { dispatch } = useCardsActions();
+        return (
+          <>
+            <PendingRedemption card={ready} />
+            <button type="button" onClick={() => dispatch({ type: "redemption", redemption: redemption("expired", { id: "rdm_2" }) })}>
+              next
+            </button>
+          </>
+        );
+      }
+      renderApp({ route: "/h", cards: cardsState([ready], { redemptions: { cus_1: redemption("cancelled") } }), routes: [{ path: "/h", element: <Harness /> }] });
+      expect(await screen.findByText("The redemption was cancelled.")).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(5_000);
+      });
+      act(() => {
+        screen.getByRole("button", { name: "next" }).click();
+      });
+      act(() => {
+        vi.advanceTimersByTime(5_000);
+      });
+      expect(screen.getByText("The redemption was cancelled.")).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(3_000);
+      });
+      expect(screen.queryByText("The redemption was cancelled.")).toBeNull();
+    });
+
+    it("keeps the confirmed notice until closed", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderApp({ route: "/cards/bus_1", cards: cardsState([ready], { redemptions: { cus_1: redemption("confirmed") } }) });
+      expect(await screen.findByText(/Redemption confirmed/)).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(screen.queryByText(/Redemption confirmed/)).toBeTruthy();
+    });
   });
 });

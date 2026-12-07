@@ -38,27 +38,31 @@ export function PushPanel({ card, installPanel, env: fixedEnv }: PushPanelProps)
   if (support === "needs-install") body = installPanel ?? null;
   else if (support === "update-ios") body = <Notice tone="warning">{t("push.updateIos")}</Notice>;
   else if (support === "unsupported") body = <Notice tone="warning">{t("push.unavailable")}</Notice>;
-  else body = <EnablePush businessId={business.id} businessName={business.name} />;
+  else body = <EnablePush businessId={business.id} businessName={business.name} consented={card.marketingConsent} />;
 
   return (
-    <Card>
-      <Stack gap={3}>
-        <h2 className="ncf-push__title">{t("push.title")}</h2>
-        <p className="ncf-muted">{t("push.why")}</p>
-        {body}
-      </Stack>
-    </Card>
+    <>
+      <Card>
+        <Stack gap={3}>
+          <h2 className="ncf-push__title">{t("push.title")}</h2>
+          <p className="ncf-muted">{t("push.why")}</p>
+          {body}
+        </Stack>
+      </Card>
+      {/* Consent outlives a dead subscription: it can still be withdrawn here. */}
+      {card.marketingConsent ? <ConsentSwitch card={card} /> : null}
+    </>
   );
 }
 
-function EnablePush({ businessId, businessName }: { businessId: string; businessName: string }) {
+function EnablePush({ businessId, businessName, consented }: { businessId: string; businessName: string; consented: boolean }) {
   const t = useT(pushMessages);
   const tc = useT(consentMessages);
   const sdk = useSdk();
   const { meta } = useMeta();
   const { dispatch } = useCardsActions();
   const checkboxId = useId();
-  const [agreed, setAgreed] = useState(false);
+  const [agreed, setAgreed] = useState(consented);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [permission, setPermission] = useState(permissionState);
@@ -71,7 +75,7 @@ function EnablePush({ businessId, businessName }: { businessId: string; business
     setFailure(null);
     try {
       const vapidPublicKey = meta ? meta.vapidPublicKey : (await sdk.meta()).vapidPublicKey;
-      const { cards } = await enablePush(sdk, { businessId, vapidPublicKey });
+      const { cards } = await enablePush(sdk, { businessId, vapidPublicKey, withConsent: !consented });
       dispatch({ type: "loaded", cards });
     } catch (error) {
       if (import.meta.env.DEV) console.warn("[client/push] subscribe failed", error instanceof PushSetupError ? error.kind : errorCode(error));
@@ -84,12 +88,14 @@ function EnablePush({ businessId, businessName }: { businessId: string; business
 
   return (
     <Stack gap={3} align="start">
-      <label className="ncf-push__consent" htmlFor={checkboxId}>
-        <input id={checkboxId} type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
-        <span>{tc(consentTextKey, { business: businessName })}</span>
-      </label>
+      {consented ? null : (
+        <label className="ncf-push__consent" htmlFor={checkboxId}>
+          <input id={checkboxId} type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+          <span>{tc(consentTextKey, { business: businessName })}</span>
+        </label>
+      )}
       <Button disabled={!agreed} loading={busy} onClick={() => void enable()}>
-        {permission === "granted" ? t("push.agree") : t("push.enable")}
+        {permission === "granted" && !consented ? t("push.agree") : t("push.enable")}
       </Button>
       {failure ? <PushFailure error={failure} /> : null}
     </Stack>

@@ -142,4 +142,26 @@ describe("PushPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "I agree" }));
     expect(await screen.findByText("Please check the entered data.")).toBeTruthy();
   });
+
+  it("offers to turn push back on and to withdraw when consented but not push-ready", async () => {
+    const { requestPermission } = installPush({ permission: "granted", existing: true });
+    const consented = card({ marketingConsent: true });
+    const server = serverWithSubscribe();
+    renderWithProviders(<PushPanel card={consented} env={env(android)} />, { server, cards: cardsState([consented]) });
+    expect(screen.getByRole("switch", { name: "Receive offers and news from “Кофейня A”" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Turn on notifications" }));
+    await waitFor(() => expect(server.find("POST /guest/push-subscriptions")).toHaveLength(1));
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(server.find("POST /guest/push-subscriptions")[0]?.body).toEqual({ subscription: subscriptionJson });
+  });
+
+  it("shows notifications as unavailable when the server has not implemented them", async () => {
+    installPush({ permission: "granted", existing: true });
+    const server = fakeServer({ "POST /guest/push-subscriptions": () => ({ status: 501, body: errorBody("NOT_IMPLEMENTED") }) });
+    renderWithProviders(<PushPanel card={card()} env={env(android)} />, { server });
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: "I agree" }));
+    expect(await screen.findByText("Notifications are not available yet.")).toBeTruthy();
+  });
 });

@@ -2,6 +2,7 @@ import { isProtocolSupported } from "@nextcupfree/sdk";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { errorCode } from "../shared/errors.ts";
 import type { Meta } from "../shared/types.ts";
+import { protocolUnsupportedEvent } from "./protocol-watch.ts";
 import { useSdk } from "./sdk-context.tsx";
 
 export type MetaState = {
@@ -27,16 +28,21 @@ export function MetaProvider({ children }: { children: ReactNode }) {
         const meta = await sdk.meta();
         if (cancelled) return;
         loaded = true;
-        setState({ meta, supported: isProtocolSupported(meta.supports) });
+        // Never lifts an earlier PROTOCOL_UNSUPPORTED answer from another request.
+        setState((current) => ({ meta, supported: current.supported && isProtocolSupported(meta.supports) }));
       } catch (error) {
         if (import.meta.env.DEV) console.warn("[client] meta failed", errorCode(error));
       }
     };
+    // Any request may learn that this build is too old, not only `GET /meta`.
+    const unsupported = () => setState((current) => (current.supported ? { ...current, supported: false } : current));
     void load();
     window.addEventListener("online", load);
+    window.addEventListener(protocolUnsupportedEvent, unsupported);
     return () => {
       cancelled = true;
       window.removeEventListener("online", load);
+      window.removeEventListener(protocolUnsupportedEvent, unsupported);
     };
   }, [sdk]);
 

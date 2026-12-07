@@ -1,29 +1,35 @@
 import { createBrowserRouter, type RouteObject } from "react-router";
 import { CardPage } from "../features/card/index.ts";
-import { ScanRoute } from "../features/install/index.ts";
+import { lazyScanRoute } from "../features/install/index.ts";
 import { MyCardsPage } from "../features/my-cards/index.ts";
-import { PolicyPage, SettingsPage } from "../features/privacy/index.ts";
-import { RecoverPage } from "../features/recovery/index.ts";
+import { lazyPolicyPage, lazySettingsPage } from "../features/privacy/index.ts";
+import { lazyRecoverPage } from "../features/recovery/index.ts";
 import { ConfirmPage } from "../features/redemption/index.ts";
 import { ScanPage } from "../features/scan/index.ts";
+import { Spinner } from "@nextcupfree/ui";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Layout } from "./Layout.tsx";
 import { NotFound } from "./NotFound.tsx";
 
-/** All guest routes. Pages come from the slices' public `index.ts` only. */
+/**
+ * All guest routes. Pages come from the slices' public `index.ts` only.
+ * The scanner, recovery, settings and policy pages are split out of the main bundle (`lazy`).
+ */
 export const routes: RouteObject[] = [
   {
     element: <Layout />,
     errorElement: <ErrorBoundary />,
+    // Shown only when the app opens directly on a lazy page, until its code arrives.
+    hydrateFallbackElement: <Spinner />,
     children: [
       { index: true, element: <MyCardsPage /> },
       { path: "q/:registerCode", element: <ScanPage /> },
-      { path: "scan", element: <ScanRoute /> },
+      { path: "scan", lazy: lazyScanRoute },
       { path: "cards/:businessId", element: <CardPage /> },
       { path: "redemptions/:redemptionId", element: <ConfirmPage /> },
-      { path: "recover", element: <RecoverPage /> },
-      { path: "settings", element: <SettingsPage /> },
-      { path: "privacy", element: <PolicyPage /> },
+      { path: "recover", lazy: lazyRecoverPage },
+      { path: "settings", lazy: lazySettingsPage },
+      { path: "privacy", lazy: lazyPolicyPage },
       { path: "*", element: <NotFound /> },
     ],
   },

@@ -10,6 +10,8 @@ import { formatRemaining, rewardTitle } from "./reward.ts";
 
 /** Pause between two "Send again" taps. */
 export const resendCooldownMs = 15_000;
+/** How long "The redemption was cancelled" stays on the card. */
+export const endedNoticeMs = 8_000;
 
 /** Banner on the card while a Redemption waits for the guest's tap on the notification. */
 export function PendingRedemption({ card }: { card: GuestCard }) {
@@ -30,6 +32,14 @@ export function PendingRedemption({ card }: { card: GuestCard }) {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [pending]);
+
+  // Cancelled or expired: a short notice. A confirmed one stays until closed (the guest shows it to the cashier).
+  const endedKey = redemption && redemption.status !== "pending" && redemption.status !== "confirmed" ? `${redemption.id}:${redemption.status}` : null;
+  useEffect(() => {
+    if (!endedKey) return undefined;
+    const timer = setTimeout(() => setDismissed(endedKey), endedNoticeMs);
+    return () => clearTimeout(timer);
+  }, [endedKey]);
 
   if (!redemption || dismissed === `${redemption.id}:${redemption.status}`) return null;
   const reward = rewardTitle(Object.values(cards), redemption) ?? t("redemption.rewardFallback");

@@ -38,7 +38,7 @@ async function askPermission(): Promise<void> {
  * Must be called from a click handler (iOS requires a direct user gesture for the permission prompt).
  * Returns the guest's cards with the new consent and push-ready state.
  */
-export async function enablePush(sdk: Client, input: { businessId: string; vapidPublicKey: string | undefined }) {
+export async function enablePush(sdk: Client, input: { businessId: string; vapidPublicKey: string | undefined; withConsent?: boolean }) {
   if (!input.vapidPublicKey) throw new PushSetupError("no-key");
   await askPermission();
   const registration = await readyRegistration();
@@ -50,6 +50,8 @@ export async function enablePush(sdk: Client, input: { businessId: string; vapid
   }
   const body = subscriptionInput(subscription.toJSON());
   if (!body) throw new PushSetupError("subscribe-failed");
+  // A guest who already agreed only renews the subscription; consent is recorded once per wording version.
+  if (input.withConsent === false) return sdk.guest.subscribePush({ subscription: body });
   return sdk.guest.subscribePush({ subscription: body, consent: { businessId: input.businessId, textVersion: marketingConsentVersion } });
 }
 

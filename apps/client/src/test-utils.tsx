@@ -1,9 +1,10 @@
 // Test-only helpers: a scripted protocol server, fixtures and an app renderer.
-import { createClient, type Client } from "@nextcupfree/sdk";
+import type { Client } from "@nextcupfree/sdk";
 import type { Locale } from "@nextcupfree/ui";
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { createMemoryRouter, type RouteObject } from "react-router";
+import { createAppClient } from "./app/protocol-watch.ts";
 import { RouterProvider } from "react-router/dom";
 import { AppProviders } from "./app/App.tsx";
 import { routes as appRoutes } from "./app/router.tsx";
@@ -56,7 +57,7 @@ export function fakeServer(handlers: Record<string, Handler> = {}) {
     if (status === 204 || status === 202) return new Response(null, { status });
     return new Response(JSON.stringify(reply.body ?? {}), { status, headers: { "content-type": "application/json" } });
   };
-  const client: Client = createClient({ baseUrl: "/api/v1", fetch: fetchImpl as typeof fetch, retries: 0, reconnectDelayMs: 5 });
+  const client: Client = createAppClient({ fetch: fetchImpl as typeof fetch, retries: 0, reconnectDelayMs: 5 });
   return { client, calls, find: (key: string) => calls.filter((c) => `${c.method} ${c.path}` === key) };
 }
 
