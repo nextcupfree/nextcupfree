@@ -61,3 +61,47 @@ describe("NumberField", () => {
     expect(input.getAttribute("aria-invalid")).toBe("true");
   });
 });
+
+describe("NumberField regressions", () => {
+  function Coercing({ onChange }: { onChange: (v: number | undefined) => void }) {
+    const [value, setValue] = useState(6);
+    return (
+      <NumberField
+        label="Cost"
+        value={value}
+        onChange={(next) => {
+          setValue(next ?? 0);
+          onChange(next);
+        }}
+      />
+    );
+  }
+
+  it("keeps an emptied field empty while focused even when the parent coerces it", async () => {
+    const onChange = vi.fn();
+    render(<Coercing onChange={onChange} />);
+    const input = screen.getByLabelText("Cost") as HTMLInputElement;
+    await userEvent.clear(input);
+    expect(input.value).toBe("");
+    await userEvent.type(input, "8");
+    expect(input.value).toBe("8");
+    expect(onChange).toHaveBeenLastCalledWith(8);
+  });
+
+  it("shows the parent's value after leaving the field", async () => {
+    render(<Coercing onChange={() => {}} />);
+    const input = screen.getByLabelText("Cost") as HTMLInputElement;
+    await userEvent.clear(input);
+    await userEvent.tab();
+    expect(input.value).toBe("0");
+  });
+
+  it("does not put range attributes on a text input", () => {
+    // Range props once rendered as aria-value* on a plain textbox; they are not part of the API.
+    const legacyRange = { min: 1, max: 9 } as Record<string, number>;
+    render(<NumberField label="Cost" value={1} onChange={() => {}} {...legacyRange} />);
+    const input = screen.getByLabelText("Cost");
+    expect(input.getAttribute("aria-valuemin")).toBeNull();
+    expect(input.getAttribute("aria-valuemax")).toBeNull();
+  });
+});

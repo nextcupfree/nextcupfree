@@ -17,7 +17,7 @@
   cursor: pointer;
 }
 
-.ncf-language-switcher__option[aria-checked="true"] {
+.ncf-language-switcher__option[aria-pressed="true"] {
   background: var(--ncf-color-accent);
   color: var(--ncf-color-on-accent);
   font-weight: 600;

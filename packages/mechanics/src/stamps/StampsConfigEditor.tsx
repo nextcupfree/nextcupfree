@@ -1,5 +1,6 @@
 import { assetPacks } from "@nextcupfree/assets";
 import { NumberField, Stack, Switch, TextField, useLocale, useT } from "@nextcupfree/ui";
+import { useId } from "react";
 import { mechanicsMessages, type MechanicsMessageKey } from "../messages.ts";
 import type { ConfigEditorProps } from "../types.ts";
 import type { StampsConfig, StampsConfigField } from "./config.ts";
@@ -16,6 +17,7 @@ const minutesToHours = (minutes: number) => Math.round((minutes / 60) * 100) / 1
 export function StampsConfigEditor({ value, onChange, errors }: ConfigEditorProps<StampsConfig>) {
   const t = useT(mechanicsMessages);
   const { locale } = useLocale();
+  const packGroupName = `${useId()}-asset-pack`;
   const error = (field: StampsConfigField) => {
     const key: MechanicsMessageKey | undefined = errors[field];
     return key ? t(key) : undefined;
@@ -40,7 +42,6 @@ export function StampsConfigEditor({ value, onChange, errors }: ConfigEditorProp
         label={t("editor.rewardCost")}
         error={error("reward.cost")}
         value={value.reward.cost}
-        min={1}
         onChange={(cost) => update({ reward: { ...value.reward, cost: cost ?? 0 } })}
       />
       <NumberField
@@ -48,7 +49,6 @@ export function StampsConfigEditor({ value, onChange, errors }: ConfigEditorProp
         hint={t("editor.welcomeHint")}
         error={error("welcome")}
         value={value.welcome}
-        min={0}
         onChange={(welcome) => update({ welcome: welcome ?? 0 })}
       />
       <Switch
@@ -62,7 +62,6 @@ export function StampsConfigEditor({ value, onChange, errors }: ConfigEditorProp
         hint={t("editor.noLimitHint")}
         error={error("maxPerOperation")}
         value={value.maxPerOperation}
-        min={1}
         onChange={(limit) => setLimit("maxPerOperation", limit)}
       />
       <NumberField
@@ -70,7 +69,6 @@ export function StampsConfigEditor({ value, onChange, errors }: ConfigEditorProp
         hint={t("editor.noLimitHint")}
         error={error("maxPerDay")}
         value={value.maxPerDay}
-        min={1}
         onChange={(limit) => setLimit("maxPerDay", limit)}
       />
       <NumberField
@@ -79,7 +77,6 @@ export function StampsConfigEditor({ value, onChange, errors }: ConfigEditorProp
         error={error("cooldownMinutes")}
         value={minutesToHours(value.cooldownMinutes)}
         integer={false}
-        min={0}
         onChange={(hours) => update({ cooldownMinutes: hoursToMinutes(hours ?? 0) })}
       />
       <fieldset className="ncf-stamps-editor__packs" aria-invalid={errors.assetPack ? true : undefined}>
@@ -89,7 +86,7 @@ export function StampsConfigEditor({ value, onChange, errors }: ConfigEditorProp
             <label key={pack.id} className="ncf-stamps-editor__pack">
               <input
                 type="radio"
-                name="ncf-stamps-asset-pack"
+                name={packGroupName}
                 value={pack.id}
                 checked={value.assetPack === pack.id}
                 onChange={() => update({ assetPack: pack.id })}

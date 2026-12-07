@@ -100,3 +100,20 @@ describe("validateStampsConfig", () => {
     expect(check(patch as Partial<StampsConfig>)).toEqual(errors);
   });
 });
+
+describe("reward id", () => {
+  it("does not reuse an id taken by a reward of another counter", () => {
+    const program: ProgramLike = {
+      mechanic: "stamps",
+      counters: { stamps: {}, visits: {} },
+      rewards: [
+        { id: "reward-1", counter: "visits", cost: 3 },
+        { id: "reward-2", counter: "visits", cost: 5 },
+      ],
+    };
+    const config = fromProgramConfig(program);
+    expect(config.reward.id).toBe("reward-3");
+    const ids = toProgramConfig({ ...config, reward: { ...config.reward, title: "Кофе" } }, program).rewards.map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});

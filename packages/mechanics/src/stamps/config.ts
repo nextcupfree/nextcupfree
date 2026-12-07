@@ -38,6 +38,14 @@ function firstStampsReward(program: ProgramLike): RewardLike | undefined {
   return program.rewards.find((reward) => reward.counter === stampsCounter);
 }
 
+/** `reward-N` not used by any reward of the Program (reward ids are unique within a Program). */
+function freeRewardId(program: ProgramLike): string {
+  const taken = new Set(program.rewards.map((reward) => reward.id));
+  let n = 1;
+  while (taken.has(`reward-${n}`)) n += 1;
+  return `reward-${n}`;
+}
+
 /** Reads the editable fields; missing fields get defaults. */
 export function fromProgramConfig(program: ProgramLike): StampsConfig {
   const counter: CounterConfigLike = program.counters[stampsCounter] ?? {};
@@ -46,7 +54,7 @@ export function fromProgramConfig(program: ProgramLike): StampsConfig {
     assetPack: program.assetPack ?? defaultStampsConfig.assetPack,
     reward: reward
       ? { id: reward.id, title: rewardTitle(reward) ?? "", cost: reward.cost }
-      : { ...defaultStampsConfig.reward },
+      : { ...defaultStampsConfig.reward, id: freeRewardId(program) },
     welcome: counter.welcome ?? 0,
     carryOver: counter.carryOver ?? false,
     cooldownMinutes: counter.cooldownMinutes ?? 0,

@@ -102,3 +102,30 @@ describe("StampsConfigEditor", () => {
     expect(screen.getAllByRole("switch")).toHaveLength(1);
   });
 });
+
+describe("StampsConfigEditor regressions", () => {
+  it("lets the owner clear and retype the reward cost", async () => {
+    const onChange = vi.fn();
+    renderWithI18n(<Harness onChange={onChange} />);
+    const cost = screen.getByLabelText("Stamps needed for the reward") as HTMLInputElement;
+    await userEvent.clear(cost);
+    expect(cost.value).toBe("");
+    await userEvent.type(cost, "8");
+    expect(cost.value).toBe("8");
+    expect(last(onChange).reward.cost).toBe(8);
+  });
+
+  it("keeps two editors on one page independent", () => {
+    renderWithI18n(
+      <>
+        <Harness onChange={() => {}} />
+        <Harness onChange={() => {}} value={{ ...initial, assetPack: "pizza-slice" }} />
+      </>,
+    );
+    const [first, second] = screen.getAllByRole("radio", { name: "Classic cups" }) as HTMLInputElement[];
+    expect(first?.name).not.toBe(second?.name);
+    expect(first?.checked).toBe(true);
+    const pizzas = screen.getAllByRole("radio", { name: "Pizza" }) as HTMLInputElement[];
+    expect(pizzas[1]?.checked).toBe(true);
+  });
+});
