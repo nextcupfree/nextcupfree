@@ -175,7 +175,7 @@ DELETE /guest                        удаление данных (152-ФЗ)
 |---|---|
 | `/q/<registerCode>` | QR-код кассы |
 | `/redemptions/<redemptionId>` | `NotificationPayload.url` уведомления `redemption.confirm`; обработчик нажатия добавляет `?confirmToken=<token>` из того же уведомления |
-| `/?install=<token>` | `start_url` манифеста Install link (`GET /manifest/{token}`) |
+| `/?install=<token>` | `start_url` манифеста Install link (`GET /manifest/{token}`); `id` манифеста постоянный — `"/"`, иначе каждая установка станет отдельным приложением |
 | `/recover?token=<token>` | ссылка в письме восстановления; приложение передаёт токен в `POST /guest/recovery/email/verify` |
 
 ### События гостя

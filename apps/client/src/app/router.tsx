@@ -1,5 +1,6 @@
 import { createBrowserRouter, type RouteObject } from "react-router";
 import { CardPage } from "../features/card/index.ts";
+import { ScanRoute } from "../features/install/index.ts";
 import { MyCardsPage } from "../features/my-cards/index.ts";
 import { ConfirmPage } from "../features/redemption/index.ts";
 import { ScanPage } from "../features/scan/index.ts";
@@ -15,6 +16,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <MyCardsPage /> },
       { path: "q/:registerCode", element: <ScanPage /> },
+      { path: "scan", element: <ScanRoute /> },
       { path: "cards/:businessId", element: <CardPage /> },
       { path: "redemptions/:redemptionId", element: <ConfirmPage /> },
       { path: "*", element: <NotFound /> },

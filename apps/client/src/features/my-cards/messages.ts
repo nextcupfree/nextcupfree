@@ -9,6 +9,8 @@ export const myCardsMessages = defineMessages({
     "myCards.pushReady": "Уведомления включены",
     "myCards.saveNudge": "Сохраните карты: если браузер очистит данные, отметки можно будет вернуть только с passkey или email.",
     "myCards.saveLink": "Сохранить карты",
+    "myCards.claiming": "Переносим ваши карты…",
+    "myCards.claimFailed": "Ссылка установки устарела. Отсканируйте код кассы ещё раз из приложения.",
   },
   en: {
     "myCards.title": "My cards",
@@ -18,5 +20,7 @@ export const myCardsMessages = defineMessages({
     "myCards.pushReady": "Notifications on",
     "myCards.saveNudge": "Save your cards: if the browser clears its data, stamps can only be restored with a passkey or email.",
     "myCards.saveLink": "Save my cards",
+    "myCards.claiming": "Moving your cards…",
+    "myCards.claimFailed": "The install link has expired. Scan the register code again from the app.",
   },
 });

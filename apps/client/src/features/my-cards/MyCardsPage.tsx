@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { Link } from "react-router";
 import { useCards, useCardsActions } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
+import { InstallAppButton, useClaimInstall } from "../install/index.ts";
 import type { GuestCard } from "../../shared/types.ts";
 import { myCardsMessages } from "./messages.ts";
 import { useRecoveryNudge } from "./useRecoveryNudge.ts";
@@ -24,14 +25,18 @@ export function MyCardsPage() {
   const { refresh } = useCardsActions();
   const list = useMemo(() => Object.values(cards).sort(byLastSeen), [cards]);
   const nudge = useRecoveryNudge(list);
+  const claim = useClaimInstall();
 
+  // Wait for an Install link claim: a cards request sent before it would see no guest.
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    if (claim !== "claiming") void refresh();
+  }, [claim, refresh]);
 
   return (
     <Stack gap={4}>
       <h1>{t("myCards.title")}</h1>
+      {claim === "claiming" ? <Spinner label={t("myCards.claiming")} /> : null}
+      {claim === "failed" ? <Notice tone="warning">{t("myCards.claimFailed")}</Notice> : null}
       {nudge ? (
         <Notice tone="warning">
           {t("myCards.saveNudge")} <Link to="/settings#recovery">{t("myCards.saveLink")}</Link>
@@ -68,6 +73,7 @@ export function MyCardsPage() {
           </li>
         ))}
       </ul>
+      <InstallAppButton />
       {hasCamera() ? (
         <Link className="ncf-my-cards__scan" to="/scan">
           {t("myCards.scan")}

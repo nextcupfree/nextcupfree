@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useCard, useCards, useCardsActions } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
+import { InstalledAppHint, InstallPanel } from "../install/index.ts";
 import { PushPanel } from "../push/index.ts";
 import { PendingRedemption } from "../redemption/index.ts";
 import { GuestCodeButton } from "../../shared/GuestCode.tsx";
@@ -72,9 +73,11 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
 
         {customer.pushReady ? null : <Notice tone="info">{t("card.pushHint")}</Notice>}
 
-        <PushPanel card={card} />
+        <PushPanel card={card} installPanel={<InstallPanel />} />
 
         <GuestCodeButton />
+
+        {justScanned ? <InstalledAppHint /> : null}
 
         {justScanned ? (
           <p className="ncf-muted">

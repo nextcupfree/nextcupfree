@@ -80,6 +80,8 @@ export function createInstallLink(app: App, caller: GuestCaller): S["InstallLink
 export function installManifest(app: App, token: string): Record<string, unknown> {
   if (!peekToken(app, token, ["install"])) throw notFound("install link");
   return {
+    // Stable app id: start_url differs per install, the app must not.
+    id: "/",
     name: "nextcupfree",
     short_name: "nextcupfree",
     start_url: `/?install=${token}`,
