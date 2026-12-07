@@ -1,0 +1,126 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  Actor, admin, advance, freshEmail, lastEmail, loc, origin, refusal, skipIfNotImplemented, world, type World,
+} from "../support.ts";
+import { SoftAuthenticator } from "../webauthn.ts";
+
+/** Signs a new business up through the email link; returns its Owner and address. */
+async function signUp(name = "Новая кофейня"): Promise<{ owner: Actor; email: string; businessId: string; staffId: string }> {
+  const email = freshEmail("owner");
+  const owner = new Actor("owner");
+  await owner.client.auth.signUp({ email, businessName: name });
+  const session = await owner.client.auth.verifyEmailLink({ token: (await lastEmail(email, "sign-up")).token });
+  return { owner, email, businessId: session.business.id, staffId: session.staff.id };
+}
+
+const tokenOf = (url: string) => new URL(url, origin).pathname.split("/").pop() ?? "";
+
+describe("staff sign-in", () => {
+  let w: World;
+  beforeEach(async () => {
+    w = await world();
+  });
+
+  it("signs a business up with an Owner on the free plan", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const email = freshEmail("anna");
+      const owner = new Actor("owner");
+      await owner.client.auth.signUp({ email, businessName: "Кофейня у дома", locale: "ru" });
+      expect(owner.has("ncf_staff")).toBe(false);
+      const mail = await lastEmail(email, "sign-up");
+      const session = await owner.client.auth.verifyEmailLink({ token: mail.token });
+      expect(session.staff).toMatchObject({ role: "owner", email });
+      expect(session.business).toMatchObject({ name: "Кофейня у дома", plan: { quotas: { "locations.max": 1 } } });
+      expect(await owner.client.auth.session()).toMatchObject({ staff: { id: session.staff.id }, business: { id: session.business.id } });
+    }));
+
+  it("answers 202 for unknown addresses and invalid invites without sending mail", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const email = freshEmail("nobody");
+      expect(await admin.client.auth.emailLink({ email })).toBeUndefined();
+      expect(await admin.client.auth.acceptInvite({ token: "x".repeat(32), email, displayName: "Никто" })).toBeUndefined();
+      expect((await admin.client.testSupport.emails({ to: email })).items).toEqual([]);
+    }));
+
+  it("signs an existing staff member in by an email link", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const { email, staffId } = await signUp();
+      const laptop = new Actor("laptop");
+      await laptop.client.auth.emailLink({ email });
+      const session = await laptop.client.auth.verifyEmailLink({ token: (await lastEmail(email, "sign-in")).token });
+      expect(session.staff.id).toBe(staffId);
+    }));
+
+  it("uses each link once and for 15 minutes", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const { email } = await signUp();
+      const a = new Actor("a");
+      await a.client.auth.emailLink({ email });
+      const token = (await lastEmail(email, "sign-in")).token;
+      await a.client.auth.verifyEmailLink({ token });
+      expect(await refusal(ctx, () => new Actor("b").client.auth.verifyEmailLink({ token }))).toMatchObject({ code: "UNAUTHENTICATED", status: 401 });
+
+      await a.client.auth.emailLink({ email });
+      const late = (await lastEmail(email, "sign-in")).token;
+      await advance(15 * 60 + 1);
+      expect(await refusal(ctx, () => a.client.auth.verifyEmailLink({ token: late }))).toMatchObject({ code: "UNAUTHENTICATED" });
+    }));
+
+  it("lets the Owner invite a Cashier to chosen locations", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const locationId = loc(w.a, 1).locationId;
+      expect(await refusal(ctx, () => w.cashierA.client.commands.staffInvite({ role: "cashier" }))).toMatchObject({ code: "FORBIDDEN" });
+      const invite = await w.ownerA.client.commands.staffInvite({ role: "cashier", locationIds: [locationId] });
+      expect(Date.parse(invite.expiresAt) - Date.now()).toBeGreaterThan(6 * 24 * 3600 * 1000);
+
+      const email = freshEmail("cashier");
+      const newbie = new Actor("newbie");
+      await newbie.client.auth.acceptInvite({ token: tokenOf(invite.inviteUrl), email, displayName: "Борис" });
+      const session = await newbie.client.auth.verifyEmailLink({ token: (await lastEmail(email, "invite")).token });
+      expect(session.staff).toMatchObject({ role: "cashier", displayName: "Борис", locationIds: [locationId] });
+      expect(session.business.id).toBe(w.a.businessId);
+      const registers = (await newbie.client.entities.list("register")).items as Array<{ id: string }>;
+      expect(registers.map((r) => r.id)).toEqual([loc(w.a, 1).registerId]);
+    }));
+
+  it("ends the session on logout", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const { owner } = await signUp();
+      await owner.client.auth.logout();
+      expect(await refusal(ctx, () => owner.client.auth.session())).toMatchObject({ code: "UNAUTHENTICATED" });
+    }));
+
+  it("signs in with a passkey", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const { owner, staffId } = await signUp();
+      const authenticator = new SoftAuthenticator(origin);
+      const reg = await owner.client.auth.passkeyRegisterOptions();
+      const passkey = await owner.client.auth.passkeyRegisterVerify({ challengeId: reg.challengeId, credential: authenticator.create(reg.options), name: "Ноутбук" });
+      expect(passkey).toMatchObject({ name: "Ноутбук" });
+
+      const laptop = new Actor("laptop");
+      const login = await laptop.client.auth.passkeyLoginOptions();
+      const session = await laptop.client.auth.passkeyLoginVerify({ challengeId: login.challengeId, credential: authenticator.get(login.options) });
+      expect(session.staff.id).toBe(staffId);
+      expect(await laptop.client.auth.session()).toMatchObject({ staff: { id: staffId } });
+
+      const again = await laptop.client.auth.passkeyLoginOptions();
+      const credential = authenticator.get(again.options);
+      await laptop.client.auth.passkeyLoginVerify({ challengeId: again.challengeId, credential });
+      expect(await refusal(ctx, () => laptop.client.auth.passkeyLoginVerify({ challengeId: again.challengeId, credential }))).toMatchObject({
+        code: "VALIDATION_FAILED",
+      });
+    }));
+
+  it("refuses a passkey nobody registered", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const stranger = new SoftAuthenticator(origin);
+      const reg = await (await signUp()).owner.client.auth.passkeyRegisterOptions();
+      stranger.create(reg.options);
+      const laptop = new Actor("laptop");
+      const login = await laptop.client.auth.passkeyLoginOptions();
+      expect(await refusal(ctx, () => laptop.client.auth.passkeyLoginVerify({ challengeId: login.challengeId, credential: stranger.get(login.options) }))).toMatchObject({
+        code: "UNAUTHENTICATED",
+      });
+    }));
+});

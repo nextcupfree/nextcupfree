@@ -31,7 +31,8 @@ type Kind = {
   patchSchema?: string;
 };
 
-const sortByCreated = <T extends Rec>(list: T[]): T[] => list.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+// Stable sort: records created in the same millisecond keep insertion order.
+const sortByCreated = <T extends Rec>(list: T[]): T[] => list.sort((a, b) => a.createdAt - b.createdAt);
 const ofBusiness = <T extends { businessId: string }>(map: Map<string, T>, businessId: string) =>
   [...map.values()].filter((r) => r.businessId === businessId);
 
