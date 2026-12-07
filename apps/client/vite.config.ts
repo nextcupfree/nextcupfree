@@ -1,0 +1,52 @@
+import react from "@vitejs/plugin-react";
+import { defineConfig, type Plugin } from "vite";
+
+/** Mock server (or any protocol server) the dev server proxies `/api` and `/_dev` to. */
+const apiTarget = process.env["MOCK_URL"] ?? "http://127.0.0.1:4010";
+
+/**
+ * Baseline Content Security Policy for production builds (docs/security.md).
+ * The reverse proxy may send a stricter header; dev builds skip it because
+ * Vite injects inline scripts for hot reload. `data:` images: Vite inlines
+ * small asset pack SVGs.
+ */
+export const contentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data: blob:",
+  "connect-src 'self'",
+  "manifest-src 'self'",
+  "worker-src 'self'",
+  "media-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
+function cspMeta(): Plugin {
+  return {
+    name: "ncf-csp-meta",
+    apply: "build",
+    transformIndexHtml: () => [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: contentSecurityPolicy }, injectTo: "head-prepend" }],
+  };
+}
+
+export default defineConfig({
+  plugins: [react(), cspMeta()],
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: {
+      "/api": apiTarget,
+      "/_dev": apiTarget,
+    },
+  },
+  preview: {
+    port: 4173,
+    proxy: {
+      "/api": apiTarget,
+      "/_dev": apiTarget,
+    },
+  },
+});
