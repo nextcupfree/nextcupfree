@@ -1,7 +1,21 @@
 {
   "name": "@nextcupfree/conformance",
-  "version": "0.0.0",
+  "version": "0.1.0-alpha.1",
   "private": true,
   "license": "AGPL-3.0-only",
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "conformance": "node src/cli.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@nextcupfree/protocol": "workspace:*",
+    "@nextcupfree/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "5.9.3",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
 }
