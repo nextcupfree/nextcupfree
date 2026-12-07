@@ -99,3 +99,13 @@ body {
 .ncf-auth {
   max-width: 420px;
 }
+
+.ncf-row-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--ncf-touch-target);
+  padding: var(--ncf-space-2) var(--ncf-space-3);
+  color: var(--ncf-color-text);
+  font-weight: 600;
+  text-decoration: none;
+}

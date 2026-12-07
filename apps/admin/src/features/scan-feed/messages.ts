@@ -1,0 +1,36 @@
+import { defineMessages } from "@nextcupfree/ui";
+
+export const scanFeedMessages = defineMessages({
+  ru: {
+    "register.change": "Сменить кассу",
+    "register.lost": "Нет обновлений в реальном времени.",
+    "register.reconnect": "Подключиться снова",
+    "feed.title": "Лента сканов",
+    "feed.empty": "Попросите гостя отсканировать QR-код кассы — его карточка появится здесь.",
+    "feed.noProgram": "Нет активной программы для этой точки.",
+    "feed.createProgram": "Создать программу",
+    "feed.pushReady": "🔔 уведомления включены",
+    "feed.select": "Открыть карточку {marker}",
+    "panel.title": "Клиент {marker}",
+    "panel.close": "Закрыть",
+    "panel.pushReady": "🔔 Уведомления включены",
+    "panel.noPush": "Уведомления выключены",
+    "panel.loading": "Загружаем клиента…",
+  },
+  en: {
+    "register.change": "Change register",
+    "register.lost": "Live updates stopped.",
+    "register.reconnect": "Reconnect",
+    "feed.title": "Scan feed",
+    "feed.empty": "Ask the guest to scan the register's QR code — their card shows up here.",
+    "feed.noProgram": "There is no active program for this location.",
+    "feed.createProgram": "Create a program",
+    "feed.pushReady": "🔔 notifications on",
+    "feed.select": "Open the card of {marker}",
+    "panel.title": "Customer {marker}",
+    "panel.close": "Close",
+    "panel.pushReady": "🔔 Notifications on",
+    "panel.noPush": "Notifications off",
+    "panel.loading": "Loading the customer…",
+  },
+});

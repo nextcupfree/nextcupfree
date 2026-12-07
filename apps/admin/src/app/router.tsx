@@ -2,6 +2,8 @@ import { Spinner } from "@nextcupfree/ui";
 import { createBrowserRouter, type RouteObject } from "react-router";
 import { AccountPage } from "../features/account/index.ts";
 import { InvitePage, SignInPage, SignUpPage } from "../features/auth/index.ts";
+import { RegistersPage } from "../features/registers/index.ts";
+import { RegisterPage } from "../features/scan-feed/index.ts";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { RedirectSignedIn, RequireOwner, RequireSession } from "./guards.tsx";
 import { HomeRedirect } from "./HomeRedirect.tsx";
@@ -27,6 +29,8 @@ export const routes: RouteObject[] = [
         element: <RequireSession />,
         children: [
           { index: true, element: <HomeRedirect /> },
+          { path: "registers", element: <RegistersPage /> },
+          { path: "registers/:registerId", element: <RegisterPage /> },
           { path: "account", element: <AccountPage /> },
           {
             element: <RequireOwner />,

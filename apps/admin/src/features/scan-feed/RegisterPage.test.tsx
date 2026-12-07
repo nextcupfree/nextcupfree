@@ -1,0 +1,115 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { rememberedRegister } from "../../shared/current-register.ts";
+import {
+  cashierSession,
+  customer,
+  customerEntity,
+  docsProgram,
+  errorBody,
+  fakeServer,
+  feedScan,
+  location,
+  ownerSession,
+  register,
+  renderApp,
+  type Handler,
+} from "../../test-utils.tsx";
+
+function registerServer(extra: Record<string, Handler> = {}) {
+  return fakeServer({
+    "GET /entities/register/reg_1": () => ({ body: register() }),
+    "GET /entities/location/loc_1": () => ({ body: location() }),
+    "GET /entities/program": () => ({ body: { items: [docsProgram()] } }),
+    "GET /registers/reg_1/scans": () => ({ body: { items: [] } }),
+    ...extra,
+  });
+}
+
+describe("RegisterPage", () => {
+  it("shows the Register, its Location and remembers it", async () => {
+    renderApp({ route: "/registers/reg_1", session: cashierSession(), server: registerServer() });
+    expect(await screen.findByRole("heading", { name: "Касса 1" })).toBeTruthy();
+    expect(screen.getByText("Ленина, 1")).toBeTruthy();
+    expect(screen.getByText(/Ask the guest to scan/)).toBeTruthy();
+    expect(rememberedRegister()).toBe("reg_1");
+  });
+
+  it("lists scans with marker, push state and balance", async () => {
+    const server = registerServer({
+      "GET /registers/reg_1/scans": () => ({
+        body: { items: [feedScan({ customer: customer({ pushReady: true }) }), feedScan({ id: "scn_2", customer: customer({ id: "cus_2", marker: "🐻 12" }) })] },
+      }),
+    });
+    renderApp({ route: "/registers/reg_1", session: cashierSession(), server });
+    const fox = await screen.findByRole("button", { name: "Open the card of 🦊 47" });
+    expect(within(fox).getByText("🔔 notifications on")).toBeTruthy();
+    expect(within(fox).getByText(/3/)).toBeTruthy();
+    const bear = screen.getByRole("button", { name: "Open the card of 🐻 12" });
+    expect(within(bear).queryByText("🔔 notifications on")).toBeNull();
+  });
+
+  it("opens the Customer panel for a selected scan", async () => {
+    const server = registerServer({ "GET /registers/reg_1/scans": () => ({ body: { items: [feedScan()] } }) });
+    const { router } = renderApp({ route: "/registers/reg_1", session: cashierSession(), server });
+    await userEvent.click(await screen.findByRole("button", { name: "Open the card of 🦊 47" }));
+    expect(screen.getByRole("region", { name: "Customer 🦊 47" })).toBeTruthy();
+    expect(router.state.location.search).toBe("?customer=cus_1");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("region", { name: "Customer 🦊 47" })).toBeNull();
+  });
+
+  it("loads a Customer opened by link", async () => {
+    const server = registerServer({ "GET /entities/customer/cus_5": () => ({ body: customerEntity({ id: "cus_5", marker: "🐙 05" }) }) });
+    renderApp({ route: "/registers/reg_1?customer=cus_5", session: cashierSession(), server });
+    expect(await screen.findByRole("region", { name: "Customer 🐙 05" })).toBeTruthy();
+  });
+
+  it("shows only active Programs of this Location", async () => {
+    const server = registerServer({
+      "GET /entities/program": () => ({
+        body: {
+          items: [
+            docsProgram({ id: "prg_other", locationIds: ["loc_2"] }),
+            docsProgram({ id: "prg_off", active: false }),
+            docsProgram({ id: "prg_here", locationIds: ["loc_1"] }),
+          ],
+        },
+      }),
+      "GET /registers/reg_1/scans": () => ({ body: { items: [feedScan({ customer: customer({ balances: { prg_here: { stamps: 2 }, prg_other: { stamps: 5 } } }) })] } }),
+    });
+    renderApp({ route: "/registers/reg_1", session: cashierSession(), server });
+    const card = await screen.findByRole("button", { name: "Open the card of 🦊 47" });
+    expect(card.querySelectorAll("progress")).toHaveLength(1);
+    expect((card.querySelector("progress") as HTMLProgressElement).value).toBe(2);
+  });
+
+  it("asks the Owner to create a Program when none is active", async () => {
+    const server = registerServer({ "GET /entities/program": () => ({ body: { items: [] } }) });
+    renderApp({ route: "/registers/reg_1", session: ownerSession(), server });
+    expect(await screen.findByRole("link", { name: "Create a program" })).toBeTruthy();
+  });
+
+  it("warns when live updates stop and reconnects on request", async () => {
+    const server = registerServer();
+    renderApp({ route: "/registers/reg_1", session: cashierSession(), server });
+    await userEvent.click(await screen.findByRole("button", { name: "Reconnect" }));
+    await waitFor(() => expect(server.find("GET /registers/reg_1/events")).toHaveLength(2));
+  });
+
+  it("forgets a Register that no longer exists", async () => {
+    const server = fakeServer({ "GET /entities/register/reg_1": () => ({ status: 404, body: errorBody("NOT_FOUND") }) });
+    localStorage.setItem("ncf.admin.registerId", "reg_1");
+    renderApp({ route: "/registers/reg_1", session: cashierSession(), server });
+    expect(await screen.findByText("Not found.")).toBeTruthy();
+    expect(rememberedRegister()).toBeNull();
+  });
+
+  it("goes back to the picker on Change register", async () => {
+    const { router } = renderApp({ route: "/registers/reg_1", session: cashierSession(), server: registerServer() });
+    await userEvent.click(await screen.findByRole("button", { name: "Change register" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/registers"));
+    expect(rememberedRegister()).toBeNull();
+  });
+});
