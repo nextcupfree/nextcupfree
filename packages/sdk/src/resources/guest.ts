@@ -1,0 +1,54 @@
+import { type Context, enc, type EventsOptions, stream } from "./context.ts";
+import type { Body, GuestEvent, Ok } from "./types.ts";
+
+/** Guest API: called from the guest's browser with the device cookie. */
+export function guest(ctx: Context) {
+  const { t } = ctx;
+  return {
+    /** Scan a register code; sets the device cookie on the first scan, may grant welcome Stamps to a new Customer. */
+    scan: (input: Body<"guestScan">): Promise<Ok<"guestScan">> => t.request("POST", "/guest/scan", { body: input }),
+    /** All cards of the guest across businesses. */
+    cards: (): Promise<Ok<"listGuestCards">> => t.request("GET", "/guest/cards"),
+    /** Live events of the guest's Customers; reconnects with Last-Event-ID, drops duplicates. */
+    events: (o: EventsOptions = {}): AsyncGenerator<GuestEvent> => stream<GuestEvent>(ctx, "/guest/events", o),
+    /** Save the device's push subscription; with `consent`, also the Marketing consent of one business. */
+    subscribePush: (input: Body<"createPushSubscription">): Promise<Ok<"createPushSubscription">> =>
+      t.request("POST", "/guest/push-subscriptions", { body: input }),
+    /** Withdraw the Marketing consent of one business. */
+    withdrawConsent: (businessId: string): Promise<void> => t.request("DELETE", `/guest/consents/${enc(businessId)}`),
+    /** One-time Install link that carries the guest identity into a Home Screen app. */
+    createInstallLink: (): Promise<Ok<"createInstallLink">> => t.request("POST", "/guest/install-links"),
+    /** Web app manifest of an Install link (`application/manifest+json`). */
+    installManifest: (token: string): Promise<Ok<"getInstallManifest">> => t.request("GET", `/manifest/${enc(token)}`),
+    /** Claim an Install link from the installed app: binds this device to the same guest. */
+    claimInstall: (input: Body<"claimInstall">): Promise<Ok<"claimInstall">> =>
+      t.request("POST", "/guest/claim-install", { body: input }),
+    /** Redemption confirmation with the one-time token from the notification. */
+    confirmRedemption: (redemptionId: string, input: Body<"confirmRedemption">): Promise<Ok<"confirmRedemption">> =>
+      t.request("POST", `/guest/redemptions/${enc(redemptionId)}/confirm`, { body: input }),
+    /** Short-lived Guest code to show as a QR code. */
+    code: (): Promise<Ok<"getGuestCode">> => t.request("GET", "/guest/code"),
+    /** JSON Merge Patch of the `client` attrs scope of one Customer. */
+    patchAttrs: (customerId: string, input: Body<"patchGuestCustomerAttrs">): Promise<Ok<"patchGuestCustomerAttrs">> =>
+      t.request("PATCH", `/guest/customers/${enc(customerId)}/attrs`, { body: input }),
+    /** Delete the guest and every Customer, consent and subscription. */
+    deleteData: (): Promise<void> => t.request("DELETE", "/guest"),
+
+    /** Recovery of cards on a new phone; both ways are optional for the guest. */
+    recovery: {
+      get: (): Promise<Ok<"getGuestRecovery">> => t.request("GET", "/guest/recovery"),
+      passkeyRegisterOptions: (): Promise<Ok<"guestPasskeyRegisterOptions">> =>
+        t.request("POST", "/guest/recovery/passkey/register/options"),
+      passkeyRegisterVerify: (input: Body<"guestPasskeyRegisterVerify">): Promise<Ok<"guestPasskeyRegisterVerify">> =>
+        t.request("POST", "/guest/recovery/passkey/register/verify", { body: input }),
+      passkeyLoginOptions: (): Promise<Ok<"guestPasskeyLoginOptions">> => t.request("POST", "/guest/recovery/passkey/login/options"),
+      passkeyLoginVerify: (input: Body<"guestPasskeyLoginVerify">): Promise<Ok<"guestPasskeyLoginVerify">> =>
+        t.request("POST", "/guest/recovery/passkey/login/verify", { body: input }),
+      /** Always 202, whether or not the address is linked. */
+      requestEmail: (input: Body<"guestRecoveryEmailRequest">): Promise<void> =>
+        t.request("POST", "/guest/recovery/email", { body: input }),
+      verifyEmail: (input: Body<"guestRecoveryEmailVerify">): Promise<Ok<"guestRecoveryEmailVerify">> =>
+        t.request("POST", "/guest/recovery/email/verify", { body: input }),
+    },
+  };
+}

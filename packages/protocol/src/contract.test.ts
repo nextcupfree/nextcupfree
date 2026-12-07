@@ -1,0 +1,232 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { Ajv } from "ajv";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import addFormats from "ajv-formats";
+import { parse } from "yaml";
+import { describe, expect, it } from "vitest";
+import { PROTOCOL_VERSION } from "./index.ts";
+
+const root = (p: string) => fileURLToPath(new URL(`../../../${p}`, import.meta.url));
+const read = (p: string) => readFileSync(root(p), "utf8");
+
+type Schema = Record<string, unknown>;
+type Operation = {
+  operationId?: string;
+  tags?: string[];
+  parameters?: { $ref?: string; name?: string; in?: string }[];
+  responses?: Record<string, { $ref?: string; content?: Record<string, { schema?: Schema }> }>;
+  "x-events"?: Record<string, { $ref?: string }>;
+  "x-test-only"?: boolean;
+  "x-read-only"?: boolean;
+};
+type Spec = {
+  info: { version: string };
+  paths: Record<string, Record<string, Operation>>;
+  components: { schemas: Record<string, Schema>; responses: Record<string, { content?: Record<string, { schema?: Schema }> }> };
+};
+
+const spec = parse(read("packages/protocol/openapi/openapi.yaml")) as Spec;
+const protocolDoc = read("docs/protocol.md");
+
+const methods = ["get", "post", "put", "patch", "delete"] as const;
+const operations = Object.entries(spec.paths).flatMap(([path, item]) =>
+  methods.filter((m) => item[m]).map((m) => ({ key: `${m.toUpperCase()} ${path}`, method: m, path, op: item[m] as Operation })),
+);
+
+/** Every endpoint of docs/protocol.md (plus gaps resolved in the v0.1 plan) → operationId. */
+const expected: Record<string, string> = {
+  "GET /meta": "getMeta",
+  // Guest API
+  "POST /guest/scan": "guestScan",
+  "GET /guest/cards": "listGuestCards",
+  "GET /guest/events": "streamGuestEvents",
+  "POST /guest/push-subscriptions": "createPushSubscription",
+  "DELETE /guest/consents/{businessId}": "deleteMarketingConsent",
+  "POST /guest/install-links": "createInstallLink",
+  "GET /manifest/{token}": "getInstallManifest",
+  "POST /guest/claim-install": "claimInstall",
+  "POST /guest/redemptions/{redemptionId}/confirm": "confirmRedemption",
+  "GET /guest/code": "getGuestCode",
+  "PATCH /guest/customers/{customerId}/attrs": "patchGuestCustomerAttrs",
+  "GET /guest/recovery": "getGuestRecovery",
+  "POST /guest/recovery/passkey/register/options": "guestPasskeyRegisterOptions",
+  "POST /guest/recovery/passkey/register/verify": "guestPasskeyRegisterVerify",
+  "POST /guest/recovery/passkey/login/options": "guestPasskeyLoginOptions",
+  "POST /guest/recovery/passkey/login/verify": "guestPasskeyLoginVerify",
+  "POST /guest/recovery/email": "guestRecoveryEmailRequest",
+  "POST /guest/recovery/email/verify": "guestRecoveryEmailVerify",
+  "DELETE /guest": "deleteGuest",
+  // Staff sign-in
+  "POST /auth/sign-up": "authSignUp",
+  "POST /auth/email-link": "authEmailLink",
+  "POST /auth/email-link/verify": "authEmailLinkVerify",
+  "POST /auth/passkey/register/options": "authPasskeyRegisterOptions",
+  "POST /auth/passkey/register/verify": "authPasskeyRegisterVerify",
+  "POST /auth/passkey/login/options": "authPasskeyLoginOptions",
+  "POST /auth/passkey/login/verify": "authPasskeyLoginVerify",
+  "POST /auth/invite/accept": "authInviteAccept",
+  "POST /auth/logout": "authLogout",
+  "GET /auth/session": "getSession",
+  // Register
+  "GET /registers/{registerId}/events": "streamRegisterEvents",
+  "GET /registers/{registerId}/scans": "listRegisterScans",
+  "POST /registers/{registerId}/lookup": "lookupCustomer",
+  // Entities
+  "GET /entities/{kind}": "listEntities",
+  "POST /entities/{kind}": "createEntity",
+  "GET /entities/{kind}/{id}": "getEntity",
+  "PATCH /entities/{kind}/{id}": "updateEntity",
+  "DELETE /entities/{kind}/{id}": "deleteEntity",
+  "PATCH /entities/{kind}/{id}/attrs": "patchEntityAttrs",
+  "GET /entity-schemas/{kind}": "getEntitySchema",
+  "PUT /entity-schemas/{kind}": "putEntitySchema",
+  "DELETE /entity-schemas/{kind}": "deleteEntitySchema",
+  // Commands
+  "POST /commands/accrual.create": "accrualCreate",
+  "POST /commands/redemption.request": "redemptionRequest",
+  "POST /commands/redemption.resend": "redemptionResend",
+  "POST /commands/redemption.cancel": "redemptionCancel",
+  "POST /commands/operation.adjust": "operationAdjust",
+  "POST /commands/staff.invite": "staffInvite",
+  "POST /commands/broadcast.send": "broadcastSend",
+  // Reports
+  "POST /query": "runQuery",
+  "POST /export": "runExport",
+  // Test-support extension
+  "POST /_test/reset": "testReset",
+  "POST /_test/businesses": "testCreateBusiness",
+  "POST /_test/staff-sessions": "testCreateStaffSession",
+  "POST /_test/clock": "testSetClock",
+  "GET /_test/notifications": "testListNotifications",
+  "GET /_test/emails": "testListEmails",
+};
+
+/** Resolves a local `#/components/...` reference. */
+function deref<T>(value: T & { $ref?: string }): T {
+  if (!value.$ref) return value;
+  const target = value.$ref.replace(/^#\//, "").split("/").reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], spec);
+  if (target === undefined) throw new Error(`unresolved ${value.$ref}`);
+  return deref(target as T & { $ref?: string });
+}
+
+/** JSON code blocks of docs/protocol.md that follow a heading or marker text. */
+function jsonBlockAfter(marker: string): unknown {
+  const at = protocolDoc.indexOf(marker);
+  if (at < 0) throw new Error(`marker not found in docs/protocol.md: ${marker}`);
+  const m = /```json\n([\s\S]*?)```/.exec(protocolDoc.slice(at));
+  if (!m?.[1]) throw new Error(`no json block after ${marker}`);
+  return JSON.parse(m[1]);
+}
+
+/** Ajv over the OpenAPI 3.0 components (draft-07 compatible; Ajv supports `nullable`, strict off tolerates `example`). */
+function componentValidator(name: string) {
+  const ajv = new Ajv({ strict: false, allErrors: true });
+  addFormats.default(ajv);
+  ajv.addSchema({ $id: "spec", components: spec.components }, "spec");
+  return ajv.compile({ $ref: `spec#/components/schemas/${name}` });
+}
+
+function schemaValidator(file: string) {
+  const ajv = new Ajv2020({ strict: true, allErrors: true });
+  addFormats.default(ajv);
+  return ajv.compile(JSON.parse(read(`packages/protocol/schemas/${file}`)) as Schema);
+}
+
+describe("openapi.yaml covers docs/protocol.md", () => {
+  it.each(Object.entries(expected))("%s → %s", (key, operationId) => {
+    const found = operations.find((o) => o.key === key);
+    expect(found, `missing ${key}`).toBeDefined();
+    expect(found?.op.operationId).toBe(operationId);
+  });
+
+  it("has no operations outside the list", () => {
+    expect(operations.map((o) => o.key).filter((k) => !(k in expected))).toEqual([]);
+  });
+});
+
+describe("operation conventions", () => {
+  it.each(operations.map((o) => [o.key, o] as const))("%s", (_key, { method, path, op }) => {
+    expect(op.operationId).toBeTruthy();
+    expect(op.tags?.length).toBe(1);
+    const responses = Object.entries(op.responses ?? {});
+    // Every error response uses the common error envelope.
+    for (const [status, raw] of responses) {
+      if (!/^[45]/.test(status)) continue;
+      const schema = deref(raw).content?.["application/json"]?.schema;
+      expect(schema?.["$ref"], `${status} must use Error`).toBe("#/components/schemas/Error");
+    }
+    // Everything but metadata may be not implemented by a server yet.
+    if (op.operationId !== "getMeta") expect(op.responses?.["501"], "501 NOT_IMPLEMENTED").toBeDefined();
+    // Mutations accept Idempotency-Key (test-support and read-only POSTs excluded).
+    if (method !== "get" && !path.startsWith("/_test/") && op["x-read-only"] !== true) {
+      expect(op.parameters?.some((p) => p.$ref === "#/components/parameters/IdempotencyKey"), "Idempotency-Key").toBe(true);
+    }
+    if (path.startsWith("/_test/")) expect(op["x-test-only"]).toBe(true);
+  });
+
+  it("declares typed events for both streams", () => {
+    const events = (key: string) => {
+      const op = operations.find((o) => o.key === key)?.op;
+      const map = op?.["x-events"] ?? {};
+      for (const ref of Object.values(map)) expect(() => deref(ref)).not.toThrow();
+      return Object.keys(map).sort();
+    };
+    expect(events("GET /registers/{registerId}/events")).toEqual(
+      ["accrual.created", "customer.pushReady", "redemption.confirmed", "redemption.expired", "redemption.requested", "scan.created"].sort(),
+    );
+    expect(events("GET /guest/events")).toEqual(
+      ["accrual.created", "customer.pushReady", "redemption.confirmed", "redemption.expired", "redemption.requested"].sort(),
+    );
+  });
+});
+
+describe("error codes", () => {
+  it("contains every code of the core error table", () => {
+    const section = protocolDoc.slice(protocolDoc.indexOf("### Коды ошибок ядра"), protocolDoc.indexOf("## Метаданные"));
+    const codes = [...section.matchAll(/^\| (.+?) \|/gm)].flatMap((m) => [...(m[1] ?? "").matchAll(/`([A-Z_]+)`/g)].map((c) => c[1]));
+    expect(codes.length).toBeGreaterThan(10);
+    expect(spec.components.schemas["ErrorCode"]?.["enum"]).toEqual(expect.arrayContaining(codes));
+  });
+});
+
+describe("representative documents", () => {
+  it("validates the program example of docs/protocol.md against ProgramConfig", () => {
+    const validate = componentValidator("ProgramConfig");
+    const example = jsonBlockAfter("### Пример программы");
+    expect(validate(example), JSON.stringify(validate.errors)).toBe(true);
+    expect(example).toMatchObject({ counters: { stamps: { welcome: 1, carryOver: false } } });
+  });
+
+  it("rejects unknown counter options", () => {
+    const validate = componentValidator("ProgramConfig");
+    const bad = { mechanic: "stamps", counters: { stamps: { welcom: 1 } }, rewards: [] };
+    expect(validate(bad)).toBe(false);
+  });
+
+  it("validates the query example of docs/protocol.md against Query", () => {
+    const validate = componentValidator("Query");
+    const query = jsonBlockAfter("`POST /query`");
+    expect(validate(query), JSON.stringify(validate.errors)).toBe(true);
+  });
+
+  it("validates the report definition example against report-definition.schema.json", () => {
+    const validate = schemaValidator("report-definition.schema.json");
+    const definition = jsonBlockAfter("Описание отчёта во фронтенде") as Record<string, unknown>;
+    definition["query"] = jsonBlockAfter("`POST /query`");
+    expect(validate(definition), JSON.stringify(validate.errors)).toBe(true);
+  });
+
+  it("validates the coffee-classic asset pack against asset-pack.schema.json", () => {
+    const validate = schemaValidator("asset-pack.schema.json");
+    const pack = JSON.parse(read("packages/assets/packs/coffee-classic/pack.json")) as unknown;
+    expect(validate(pack), JSON.stringify(validate.errors)).toBe(true);
+  });
+});
+
+describe("version", () => {
+  it("is 0.1.0-beta.1 in the spec and the package constant", () => {
+    expect(spec.info.version).toBe("0.1.0-beta.1");
+    expect(PROTOCOL_VERSION).toBe(spec.info.version);
+  });
+});

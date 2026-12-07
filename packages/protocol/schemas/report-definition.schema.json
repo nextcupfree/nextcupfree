@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nextcupfree.com/schemas/report-definition.schema.json",
+  "title": "Report definition",
+  "description": "packages/reports/<id>.json: a named query of the report language and how to show it. The query shape matches the `Query` schema of openapi.yaml.",
+  "type": "object",
+  "required": ["id", "title", "query", "view"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "title": { "$ref": "#/$defs/localized" },
+    "description": { "$ref": "#/$defs/localized" },
+    "query": { "$ref": "#/$defs/query" },
+    "view": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["line", "bar", "table", "number"] },
+        "x": { "type": "string" },
+        "y": { "type": "string" },
+        "series": { "type": "string" }
+      }
+    },
+    "requiresFeature": { "type": "string", "description": "Plan feature; without it the report is shown locked." }
+  },
+  "$defs": {
+    "localized": {
+      "type": "object",
+      "required": ["ru", "en"],
+      "additionalProperties": false,
+      "properties": { "ru": { "type": "string", "minLength": 1 }, "en": { "type": "string", "minLength": 1 } }
+    },
+    "query": {
+      "type": "object",
+      "required": ["dataset"],
+      "additionalProperties": false,
+      "properties": {
+        "dataset": { "type": "string", "pattern": "^(customers|operations|scans|redemptions|notifications|entities:x-[a-z][a-z0-9-]{0,31})$" },
+        "measures": { "type": "array", "items": { "type": "string", "pattern": "^(count|countDistinct:.+|(sum|avg|min|max):.+)$" } },
+        "dimensions": { "type": "array", "items": { "type": "string" } },
+        "filters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["field", "op"],
+            "additionalProperties": false,
+            "properties": {
+              "field": { "type": "string", "minLength": 1 },
+              "op": { "enum": ["eq", "neq", "gt", "gte", "lt", "lte", "in", "contains", "exists"] },
+              "value": true
+            }
+          }
+        },
+        "timeGrain": { "enum": ["hour", "day", "week", "month"] },
+        "order": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["field"],
+            "additionalProperties": false,
+            "properties": { "field": { "type": "string" }, "dir": { "enum": ["asc", "desc"] } }
+          }
+        },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 10000 }
+      }
+    }
+  }
+}

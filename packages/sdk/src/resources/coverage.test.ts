@@ -1,0 +1,214 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
+import { describe, expect, it } from "vitest";
+import { createClient } from "../index.ts";
+import { type Call, fakeFetch, header, json } from "../transport/test-helpers.ts";
+
+const base = "http://s/api/v1";
+type Client = ReturnType<typeof createClient>;
+
+type Row = {
+  operationId: string;
+  call: (c: Client) => Promise<unknown>;
+  method: string;
+  path: string;
+  body?: unknown;
+  /** Response the fake server returns (default: 200 {}). */
+  response?: () => Response;
+};
+
+const ok = () => json(200, {});
+const empty = (status: number) => new Response(null, { status });
+
+/** Every protocol operation: SDK method → HTTP request. Streams are covered in events.test.ts. */
+const rows: Row[] = [
+  { operationId: "getMeta", call: (c) => c.meta(), method: "GET", path: "/meta" },
+  // Guest
+  { operationId: "guestScan", call: (c) => c.guest.scan({ registerCode: "abc" }), method: "POST", path: "/guest/scan", body: { registerCode: "abc" } },
+  { operationId: "listGuestCards", call: (c) => c.guest.cards(), method: "GET", path: "/guest/cards" },
+  {
+    operationId: "createPushSubscription",
+    call: (c) => c.guest.subscribePush({ subscription: { endpoint: "https://push.test/1", keys: { p256dh: "k", auth: "a" } }, consent: { businessId: "biz_1", textVersion: "v1" } }),
+    method: "POST", path: "/guest/push-subscriptions",
+    body: { subscription: { endpoint: "https://push.test/1", keys: { p256dh: "k", auth: "a" } }, consent: { businessId: "biz_1", textVersion: "v1" } },
+  },
+  { operationId: "deleteMarketingConsent", call: (c) => c.guest.withdrawConsent("biz_1"), method: "DELETE", path: "/guest/consents/biz_1", response: () => empty(204) },
+  { operationId: "createInstallLink", call: (c) => c.guest.createInstallLink(), method: "POST", path: "/guest/install-links" },
+  { operationId: "getInstallManifest", call: (c) => c.guest.installManifest("tok/1"), method: "GET", path: "/manifest/tok%2F1" },
+  { operationId: "claimInstall", call: (c) => c.guest.claimInstall({ token: "t".repeat(16) }), method: "POST", path: "/guest/claim-install", body: { token: "t".repeat(16) } },
+  {
+    operationId: "confirmRedemption", call: (c) => c.guest.confirmRedemption("rdm_1", { token: "c".repeat(16) }),
+    method: "POST", path: "/guest/redemptions/rdm_1/confirm", body: { token: "c".repeat(16) },
+  },
+  { operationId: "getGuestCode", call: (c) => c.guest.code(), method: "GET", path: "/guest/code" },
+  {
+    operationId: "patchGuestCustomerAttrs", call: (c) => c.guest.patchAttrs("cus_1", { patch: { nickname: "Аня" } }),
+    method: "PATCH", path: "/guest/customers/cus_1/attrs", body: { patch: { nickname: "Аня" } },
+  },
+  { operationId: "getGuestRecovery", call: (c) => c.guest.recovery.get(), method: "GET", path: "/guest/recovery" },
+  { operationId: "guestPasskeyRegisterOptions", call: (c) => c.guest.recovery.passkeyRegisterOptions(), method: "POST", path: "/guest/recovery/passkey/register/options" },
+  {
+    operationId: "guestPasskeyRegisterVerify", call: (c) => c.guest.recovery.passkeyRegisterVerify({ challengeId: "ch", credential: {} }),
+    method: "POST", path: "/guest/recovery/passkey/register/verify", body: { challengeId: "ch", credential: {} },
+  },
+  { operationId: "guestPasskeyLoginOptions", call: (c) => c.guest.recovery.passkeyLoginOptions(), method: "POST", path: "/guest/recovery/passkey/login/options" },
+  {
+    operationId: "guestPasskeyLoginVerify", call: (c) => c.guest.recovery.passkeyLoginVerify({ challengeId: "ch", credential: {} }),
+    method: "POST", path: "/guest/recovery/passkey/login/verify", body: { challengeId: "ch", credential: {} },
+  },
+  {
+    operationId: "guestRecoveryEmailRequest", call: (c) => c.guest.recovery.requestEmail({ email: "a@b.ru" }),
+    method: "POST", path: "/guest/recovery/email", body: { email: "a@b.ru" }, response: () => empty(202),
+  },
+  {
+    operationId: "guestRecoveryEmailVerify", call: (c) => c.guest.recovery.verifyEmail({ token: "e".repeat(16) }),
+    method: "POST", path: "/guest/recovery/email/verify", body: { token: "e".repeat(16) },
+  },
+  { operationId: "deleteGuest", call: (c) => c.guest.deleteData(), method: "DELETE", path: "/guest", response: () => empty(204) },
+  // Staff sign-in
+  {
+    operationId: "authSignUp", call: (c) => c.auth.signUp({ email: "o@b.ru", businessName: "Кофейня" }),
+    method: "POST", path: "/auth/sign-up", body: { email: "o@b.ru", businessName: "Кофейня" }, response: () => empty(202),
+  },
+  { operationId: "authEmailLink", call: (c) => c.auth.emailLink({ email: "o@b.ru" }), method: "POST", path: "/auth/email-link", body: { email: "o@b.ru" }, response: () => empty(202) },
+  {
+    operationId: "authEmailLinkVerify", call: (c) => c.auth.verifyEmailLink({ token: "v".repeat(16) }),
+    method: "POST", path: "/auth/email-link/verify", body: { token: "v".repeat(16) },
+  },
+  { operationId: "authPasskeyRegisterOptions", call: (c) => c.auth.passkeyRegisterOptions(), method: "POST", path: "/auth/passkey/register/options" },
+  {
+    operationId: "authPasskeyRegisterVerify", call: (c) => c.auth.passkeyRegisterVerify({ challengeId: "ch", credential: {}, name: "Mac" }),
+    method: "POST", path: "/auth/passkey/register/verify", body: { challengeId: "ch", credential: {}, name: "Mac" },
+  },
+  { operationId: "authPasskeyLoginOptions", call: (c) => c.auth.passkeyLoginOptions(), method: "POST", path: "/auth/passkey/login/options" },
+  {
+    operationId: "authPasskeyLoginVerify", call: (c) => c.auth.passkeyLoginVerify({ challengeId: "ch", credential: {} }),
+    method: "POST", path: "/auth/passkey/login/verify", body: { challengeId: "ch", credential: {} },
+  },
+  {
+    operationId: "authInviteAccept", call: (c) => c.auth.acceptInvite({ token: "i".repeat(16), email: "c@b.ru", displayName: "Оля" }),
+    method: "POST", path: "/auth/invite/accept", body: { token: "i".repeat(16), email: "c@b.ru", displayName: "Оля" }, response: () => empty(202),
+  },
+  { operationId: "authLogout", call: (c) => c.auth.logout(), method: "POST", path: "/auth/logout", response: () => empty(204) },
+  { operationId: "getSession", call: (c) => c.auth.session(), method: "GET", path: "/auth/session" },
+  // Register
+  { operationId: "listRegisterScans", call: (c) => c.registers.scans("reg_1", { since: "t" }), method: "GET", path: "/registers/reg_1/scans?since=t" },
+  { operationId: "lookupCustomer", call: (c) => c.registers.lookup("reg_1", { guestCode: "gc" }), method: "POST", path: "/registers/reg_1/lookup", body: { guestCode: "gc" } },
+  // Entities
+  {
+    operationId: "listEntities",
+    call: (c) => c.entities.list("location", { filter: [{ field: "name", op: "contains", value: "Центр" }], cursor: "cur", limit: 10 }),
+    method: "GET", path: `/entities/location?filter=${encodeURIComponent(JSON.stringify([{ field: "name", op: "contains", value: "Центр" }]))}&cursor=cur&limit=10`,
+  },
+  { operationId: "createEntity", call: (c) => c.entities.create("location", { name: "Центр" }), method: "POST", path: "/entities/location", body: { name: "Центр" } },
+  { operationId: "getEntity", call: (c) => c.entities.get("x-menu", "ent_1"), method: "GET", path: "/entities/x-menu/ent_1" },
+  { operationId: "updateEntity", call: (c) => c.entities.update("register", "reg_1", { regenerateCode: true }), method: "PATCH", path: "/entities/register/reg_1", body: { regenerateCode: true } },
+  { operationId: "deleteEntity", call: (c) => c.entities.delete("segment", "seg_1"), method: "DELETE", path: "/entities/segment/seg_1", response: () => empty(204) },
+  {
+    operationId: "patchEntityAttrs", call: (c) => c.entities.patchAttrs("customer", "cus_1", { scope: "staff", patch: { note: "без сахара" } }),
+    method: "PATCH", path: "/entities/customer/cus_1/attrs", body: { scope: "staff", patch: { note: "без сахара" } },
+  },
+  { operationId: "getEntitySchema", call: (c) => c.entitySchemas.get("x-menu"), method: "GET", path: "/entity-schemas/x-menu" },
+  {
+    operationId: "putEntitySchema", call: (c) => c.entitySchemas.put("x-menu", { scopes: { public: { type: "object" } } }),
+    method: "PUT", path: "/entity-schemas/x-menu", body: { scopes: { public: { type: "object" } } },
+  },
+  { operationId: "deleteEntitySchema", call: (c) => c.entitySchemas.delete("x-menu"), method: "DELETE", path: "/entity-schemas/x-menu", response: () => empty(204) },
+  // Commands
+  {
+    operationId: "accrualCreate", call: (c) => c.commands.accrualCreate({ customerId: "cus_1", programId: "prg_1", counter: "stamps", amount: 1 }),
+    method: "POST", path: "/commands/accrual.create", body: { customerId: "cus_1", programId: "prg_1", counter: "stamps", amount: 1 },
+  },
+  {
+    operationId: "redemptionRequest", call: (c) => c.commands.redemptionRequest({ customerId: "cus_1", programId: "prg_1", rewardId: "free-coffee", registerId: "reg_1" }),
+    method: "POST", path: "/commands/redemption.request", body: { customerId: "cus_1", programId: "prg_1", rewardId: "free-coffee", registerId: "reg_1" },
+  },
+  { operationId: "redemptionResend", call: (c) => c.commands.redemptionResend({ redemptionId: "rdm_1" }), method: "POST", path: "/commands/redemption.resend", body: { redemptionId: "rdm_1" } },
+  { operationId: "redemptionCancel", call: (c) => c.commands.redemptionCancel({ redemptionId: "rdm_1" }), method: "POST", path: "/commands/redemption.cancel", body: { redemptionId: "rdm_1" } },
+  {
+    operationId: "operationAdjust", call: (c) => c.commands.operationAdjust({ customerId: "cus_1", programId: "prg_1", counter: "stamps", amount: -1, reason: "ошибка" }),
+    method: "POST", path: "/commands/operation.adjust", body: { customerId: "cus_1", programId: "prg_1", counter: "stamps", amount: -1, reason: "ошибка" },
+  },
+  { operationId: "staffInvite", call: (c) => c.commands.staffInvite({ role: "cashier" }), method: "POST", path: "/commands/staff.invite", body: { role: "cashier" } },
+  { operationId: "broadcastSend", call: (c) => c.commands.broadcastSend({ broadcastId: "brd_1" }), method: "POST", path: "/commands/broadcast.send", body: { broadcastId: "brd_1" } },
+  // Reports
+  {
+    operationId: "runQuery", call: (c) => c.reports.query({ dataset: "operations", measures: ["count"] }),
+    method: "POST", path: "/query", body: { dataset: "operations", measures: ["count"] },
+  },
+  {
+    operationId: "runExport", call: (c) => c.reports.exportCsv({ dataset: "customers" }),
+    method: "POST", path: "/export", body: { dataset: "customers", format: "csv" },
+    response: () => new Response("id\ncus_1\n", { status: 200, headers: { "content-type": "text/csv" } }),
+  },
+  // Test-support extension
+  { operationId: "testReset", call: (c) => c.testSupport.reset(), method: "POST", path: "/_test/reset", response: () => empty(204) },
+  { operationId: "testCreateBusiness", call: (c) => c.testSupport.createBusiness({ name: "A" }), method: "POST", path: "/_test/businesses", body: { name: "A" } },
+  {
+    operationId: "testCreateStaffSession", call: (c) => c.testSupport.createStaffSession({ businessId: "biz_1", role: "owner" }),
+    method: "POST", path: "/_test/staff-sessions", body: { businessId: "biz_1", role: "owner" },
+  },
+  { operationId: "testSetClock", call: (c) => c.testSupport.setClock(60), method: "POST", path: "/_test/clock", body: { offsetSeconds: 60 } },
+  { operationId: "testListNotifications", call: (c) => c.testSupport.notifications({ customerId: "cus_1" }), method: "GET", path: "/_test/notifications?customerId=cus_1" },
+  { operationId: "testListEmails", call: (c) => c.testSupport.emails({ to: "a@b.ru" }), method: "GET", path: "/_test/emails?to=a%40b.ru" },
+];
+
+const streams = ["streamGuestEvents", "streamRegisterEvents"];
+
+function specOperationIds(): string[] {
+  const file = fileURLToPath(new URL("../../../protocol/openapi/openapi.yaml", import.meta.url));
+  const spec = parse(readFileSync(file, "utf8")) as { paths: Record<string, Record<string, { operationId?: string }>> };
+  return Object.values(spec.paths).flatMap((item) => Object.values(item).map((op) => op.operationId ?? "")).filter(Boolean);
+}
+
+async function run(row: Row): Promise<{ call: Call; result: unknown }> {
+  const f = fakeFetch([row.response?.() ?? ok()]);
+  const c = createClient({ baseUrl: base, fetch: f.fetch });
+  const result = await row.call(c);
+  const call = f.calls[0];
+  if (!call) throw new Error("no request");
+  return { call, result };
+}
+
+describe("SDK covers every protocol operation", () => {
+  it("has a row for each operationId of openapi.yaml", () => {
+    const covered = new Set([...rows.map((r) => r.operationId), ...streams]);
+    expect(specOperationIds().filter((id) => !covered.has(id))).toEqual([]);
+    expect([...covered].filter((id) => !specOperationIds().includes(id))).toEqual([]);
+  });
+
+  it.each(rows.map((r) => [r.operationId, r] as const))("%s", async (_id, row) => {
+    const { call } = await run(row);
+    expect(call.init.method ?? "GET").toBe(row.method);
+    expect(call.url).toBe(base + row.path);
+    if (row.body === undefined) expect(call.init.body).toBeUndefined();
+    else expect(JSON.parse(String(call.init.body))).toEqual(row.body);
+    const mutation = row.method !== "GET";
+    expect(header(call, "Idempotency-Key") !== null).toBe(mutation);
+  });
+});
+
+describe("response shapes", () => {
+  it("returns undefined for 202 and 204", async () => {
+    const r202 = rows.find((r) => r.operationId === "authEmailLink");
+    const r204 = rows.find((r) => r.operationId === "authLogout");
+    if (!r202 || !r204) throw new Error("rows");
+    expect((await run(r202)).result).toBeUndefined();
+    expect((await run(r204)).result).toBeUndefined();
+  });
+
+  it("returns CSV export as text", async () => {
+    const row = rows.find((r) => r.operationId === "runExport");
+    if (!row) throw new Error("row");
+    expect((await run(row)).result).toBe("id\ncus_1\n");
+  });
+
+  it("returns JSON export as a result table", async () => {
+    const f = fakeFetch([json(200, { columns: [{ name: "id", type: "string" }], rows: [["cus_1"]] })]);
+    const c = createClient({ baseUrl: base, fetch: f.fetch });
+    const out = await c.reports.exportJson({ dataset: "customers" });
+    expect(out.rows).toEqual([["cus_1"]]);
+    expect(JSON.parse(String(f.calls[0]?.init.body))).toEqual({ dataset: "customers", format: "json" });
+  });
+});
