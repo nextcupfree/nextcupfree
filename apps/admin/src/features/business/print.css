@@ -1,0 +1,56 @@
+.ncf-print__sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ncf-space-3);
+  margin-top: var(--ncf-space-4);
+  text-align: center;
+}
+
+.ncf-print__sheet h1 {
+  margin: 0;
+  font-size: var(--ncf-font-size-xl);
+}
+
+.ncf-print__sheet .ncf-qr-code {
+  width: min(480px, 100%);
+  height: auto;
+}
+
+.ncf-print__place,
+.ncf-print__url {
+  margin: 0;
+  font-size: var(--ncf-font-size-l);
+}
+
+.ncf-print__instruction {
+  max-width: 28rem;
+  margin: 0;
+}
+
+.ncf-print__url {
+  font-family: ui-monospace, monospace;
+}
+
+@media print {
+  @page {
+    margin: 15mm;
+  }
+
+  .ncf-admin__header,
+  .ncf-admin__nav,
+  .ncf-print__actions,
+  .ncf-admin__banners {
+    display: none !important;
+  }
+
+  .ncf-print__sheet {
+    margin: 0;
+    color: #000;
+    background: #fff;
+  }
+
+  .ncf-print__sheet * {
+    color: #000 !important;
+  }
+}

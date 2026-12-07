@@ -34,7 +34,10 @@ export const routes: RouteObject[] = [
           { path: "account", element: <AccountPage /> },
           {
             element: <RequireOwner />,
-            children: [],
+            children: [
+              { path: "setup", lazy: async () => ({ Component: (await import("../features/business/index.ts")).SetupPage }) },
+              { path: "registers/:registerId/print", lazy: async () => ({ Component: (await import("../features/business/index.ts")).PrintPage }) },
+            ],
           },
         ],
       },

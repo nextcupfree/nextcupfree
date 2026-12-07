@@ -109,3 +109,26 @@ body {
   font-weight: 600;
   text-decoration: none;
 }
+
+.ncf-confirm {
+  max-width: min(28rem, calc(100vw - 2 * var(--ncf-space-4)));
+  padding: var(--ncf-space-4);
+  border: 1px solid var(--ncf-color-border);
+  border-radius: var(--ncf-radius-l);
+  background: var(--ncf-color-surface);
+  color: var(--ncf-color-text);
+}
+
+.ncf-confirm::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.ncf-confirm h2 {
+  margin: 0;
+  font-size: var(--ncf-font-size-l);
+}
+
+/* A router link that looks like a ghost Button. */
+.ncf-button-link {
+  text-decoration: none;
+}
