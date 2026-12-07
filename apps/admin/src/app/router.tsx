@@ -1,5 +1,7 @@
 import { Spinner } from "@nextcupfree/ui";
 import { createBrowserRouter, type RouteObject } from "react-router";
+import { AccountPage } from "../features/account/index.ts";
+import { InvitePage, SignInPage, SignUpPage } from "../features/auth/index.ts";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { RedirectSignedIn, RequireOwner, RequireSession } from "./guards.tsx";
 import { HomeRedirect } from "./HomeRedirect.tsx";
@@ -17,14 +19,15 @@ export const routes: RouteObject[] = [
     // Shown only when the app opens directly on a lazy page, until its code arrives.
     hydrateFallbackElement: <Spinner />,
     children: [
-      {
-        element: <RedirectSignedIn />,
-        children: [],
-      },
+      // Handles its own redirect: an emailed link must be verified even when someone is signed in.
+      { path: "sign-in", element: <SignInPage /> },
+      { element: <RedirectSignedIn />, children: [{ path: "sign-up", element: <SignUpPage /> }] },
+      { path: "invite/:token", element: <InvitePage /> },
       {
         element: <RequireSession />,
         children: [
           { index: true, element: <HomeRedirect /> },
+          { path: "account", element: <AccountPage /> },
           {
             element: <RequireOwner />,
             children: [],

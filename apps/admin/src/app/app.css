@@ -95,3 +95,7 @@ body {
   flex-direction: column;
   gap: var(--ncf-space-2);
 }
+
+.ncf-auth {
+  max-width: 420px;
+}

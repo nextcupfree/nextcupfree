@@ -1,6 +1,6 @@
 // The signed-in Staff member and Business (`GET /auth/session`), shared by every page.
 import { ProtocolError } from "@nextcupfree/sdk";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { forgetRegister } from "../shared/current-register.ts";
 import { errorCode } from "../shared/errors.ts";
 import type { Business, Session, StaffMember } from "../shared/types.ts";
@@ -36,13 +36,22 @@ export function SessionProvider({ children, initial }: { children: ReactNode; in
     return initial ? { status: "signed-in", ...initial } : { status: "anonymous" };
   });
 
+  // Every sign-in, sign-out or lost session starts a new generation: a `GET /auth/session`
+  // answer from an older generation (e.g. the startup check) must not overwrite it.
+  const generation = useRef(0);
+  const apply = useCallback((next: SessionState) => {
+    generation.current += 1;
+    setState(next);
+  }, []);
+
   const refresh = useCallback(async () => {
+    const started = generation.current;
     try {
       const session = await sdk.auth.session();
-      setState({ status: "signed-in", ...session });
+      if (generation.current === started) setState({ status: "signed-in", ...session });
     } catch (error) {
       if (import.meta.env.DEV) console.info("[admin] session", errorCode(error));
-      setState(isAnonymous(error) ? { status: "anonymous" } : { status: "error", error });
+      if (generation.current === started) setState(isAnonymous(error) ? { status: "anonymous" } : { status: "error", error });
     }
   }, [sdk]);
 
@@ -51,12 +60,12 @@ export function SessionProvider({ children, initial }: { children: ReactNode; in
   }, [initial, refresh]);
 
   useEffect(() => {
-    const lost = () => setState((current) => (current.status === "anonymous" ? current : { status: "anonymous" }));
+    const lost = () => apply({ status: "anonymous" });
     window.addEventListener(unauthenticatedEvent, lost);
     return () => window.removeEventListener(unauthenticatedEvent, lost);
-  }, []);
+  }, [apply]);
 
-  const signedIn = useCallback((session: Session) => setState({ status: "signed-in", ...session }), []);
+  const signedIn = useCallback((session: Session) => apply({ status: "signed-in", ...session }), [apply]);
 
   const signOut = useCallback(async () => {
     try {
@@ -66,8 +75,8 @@ export function SessionProvider({ children, initial }: { children: ReactNode; in
       if (import.meta.env.DEV) console.warn("[admin] logout failed", errorCode(error));
     }
     forgetRegister();
-    setState({ status: "anonymous" });
-  }, [sdk]);
+    apply({ status: "anonymous" });
+  }, [sdk, apply]);
 
   const value = useMemo(() => ({ state, signedIn, refresh, signOut }), [state, signedIn, refresh, signOut]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

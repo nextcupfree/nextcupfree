@@ -2,11 +2,12 @@ import { act, screen, waitFor } from "@testing-library/react";
 import type { RouteObject } from "react-router";
 import { describe, expect, it } from "vitest";
 import { rememberRegister } from "../shared/current-register.ts";
-import { cashierSession, fakeServer, location, ownerSession, renderApp } from "../test-utils.tsx";
+import { cashierSession, errorBody, fakeServer, location, ownerSession, renderApp, renderWithProviders } from "../test-utils.tsx";
 import { RedirectSignedIn, RequireOwner, RequireSession } from "./guards.tsx";
 import { HomeRedirect } from "./HomeRedirect.tsx";
 import { Layout } from "./Layout.tsx";
 import { unauthenticatedEvent } from "./protocol-watch.ts";
+import { useSession } from "./session.tsx";
 
 const page = (name: string) => <h1>{name}</h1>;
 
@@ -107,5 +108,31 @@ describe("navigation", () => {
     renderApp({ route: "/sign-in", routes: testRoutes });
     await screen.findByRole("heading", { name: "sign-in page" });
     await waitFor(() => expect(screen.queryByRole("navigation")).toBeNull());
+  });
+});
+
+describe("session races", () => {
+  function Probe() {
+    const { state, signedIn } = useSession();
+    return (
+      <>
+        <p>status: {state.status}</p>
+        <button onClick={() => signedIn(ownerSession())}>sign in</button>
+      </>
+    );
+  }
+
+  it("keeps a fresh sign-in when the startup session check answers later", async () => {
+    let answer: (reply: { status: number; body: unknown }) => void = () => undefined;
+    const server = fakeServer({ "GET /auth/session": () => new Promise((resolve) => (answer = resolve)) });
+    renderWithProviders(<Probe />, { server });
+    await waitFor(() => expect(server.find("GET /auth/session")).toHaveLength(1));
+    act(() => screen.getByRole("button", { name: "sign in" }).click());
+    expect(screen.getByText("status: signed-in")).toBeTruthy();
+    await act(async () => {
+      answer({ status: 401, body: errorBody("UNAUTHENTICATED") });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getByText("status: signed-in")).toBeTruthy();
   });
 });
