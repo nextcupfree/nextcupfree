@@ -2,7 +2,9 @@ import { registerChannel } from "../events/hub.ts";
 import { sseStream } from "../events/sse.ts";
 import { type Handlers, ok } from "../platform/http.ts";
 import { registerFor, staffOf } from "../services/access.ts";
+import { lookup } from "../services/guest.ts";
 import { feedScan } from "../services/views.ts";
+import type { S } from "../store/store.ts";
 
 const feedWindowMs = 30 * 60 * 1000;
 
@@ -19,6 +21,7 @@ export const registerHandlers: Handlers = {
       .map((s) => feedScan(ctx.app, s, caller.viewer));
     return ok({ items });
   },
+  lookupCustomer: (ctx) => ok(lookup(ctx.app, staffOf(ctx), ctx.params["registerId"] ?? "", (ctx.body as S["LookupInput"]).guestCode)),
   streamRegisterEvents: (ctx) => {
     const caller = staffOf(ctx);
     const register = registerFor(ctx.app, caller, ctx.params["registerId"] ?? "");

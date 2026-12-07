@@ -1,0 +1,134 @@
+// Staff sign-in: email links (sign-in, sign-up, invite) and invites.
+import type { App } from "../app.ts";
+import { freePlan } from "../models/plan.ts";
+import { invalid, notFound, unauthenticated } from "../platform/errors.ts";
+import { newId } from "../platform/ids.ts";
+import { logger } from "../platform/log.ts";
+import type { EmailKind, S, StaffRec, TokenKind } from "../store/store.ts";
+import type { StaffCaller } from "./access.ts";
+import { startSession } from "./test-support.ts";
+import { consumeToken, issueToken, peekToken } from "./tokens.ts";
+import { business as businessView, staffMember } from "./views.ts";
+
+const log = logger("auth");
+const linkTtlMs = 15 * 60 * 1000;
+const inviteTtlMs = 7 * 24 * 3600 * 1000;
+
+export const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+/** Records an email the server would send (see `/_test/emails`). */
+export function sendEmail(app: App, to: string, kind: EmailKind, tokenKind: TokenKind, data: Record<string, string | undefined>): void {
+  const now = app.clock.now();
+  app.limiters.email.hit(to, now);
+  const token = issueToken(app, tokenKind, linkTtlMs, data);
+  app.store.emails.unshift({ to, kind, token: token.token, sentAt: now });
+  log.info("email recorded", { kind });
+}
+
+function staffByEmail(app: App, email: string): StaffRec | undefined {
+  for (const s of app.store.staff.values()) if (s.email === email) return s;
+  return undefined;
+}
+
+export function signUp(app: App, input: S["SignUpInput"]): void {
+  const email = normalizeEmail(input.email);
+  const existing = staffByEmail(app, email);
+  if (existing) {
+    sendEmail(app, email, "sign-in", "sign-in", { staffId: existing.id });
+    return;
+  }
+  sendEmail(app, email, "sign-up", "sign-up", { email, businessName: input.businessName, locale: input.locale });
+}
+
+export function emailLink(app: App, input: S["EmailInput"]): void {
+  const email = normalizeEmail(input.email);
+  const staff = staffByEmail(app, email);
+  if (!staff) {
+    log.debug("sign-in link for an unknown address skipped");
+    return;
+  }
+  sendEmail(app, email, "sign-in", "sign-in", { staffId: staff.id });
+}
+
+export function acceptInvite(app: App, input: S["InviteAcceptInput"]): void {
+  if (!peekToken(app, input.token, ["invite"])) {
+    log.warn("invite token rejected");
+    return;
+  }
+  const email = normalizeEmail(input.email);
+  sendEmail(app, email, "invite", "invite-email", { invite: input.token, email, displayName: input.displayName });
+}
+
+function session(app: App, staff: StaffRec): S["Session"] {
+  const business = app.store.businesses.get(staff.businessId);
+  if (!business) throw notFound("business");
+  return { staff: staffMember(staff, staff.role, true), business: businessView(business, staff.role) };
+}
+
+/** Verifies any email-link token and signs the staff member in; returns the session and cookie. */
+export function verifyEmailLink(app: App, token: string, secure: boolean): { session: S["Session"]; cookie: string } {
+  const rec = consumeToken(app, token, ["sign-in", "sign-up", "invite-email"]);
+  if (!rec) throw unauthenticated("invalid or expired link");
+  const now = app.clock.now();
+  let staff: StaffRec | undefined;
+
+  if (rec.kind === "sign-in") staff = app.store.staff.get(rec.data["staffId"] ?? "");
+
+  if (rec.kind === "sign-up") {
+    const email = rec.data["email"] ?? "";
+    staff = staffByEmail(app, email);
+    if (!staff) {
+      const businessId = newId("biz");
+      app.store.businesses.set(businessId, { id: businessId, name: rec.data["businessName"] ?? "", plan: freePlan(), attrs: {}, createdAt: now });
+      staff = { id: newId("stf"), businessId, role: "owner", displayName: email.split("@")[0] ?? email, email, attrs: {}, createdAt: now, passkeys: [] };
+      app.store.staff.set(staff.id, staff);
+      log.info("business signed up", { businessId, staffId: staff.id });
+    }
+  }
+
+  if (rec.kind === "invite-email") {
+    const invite = consumeToken(app, rec.data["invite"] ?? "", ["invite"]);
+    if (!invite) throw unauthenticated("the invite is no longer valid");
+    const email = rec.data["email"] ?? "";
+    if (staffByEmail(app, email)) throw invalid("email", "this email already belongs to a staff member");
+    const locationIds = invite.data["locationIds"];
+    staff = {
+      id: newId("stf"),
+      businessId: invite.data["businessId"] ?? "",
+      role: invite.data["role"] === "owner" ? "owner" : "cashier",
+      ...(locationIds ? { locationIds: locationIds.split(",") } : {}),
+      displayName: rec.data["displayName"] ?? email,
+      email,
+      attrs: {},
+      createdAt: now,
+      passkeys: [],
+    };
+    app.store.staff.set(staff.id, staff);
+    log.info("invite accepted", { businessId: staff.businessId, staffId: staff.id, role: staff.role });
+  }
+
+  if (!staff) throw unauthenticated("staff member no longer exists");
+  return { session: session(app, staff), cookie: startSession(app, staff, secure) };
+}
+
+export function currentSession(app: App, caller: StaffCaller): S["Session"] {
+  return session(app, caller.staff);
+}
+
+export function signInPasskeyOwner(app: App, staff: StaffRec, secure: boolean): { session: S["Session"]; cookie: string } {
+  return { session: session(app, staff), cookie: startSession(app, staff, secure) };
+}
+
+export function invite(app: App, caller: StaffCaller, input: S["StaffInviteInput"]): S["StaffInvite"] {
+  (input.locationIds ?? []).forEach((id, i) => {
+    const l = app.store.locations.get(id);
+    if (!l || l.businessId !== caller.business.id || l.archived) throw notFound(`location (locationIds.${i})`);
+  });
+  const token = issueToken(app, "invite", inviteTtlMs, {
+    businessId: caller.business.id,
+    role: input.role,
+    locationIds: input.locationIds?.join(","),
+  });
+  log.info("invite created", { businessId: caller.business.id, role: input.role });
+  return { inviteUrl: `${app.config.adminAppUrl}/invite/${token.token}`, expiresAt: new Date(token.expiresAt).toISOString() };
+}

@@ -1,8 +1,15 @@
 import { type Handlers, ok } from "../platform/http.ts";
 import type { S } from "../store/store.ts";
-import { staffOf } from "../services/access.ts";
+import { ownerOf, staffOf } from "../services/access.ts";
 import { accrue } from "../services/accrual.ts";
+import { invite } from "../services/auth.ts";
+import { adjust, cancel, request, resend } from "../services/redemption.ts";
 
 export const commandHandlers: Handlers = {
   accrualCreate: (ctx) => ok(accrue(ctx.app, staffOf(ctx), ctx.body as S["AccrualCreateInput"])),
+  redemptionRequest: (ctx) => ok(request(ctx.app, staffOf(ctx), ctx.body as S["RedemptionRequestInput"])),
+  redemptionResend: (ctx) => ok(resend(ctx.app, ctx, (ctx.body as S["RedemptionRef"]).redemptionId)),
+  redemptionCancel: (ctx) => ok(cancel(ctx.app, staffOf(ctx), (ctx.body as S["RedemptionRef"]).redemptionId)),
+  operationAdjust: (ctx) => ok(adjust(ctx.app, ownerOf(ctx), ctx.body as S["OperationAdjustInput"])),
+  staffInvite: (ctx) => ok(invite(ctx.app, ownerOf(ctx), ctx.body as S["StaffInviteInput"])),
 };
