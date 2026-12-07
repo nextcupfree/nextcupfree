@@ -196,9 +196,6 @@ importers:
 
   apps/client:
     dependencies:
-      '@nextcupfree/assets':
-        specifier: workspace:*
-        version: link:../../packages/assets
       '@nextcupfree/mechanics':
         specifier: workspace:*
         version: link:../../packages/mechanics

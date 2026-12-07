@@ -12,7 +12,6 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.sw.json"
   },
   "dependencies": {
-    "@nextcupfree/assets": "workspace:*",
     "@nextcupfree/mechanics": "workspace:*",
     "@nextcupfree/sdk": "workspace:*",
     "@nextcupfree/ui": "workspace:*",

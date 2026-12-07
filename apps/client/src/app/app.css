@@ -70,7 +70,7 @@ body {
   font-size: var(--ncf-font-size-xl);
 }
 
-.ncf-app__main a {
+:where(.ncf-app__main) a {
   color: var(--ncf-color-accent);
 }
 
@@ -82,4 +82,10 @@ body {
 
 .ncf-app__footer a {
   color: var(--ncf-color-text-muted);
+}
+
+.ncf-muted {
+  margin: 0;
+  color: var(--ncf-color-text-muted);
+  font-size: var(--ncf-font-size-s);
 }

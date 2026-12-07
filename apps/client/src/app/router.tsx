@@ -1,4 +1,7 @@
 import { createBrowserRouter, type RouteObject } from "react-router";
+import { CardPage } from "../features/card/index.ts";
+import { MyCardsPage } from "../features/my-cards/index.ts";
+import { ScanPage } from "../features/scan/index.ts";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Layout } from "./Layout.tsx";
 import { NotFound } from "./NotFound.tsx";
@@ -8,7 +11,12 @@ export const routes: RouteObject[] = [
   {
     element: <Layout />,
     errorElement: <ErrorBoundary />,
-    children: [{ path: "*", element: <NotFound /> }],
+    children: [
+      { index: true, element: <MyCardsPage /> },
+      { path: "q/:registerCode", element: <ScanPage /> },
+      { path: "cards/:businessId", element: <CardPage /> },
+      { path: "*", element: <NotFound /> },
+    ],
   },
 ];
 

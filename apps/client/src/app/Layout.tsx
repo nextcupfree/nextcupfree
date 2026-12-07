@@ -1,12 +1,12 @@
 import { LanguageSwitcher, useT } from "@nextcupfree/ui";
-import type { ReactNode } from "react";
 import { Link, NavLink, Outlet } from "react-router";
+import { InAppBrowserBanner } from "./InAppBrowserBanner.tsx";
 import { appMessages } from "./messages.ts";
 import { UpdateBanner } from "./UpdateBanner.tsx";
 import "./app.css";
 
 /** Page frame: navigation, global banners, content, footer. */
-export function Layout({ banners }: { banners?: ReactNode }) {
+export function Layout() {
   const t = useT(appMessages);
   return (
     <div className="ncf-app">
@@ -23,7 +23,7 @@ export function Layout({ banners }: { banners?: ReactNode }) {
       </header>
       <div className="ncf-app__banners">
         <UpdateBanner />
-        {banners}
+        <InAppBrowserBanner />
       </div>
       <main className="ncf-app__main">
         <Outlet />
