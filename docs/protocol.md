@@ -20,12 +20,13 @@
 | `NOT_FOUND` | сущность не найдена или принадлежит другому бизнесу |
 | `VALIDATION_FAILED` | тело не прошло проверку, в том числе по зарегистрированной JSON Schema |
 | `INSUFFICIENT_BALANCE` | на счётчике меньше, чем стоит награда |
-| `LIMIT_EXCEEDED` | нарушен `maxPerOperation`, `maxPerDay` или `cooldownMinutes` программы; в `details` — `limit`, `allowed` и, если поможет ожидание, `retryAfterSeconds` |
+| `LIMIT_EXCEEDED` | нарушен `maxPerOperation`, `carryOver`, `cooldownMinutes` или `maxPerDay` программы; в `details` — `limit`, `allowed` (сколько ещё можно начислить) и, если поможет ожидание, `retryAfterSeconds` |
 | `PUSH_REQUIRED` | для списания клиент должен быть push-ready |
 | `FEATURE_NOT_IN_PLAN` | функции нет в тарифе |
 | `QUOTA_EXCEEDED` | квота исчерпана |
 | `PROTOCOL_UNSUPPORTED` | версия фронтенда не поддерживается |
 | `RATE_LIMITED` | слишком частые запросы (HTTP 429, заголовок `Retry-After`, в `details` — `retryAfterSeconds`) |
+| `NOT_IMPLEMENTED` | сервер пока не реализует эту часть протокола (HTTP 501); фронтенд считает функцию недоступной |
 | `INTERNAL` | сбой на сервере (HTTP 5xx); подробности только в логах сервера, запрос можно повторить с тем же `Idempotency-Key` |
 
 ## Метаданные
@@ -81,7 +82,7 @@
   "mechanic": "stamps",
   "assetPack": "coffee-classic",
   "counters": {
-    "stamps": { "maxPerOperation": 3, "maxPerDay": 5, "cooldownMinutes": 0 }
+    "stamps": { "maxPerOperation": 3, "maxPerDay": 5, "cooldownMinutes": 0, "welcome": 1, "carryOver": false }
   },
   "rewards": [
     { "id": "free-coffee", "counter": "stamps", "cost": 6, "attrs": { "public": { "title": "Бесплатный кофе" } } }
@@ -89,7 +90,7 @@
 }
 ```
 
-Сервер использует только `counters`, `rewards[].counter` и `rewards[].cost`, а также лимиты. `mechanic`, `assetPack` и `attrs` он хранит, не разбирая.
+Сервер использует только `counters` (лимиты, `welcome`, `carryOver`), `rewards[].counter` и `rewards[].cost`. `mechanic`, `assetPack` и `attrs` он хранит, не разбирая.
 
 ### Пользовательские сущности
 
@@ -228,7 +229,15 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 
 - `maxPerOperation` — сколько единиц можно начислить за одну операцию.
 - `maxPerDay` — сколько можно начислить клиенту за любые **скользящие 24 часа** (часового пояса у бизнеса пока нет).
-- `cooldownMinutes` — сколько минут должно пройти между двумя начислениями; `0` — без ограничения.
+- `cooldownMinutes` — сколько минут должно пройти между двумя начислениями; `0` — без ограничения. Правило «не чаще одной отметки в N часов» — это `cooldownMinutes: N·60`, например `240` для четырёх часов.
+- `welcome` — сколько приветственных отметок (Welcome Stamp) сервер начисляет новому клиенту при первом скане ([ADR-0009](adr/0009-welcome-stamps.md)); `0` или нет поля — не начисляет. Отметки получает только клиент, созданный этим сканом, по каждой активной программе, действующей в точке кассы. Должно быть меньше самой дешёвой награды этого счётчика. В журнале это Operation вида `welcome` без сотрудника.
+- `carryOver` — можно ли копить сверх стоимости награды (по умолчанию `false`). Если `false` и у счётчика есть награды, баланс не может превысить самую дорогую из них: начисление сверх этого отклоняется с `LIMIT_EXCEEDED`, `limit: "carryOver"`, а `allowed` говорит, сколько ещё можно начислить. Начисление не урезается.
+
+Лимиты проверяются по порядку `maxPerOperation` → `carryOver` → `cooldownMinutes` → `maxPerDay`, в ответе — первое нарушение. `maxPerOperation`, `maxPerDay` и `cooldownMinutes` считают только начисления сотрудников (`accrual`), приветственные отметки в них не входят.
+
+**Новая карта после награды** начинается всегда: списание вычитает стоимость награды, и карта продолжается с остатка (без переноса — с нуля). Отдельной настройки нет.
+
+Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка).
 
 ## Тестовое расширение
 
