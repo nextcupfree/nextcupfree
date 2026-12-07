@@ -174,8 +174,10 @@ async function run(row: Row): Promise<{ call: Call; result: unknown }> {
 describe("SDK covers every protocol operation", () => {
   it("has a row for each operationId of openapi.yaml", () => {
     const covered = new Set([...rows.map((r) => r.operationId), ...streams]);
-    expect(specOperationIds().filter((id) => !covered.has(id))).toEqual([]);
-    expect([...covered].filter((id) => !specOperationIds().includes(id))).toEqual([]);
+    // Parse the spec once: re-parsing it per operation took seconds on slow CI runners.
+    const specIds = new Set(specOperationIds());
+    expect([...specIds].filter((id) => !covered.has(id))).toEqual([]);
+    expect([...covered].filter((id) => !specIds.has(id))).toEqual([]);
   });
 
   it.each(rows.map((r) => [r.operationId, r] as const))("%s", async (_id, row) => {
