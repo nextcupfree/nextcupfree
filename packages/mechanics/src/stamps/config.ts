@@ -23,11 +23,11 @@ export type StampsConfigField =
   | "maxPerDay"
   | "cooldownMinutes";
 
-/** Defaults: limits from the docs/protocol.md example, welcome Stamps off (`CounterConfig.welcome` default). */
+/** Defaults for a new Program: the docs/protocol.md example (one welcome Stamp, limits 3 per accrual and 5 per 24 hours). */
 export const defaultStampsConfig: StampsConfig = {
   assetPack: defaultAssetPackId,
   reward: { id: "reward-1", title: "", cost: 6 },
-  welcome: 0,
+  welcome: 1,
   carryOver: false,
   maxPerOperation: 3,
   maxPerDay: 5,

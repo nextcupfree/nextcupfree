@@ -69,7 +69,7 @@ describe("toProgramConfig", () => {
     expect(result).toEqual({
       mechanic: "stamps",
       assetPack: "coffee-classic",
-      counters: { stamps: { welcome: 0, carryOver: false, cooldownMinutes: 0, maxPerOperation: 3, maxPerDay: 5 } },
+      counters: { stamps: { welcome: 1, carryOver: false, cooldownMinutes: 0, maxPerOperation: 3, maxPerDay: 5 } },
       rewards: [{ id: "reward-1", counter: "stamps", cost: 6, attrs: { public: { title: "Пицца" } } }],
     });
   });
