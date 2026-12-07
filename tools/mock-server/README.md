@@ -1,5 +1,58 @@
 # @nextcupfree/mock-server
 
-Simplified in-memory server for local development. Real invariants, permissions and quotas; simulated push via a dev panel; no payments. Must pass `@nextcupfree/conformance`.
+Simplified in-memory server for local development. It implements protocol v0.1 with real invariants, permissions and quotas, simulates Web Push through a dev panel and takes no payments. It passes the whole `@nextcupfree/conformance` suite.
+
+```sh
+pnpm --filter @nextcupfree/mock-server start   # mock-server listening on http://127.0.0.1:4010
+pnpm conformance:mock                          # fresh mock on a free port + the conformance suite
+```
+
+Node runs the TypeScript sources directly; there is no build step. State lives in memory and is lost on restart; `POST /api/v1/_test/reset` clears it.
+
+## Environment
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `4010` | `0` picks a free port |
+| `HOST` | `127.0.0.1` | listen address |
+| `MOCK_ORIGINS` | — | extra allowed `Origin`s, comma-separated; the server's own URL, `localhost` and `127.0.0.1` on its port are always allowed |
+| `MOCK_TEST_SUPPORT` | on | `0` turns off `/_test/*` and the dev panel |
+| `MOCK_GUEST_APP_URL` | `http://localhost:5173` | guest app the dev panel's "Tap" links open |
+| `MOCK_ADMIN_APP_URL` | `https://admin.nextcupfree.com` | base of invite links |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+
+## Simulated push
+
+Nothing is delivered. Every notification the server would send (redemption confirmations) is recorded:
+
+- `GET /_dev/push` — an HTML page with the notifications, newest first. "Tap" opens the guest app at the notification URL with `confirmToken`, like a notification click.
+- `GET /api/v1/_test/notifications?customerId=…` — the same as JSON, for tests.
+- Emails (sign-in, sign-up, invites, guest recovery) are recorded the same way: `GET /api/v1/_test/emails?to=…`.
+
+`GET /api/v1/meta` returns an ephemeral VAPID public key, so the guest app can subscribe to push as usual.
+
+## Not implemented
+
+These operations answer HTTP 501 `NOT_IMPLEMENTED` with `details.operation`:
+
+- `runQuery` (`POST /query`)
+- `runExport` (`POST /export`)
+- `broadcastSend` (`POST /commands/broadcast.send`)
+
+Broadcast drafts and segments can still be created through entity CRUD.
+
+## Passkeys
+
+Staff sign-in and guest recovery passkeys are verified with `@simplewebauthn/server`. The RP ID is the host of the request `Origin`; challenges are single-use and expire after 5 minutes.
+
+## Development
+
+```sh
+pnpm --filter @nextcupfree/mock-server test        # unit tests
+pnpm --filter @nextcupfree/mock-server typecheck
+pnpm --filter @nextcupfree/mock-server generate    # regenerate types after openapi.yaml changes
+```
+
+Types come only from the generated `src/generated/schema.ts`; the contract (`openapi.yaml`) is read at runtime for routing and validation. Code generation uses the root `openapi-typescript` with TypeScript 5.9.
 
 See [docs/architecture.md](../../docs/architecture.md).

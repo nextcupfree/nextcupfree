@@ -31,6 +31,6 @@ Request and response types come from the generated `operations`; `RegisterEvent`
 - Event streams reconnect with `Last-Event-ID`.
 - `testSupport.*` works only against test builds of a server.
 
-Types are generated with `pnpm --filter @nextcupfree/sdk generate`. A test checks that every `operationId` of `openapi.yaml` has an SDK method.
+Types are generated with `pnpm --filter @nextcupfree/sdk generate` (root `openapi-typescript` with TypeScript 5.9, which it still needs). A test checks that every `operationId` of `openapi.yaml` has an SDK method.
 
 See [docs/architecture.md](../../docs/architecture.md).
