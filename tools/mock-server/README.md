@@ -15,7 +15,7 @@ Node runs the TypeScript sources directly; there is no build step. State lives i
 |---|---|---|
 | `PORT` | `4010` | `0` picks a free port |
 | `HOST` | `127.0.0.1` | listen address |
-| `MOCK_ORIGINS` | — | extra allowed `Origin`s, comma-separated; the server's own URL, `localhost` and `127.0.0.1` on its port are always allowed |
+| `MOCK_ORIGINS` | — | extra allowed `Origin`s, comma-separated; the server's own URL, `localhost` and `127.0.0.1` on its port and `MOCK_GUEST_APP_URL` are always allowed |
 | `MOCK_TEST_SUPPORT` | on | `0` turns off `/_test/*` and the dev panel |
 | `MOCK_GUEST_APP_URL` | `http://localhost:5173` | guest app the dev panel's "Tap" links open |
 | `MOCK_ADMIN_APP_URL` | `https://admin.nextcupfree.com` | base of invite links |
