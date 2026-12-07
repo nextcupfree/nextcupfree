@@ -1,3 +1,5 @@
+[← Описание продукта](vision.md) · [К README](../README.ru.md) · [Протокол →](protocol.md)
+
 # Архитектура
 
 > Термины — по [GLOSSARY.md](../GLOSSARY.md). Решения — в [docs/adr](./adr).
@@ -106,3 +108,9 @@ SSE (`text/event-stream`):
 ## Деплой и безопасность
 
 См. [security.md](./security.md).
+
+## См. также
+
+- [Протокол](protocol.md) — смысл API, attrs, сущности, ошибки
+- [Безопасность и деплой](security.md) — CI, деплой, защита приложения
+- [ADR-0004](adr/0004-flexible-core.md) — гибкость без изменений сервера

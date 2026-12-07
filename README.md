@@ -37,6 +37,7 @@ Status: **design stage**. See [docs/roadmap.md](./docs/roadmap.md).
 - [Architecture](./docs/architecture.md)
 - [Protocol draft](./docs/protocol.md)
 - [Security & deploy](./docs/security.md)
+- [Roadmap](./docs/roadmap.md)
 - [Glossary](./GLOSSARY.md)
 - [Decisions (ADR)](./docs/adr)
 

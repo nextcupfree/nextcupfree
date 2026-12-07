@@ -1,3 +1,5 @@
+[← Архитектура](architecture.md) · [К README](../README.ru.md) · [Безопасность →](security.md)
+
 # Протокол v0.1 — черновик
 
 > **Статус: черновик.** Транспорт и детали зависят от «особого» сервера, который ещё не описан. Формальная спецификация появится в `packages/protocol` (OpenAPI + JSON Schema). Этот документ задаёт смысл протокола.
@@ -212,3 +214,9 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | `broadcasts.perCustomerPerYear` | 1 |
 | `broadcasts.perCustomerPerWeek` (жёсткий предел для всех тарифов) | 2 |
 | `attrs.maxBytes` | 4096 |
+
+## См. также
+
+- [Архитектура](architecture.md) — где протокол живёт в monorepo
+- [Глоссарий](../GLOSSARY.md) — термины сущностей протокола
+- [ADR-0001](adr/0001-public-frontend-private-server.md) — протокол как единственная связь с сервером
