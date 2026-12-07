@@ -1,7 +1,17 @@
 {
   "name": "@nextcupfree/protocol",
-  "version": "0.0.0",
+  "version": "0.1.0-alpha.1",
   "private": true,
   "license": "AGPL-3.0-only",
-  "type": "module"
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./openapi.yaml": "./openapi/openapi.yaml"
+  },
+  "scripts": {
+    "lint": "redocly lint --config redocly.yaml openapi/openapi.yaml"
+  },
+  "devDependencies": {
+    "@redocly/cli": "2.87.0"
+  }
 }

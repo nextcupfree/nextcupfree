@@ -1,0 +1,135 @@
+/** Error codes of the protocol error envelope, plus client-side NETWORK. */
+export type ErrorCode =
+  | "UNAUTHENTICATED"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "VALIDATION_FAILED"
+  | "LIMIT_EXCEEDED"
+  | "RATE_LIMITED"
+  | "INTERNAL"
+  | "NETWORK"
+  | (string & {});
+
+/** A failed request: a protocol error envelope or a network failure. */
+export class ProtocolError extends Error {
+  readonly code: ErrorCode;
+  /** HTTP status; 0 for network failures. */
+  readonly status: number;
+  readonly details: Record<string, unknown>;
+
+  constructor(code: ErrorCode, status: number, message: string, details: Record<string, unknown> = {}) {
+    super(message);
+    this.name = "ProtocolError";
+    this.code = code;
+    this.status = status;
+    this.details = details;
+  }
+}
+
+export type TransportOptions = {
+  /** Server API root, e.g. `https://api.example/api/v1`. */
+  baseUrl: string;
+  /** Injectable fetch (tests, cookie jars, server-side rendering). */
+  fetch?: typeof fetch;
+  /** Extra headers on every request. */
+  headers?: Record<string, string>;
+  /** Retries of a mutation after a network error or 5xx (default 2). */
+  retries?: number;
+  /** Delay before the first retry; doubles each time (default 300 ms). */
+  retryDelayMs?: number;
+  /** Idempotency key generator (default: crypto.randomUUID). */
+  newIdempotencyKey?: () => string;
+};
+
+export type RequestOptions = {
+  body?: unknown;
+  query?: Record<string, string | undefined>;
+  signal?: AbortSignal;
+  /** Called with the response headers of a successful request. */
+  onHeaders?: (headers: Headers) => void;
+};
+
+type Method = "GET" | "POST";
+
+/** HTTP transport: JSON, error envelope, idempotent retries of mutations. */
+export class Transport {
+  readonly baseUrl: string;
+  readonly fetch: typeof fetch;
+  readonly headers: Record<string, string>;
+  private readonly retries: number;
+  private readonly retryDelayMs: number;
+  private readonly newKey: () => string;
+
+  constructor(opts: TransportOptions) {
+    this.baseUrl = opts.baseUrl.replace(/\/+$/, "");
+    this.fetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
+    this.headers = opts.headers ?? {};
+    this.retries = opts.retries ?? 2;
+    this.retryDelayMs = opts.retryDelayMs ?? 300;
+    this.newKey = opts.newIdempotencyKey ?? (() => crypto.randomUUID());
+  }
+
+  url(path: string, query?: Record<string, string | undefined>): string {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined) params.set(k, v);
+    const qs = params.toString();
+    return `${this.baseUrl}${path}${qs ? `?${qs}` : ""}`;
+  }
+
+  async request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
+    const headers: Record<string, string> = { Accept: "application/json", ...this.headers };
+    let body: string | undefined;
+    if (opts.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(opts.body);
+    }
+    const mutation = method !== "GET";
+    if (mutation) headers["Idempotency-Key"] = this.newKey();
+    // Reads are safe to retry too; the key makes mutation retries safe.
+    let delay = this.retryDelayMs;
+    for (let attempt = 0; ; attempt++) {
+      const last = attempt >= this.retries;
+      let res: Response;
+      try {
+        const init: RequestInit = { method, headers, credentials: "include" };
+        if (body !== undefined) init.body = body;
+        if (opts.signal) init.signal = opts.signal;
+        res = await this.fetch(this.url(path, opts.query), init);
+      } catch (err) {
+        if (opts.signal?.aborted) throw err;
+        if (last) throw new ProtocolError("NETWORK", 0, err instanceof Error ? err.message : String(err));
+        await sleep(delay);
+        delay *= 2;
+        continue;
+      }
+      if (res.status >= 500 && !last) {
+        await res.body?.cancel();
+        await sleep(delay);
+        delay *= 2;
+        continue;
+      }
+      if (!res.ok) throw await toError(res);
+      opts.onHeaders?.(res.headers);
+      if (res.status === 204) return undefined as T;
+      return (await res.json()) as T;
+    }
+  }
+}
+
+/** Reads the error envelope of a failed response. */
+export async function toError(res: Response): Promise<ProtocolError> {
+  const text = await res.text().catch(() => "");
+  try {
+    const env = JSON.parse(text) as { error?: { code?: string; message?: string; details?: Record<string, unknown> } };
+    if (env.error?.code) {
+      return new ProtocolError(env.error.code, res.status, env.error.message ?? env.error.code, env.error.details ?? {});
+    }
+  } catch {
+    // not an envelope
+  }
+  return new ProtocolError(res.status >= 500 ? "INTERNAL" : "UNKNOWN", res.status, `HTTP ${res.status}`);
+}
+
+function sleep(ms: number): Promise<void> {
+  return ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve();
+}

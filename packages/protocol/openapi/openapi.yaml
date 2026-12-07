@@ -1,0 +1,702 @@
+openapi: 3.0.3
+info:
+  title: nextcupfree protocol
+  version: 0.1.0-alpha.1
+  description: |
+    Contract between nextcupfree frontends and any server. Semantics: docs/protocol.md.
+
+    This version covers the first slice: guest scan, register scan feed and
+    events, accrual. Every server must pass `packages/conformance`.
+
+    Conventions:
+    - JSON, UTF-8; times are ISO 8601 UTC; ids are opaque strings.
+    - Mutations accept `Idempotency-Key`: a retry with the same key and body
+      returns the stored response; the same key with another body fails
+      with `VALIDATION_FAILED`.
+    - Cookie-authenticated mutations must carry an allowed `Origin`.
+    - Paths tagged `test-support` (`/_test/*`) exist only in test builds of a
+      server and must never be available in production.
+  license:
+    name: AGPL-3.0-only
+    url: https://www.gnu.org/licenses/agpl-3.0.html
+servers:
+  - url: /api/v1
+tags:
+  - name: meta
+    description: Server metadata and version negotiation.
+  - name: guest
+    description: Guest API (nextcupfree.com).
+  - name: register
+    description: Register page for staff (admin.nextcupfree.com).
+  - name: commands
+    description: Core commands that change counters.
+  - name: test-support
+    description: Test builds only. Never available in production.
+paths:
+  /meta:
+    get:
+      tags: [meta]
+      operationId: getMeta
+      summary: Protocol version and public server settings
+      security: []
+      responses:
+        "200":
+          description: Server metadata.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meta"
+  /guest/scan:
+    post:
+      tags: [guest]
+      operationId: guestScan
+      summary: Register a Scan of a Register code
+      description: |
+        Opens the guest's card for the business of the register. Creates an
+        anonymous Guest and Device (sets the `ncf_device` cookie) on the first
+        visit and a Customer on the first scan in this business. A repeat scan
+        from the same device on the same register within 60 seconds returns the
+        same scan with an updated `scannedAt` and emits `scan.created` again.
+        A scan never accrues.
+      security:
+        - guestDevice: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestScanInput"
+      responses:
+        "200":
+          description: The guest's card in this business.
+          headers:
+            Set-Cookie:
+              description: "`ncf_device` device token (HttpOnly, Secure, SameSite=Lax, Max-Age 400 days) when a new device was created."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestScanResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /registers/{registerId}/scans:
+    get:
+      tags: [register]
+      operationId: listRegisterScans
+      summary: Scan feed of a register
+      description: Scans of the last 30 minutes, newest first.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/RegisterId"
+        - name: since
+          in: query
+          required: false
+          description: Only scans with `scannedAt` after this time (clamped to the last 30 minutes).
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Scan feed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanFeed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /registers/{registerId}/events:
+    get:
+      tags: [register]
+      operationId: streamRegisterEvents
+      summary: Server-Sent Events of a register
+      description: |
+        `text/event-stream`. Each event has `id:` (opaque, increasing per
+        stream), `event:` (type) and `data:` (JSON, see `x-events`). A
+        comment line `: ping` is sent every 15 seconds.
+
+        Delivery is at-least-once: after a reconnect with `Last-Event-ID` the
+        server may repeat events. Consumers must deduplicate by event `id`
+        (and by entity id for `scan.created`).
+      x-events:
+        scan.created:
+          $ref: "#/components/schemas/ScanCreatedEvent"
+        accrual.created:
+          $ref: "#/components/schemas/AccrualCreatedEvent"
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/RegisterId"
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: Resume after this event id.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Event stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /commands/accrual.create:
+    post:
+      tags: [commands]
+      operationId: accrualCreate
+      summary: Accrue units of a counter to a Customer
+      description: |
+        Staff only. Checks the program counter limits: `maxPerOperation`,
+        `maxPerDay` (rolling 24 hours) and `cooldownMinutes`. Creates an
+        Operation of kind `accrual`. When `registerId` is given, the register
+        stream receives `accrual.created`.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccrualCreateInput"
+      responses:
+        "200":
+          description: Created operation and the new counter balance.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccrualResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/LimitExceeded"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /_test/reset:
+    post:
+      tags: [test-support]
+      operationId: testReset
+      summary: Delete all data (test builds only)
+      x-test-only: true
+      security: []
+      responses:
+        "204":
+          description: All data deleted, clock offset reset.
+  /_test/businesses:
+    post:
+      tags: [test-support]
+      operationId: testCreateBusiness
+      summary: Create a business with locations, registers and a program (test builds only)
+      x-test-only: true
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestBusinessInput"
+      responses:
+        "200":
+          description: Created business.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestBusiness"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+  /_test/staff-sessions:
+    post:
+      tags: [test-support]
+      operationId: testCreateStaffSession
+      summary: Create a staff member and sign them in (test builds only)
+      x-test-only: true
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestStaffSessionInput"
+      responses:
+        "200":
+          description: Staff member created; `ncf_staff` cookie set.
+          headers:
+            Set-Cookie:
+              description: "`ncf_staff` session token."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestStaffSession"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /_test/clock:
+    post:
+      tags: [test-support]
+      operationId: testSetClock
+      summary: Shift the server clock (test builds only)
+      x-test-only: true
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestClockInput"
+      responses:
+        "200":
+          description: New server time.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestClock"
+components:
+  securitySchemes:
+    guestDevice:
+      type: apiKey
+      in: cookie
+      name: ncf_device
+    staffSession:
+      type: apiKey
+      in: cookie
+      name: ncf_staff
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Client-generated key (8–128 chars); retries reuse it.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+    RegisterId:
+      name: registerId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+  responses:
+    ValidationFailed:
+      description: "`VALIDATION_FAILED`"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthenticated:
+      description: "`UNAUTHENTICATED`"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: "`FORBIDDEN`"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: "`NOT_FOUND` (also for entities of another business)"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    LimitExceeded:
+      description: "`LIMIT_EXCEEDED`"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RateLimited:
+      description: "`RATE_LIMITED`"
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Id:
+      type: string
+      description: Opaque identifier.
+      minLength: 1
+      maxLength: 64
+    Timestamp:
+      type: string
+      format: date-time
+    ErrorCode:
+      type: string
+      enum:
+        - UNAUTHENTICATED
+        - FORBIDDEN
+        - NOT_FOUND
+        - VALIDATION_FAILED
+        - INSUFFICIENT_BALANCE
+        - LIMIT_EXCEEDED
+        - PUSH_REQUIRED
+        - FEATURE_NOT_IN_PLAN
+        - QUOTA_EXCEEDED
+        - PROTOCOL_UNSUPPORTED
+        - RATE_LIMITED
+        - INTERNAL
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              $ref: "#/components/schemas/ErrorCode"
+            message:
+              type: string
+              description: Human-readable, for logs only. Branch on `code`.
+            details:
+              type: object
+              additionalProperties: true
+              description: |
+                Code-specific data. `LIMIT_EXCEEDED`: `limit`
+                (`maxPerOperation` | `maxPerDay` | `cooldownMinutes`), `allowed`,
+                `retryAfterSeconds` when waiting helps. `RATE_LIMITED`:
+                `retryAfterSeconds`. `VALIDATION_FAILED`: `field`.
+    Meta:
+      type: object
+      required: [protocol, supports]
+      properties:
+        protocol:
+          type: string
+          description: Protocol version implemented by the server (semver).
+          example: 0.1.0-alpha.1
+        supports:
+          type: string
+          description: Semver range of frontend protocol versions the server accepts.
+          example: ">=0.1.0-alpha.1 <0.2.0"
+        vapidPublicKey:
+          type: string
+          description: Web Push VAPID public key; present when Web Push is configured.
+    Attrs:
+      type: object
+      description: Free-form data by scope; each scope has its own read and write rights.
+      properties:
+        client:
+          type: object
+          additionalProperties: true
+        staff:
+          type: object
+          additionalProperties: true
+        owner:
+          type: object
+          additionalProperties: true
+        public:
+          type: object
+          additionalProperties: true
+    CounterLimits:
+      type: object
+      properties:
+        maxPerOperation:
+          type: integer
+          minimum: 1
+        maxPerDay:
+          type: integer
+          minimum: 1
+          description: Maximum accrued in any rolling 24 hours.
+        cooldownMinutes:
+          type: integer
+          minimum: 0
+          description: Minimum minutes between two accruals; 0 means none.
+    Reward:
+      type: object
+      required: [id, counter, cost]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        counter:
+          type: string
+        cost:
+          type: integer
+          minimum: 1
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+    ProgramConfig:
+      type: object
+      required: [mechanic, counters, rewards]
+      properties:
+        mechanic:
+          type: string
+          example: stamps
+        assetPack:
+          type: string
+          example: coffee-classic
+        counters:
+          type: object
+          minProperties: 1
+          additionalProperties:
+            $ref: "#/components/schemas/CounterLimits"
+        rewards:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reward"
+    Program:
+      allOf:
+        - $ref: "#/components/schemas/ProgramConfig"
+        - type: object
+          required: [id, active]
+          properties:
+            id:
+              $ref: "#/components/schemas/Id"
+            active:
+              type: boolean
+            locationIds:
+              type: array
+              items:
+                $ref: "#/components/schemas/Id"
+    PublicBusiness:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: string
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+    Balances:
+      type: object
+      description: "`{ [programId]: { [counter]: number } }`"
+      additionalProperties:
+        type: object
+        additionalProperties:
+          type: integer
+    Customer:
+      type: object
+      required: [id, marker, pushReady, balances]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        marker:
+          type: string
+          description: Guest marker, emoji and a number, e.g. "🦊 47". Stable per Customer.
+        pushReady:
+          type: boolean
+        balances:
+          $ref: "#/components/schemas/Balances"
+        lastSeenAt:
+          $ref: "#/components/schemas/Timestamp"
+    Scan:
+      type: object
+      required: [id, registerId, customerId, marker, scannedAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        registerId:
+          $ref: "#/components/schemas/Id"
+        customerId:
+          $ref: "#/components/schemas/Id"
+        marker:
+          type: string
+        scannedAt:
+          $ref: "#/components/schemas/Timestamp"
+    FeedScan:
+      allOf:
+        - $ref: "#/components/schemas/Scan"
+        - type: object
+          required: [customer]
+          properties:
+            customer:
+              $ref: "#/components/schemas/Customer"
+    ScanFeed:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedScan"
+    GuestScanInput:
+      type: object
+      required: [registerCode]
+      properties:
+        registerCode:
+          type: string
+          minLength: 1
+          maxLength: 32
+    GuestScanResult:
+      type: object
+      required: [scan, customer, business, programs]
+      properties:
+        scan:
+          $ref: "#/components/schemas/Scan"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        business:
+          $ref: "#/components/schemas/PublicBusiness"
+        programs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Program"
+    AccrualCreateInput:
+      type: object
+      required: [customerId, programId, counter, amount]
+      properties:
+        customerId:
+          $ref: "#/components/schemas/Id"
+        programId:
+          $ref: "#/components/schemas/Id"
+        counter:
+          type: string
+          minLength: 1
+        amount:
+          type: integer
+          minimum: 1
+        registerId:
+          $ref: "#/components/schemas/Id"
+    Operation:
+      type: object
+      required: [id, customerId, programId, counter, kind, amount, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        customerId:
+          $ref: "#/components/schemas/Id"
+        programId:
+          $ref: "#/components/schemas/Id"
+        counter:
+          type: string
+        kind:
+          type: string
+          enum: [accrual, redemption, adjustment]
+        amount:
+          type: integer
+        staffId:
+          $ref: "#/components/schemas/Id"
+        registerId:
+          $ref: "#/components/schemas/Id"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    AccrualResult:
+      type: object
+      required: [operation, balance]
+      properties:
+        operation:
+          $ref: "#/components/schemas/Operation"
+        balance:
+          type: integer
+          description: New value of the counter.
+    ScanCreatedEvent:
+      description: "`scan.created` data. Repeated for a deduplicated scan with the same `id` and a new `scannedAt`."
+      allOf:
+        - $ref: "#/components/schemas/FeedScan"
+    AccrualCreatedEvent:
+      description: "`accrual.created` data."
+      type: object
+      required: [operation, balance, customer]
+      properties:
+        operation:
+          $ref: "#/components/schemas/Operation"
+        balance:
+          type: integer
+        customer:
+          $ref: "#/components/schemas/Customer"
+    TestBusinessInput:
+      type: object
+      properties:
+        name:
+          type: string
+        locations:
+          type: integer
+          minimum: 1
+          maximum: 5
+          default: 1
+          description: Number of locations, each with one register.
+        program:
+          $ref: "#/components/schemas/ProgramConfig"
+    TestBusiness:
+      type: object
+      required: [businessId, programId, locations]
+      properties:
+        businessId:
+          $ref: "#/components/schemas/Id"
+        programId:
+          $ref: "#/components/schemas/Id"
+        locations:
+          type: array
+          items:
+            type: object
+            required: [locationId, registerId, registerCode]
+            properties:
+              locationId:
+                $ref: "#/components/schemas/Id"
+              registerId:
+                $ref: "#/components/schemas/Id"
+              registerCode:
+                type: string
+    TestStaffSessionInput:
+      type: object
+      required: [businessId, role]
+      properties:
+        businessId:
+          $ref: "#/components/schemas/Id"
+        role:
+          type: string
+          enum: [owner, cashier]
+        locationIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+    TestStaffSession:
+      type: object
+      required: [staffId]
+      properties:
+        staffId:
+          $ref: "#/components/schemas/Id"
+    TestClockInput:
+      type: object
+      required: [offsetSeconds]
+      properties:
+        offsetSeconds:
+          type: integer
+          description: Offset from real time; 0 resets.
+    TestClock:
+      type: object
+      required: [now, offsetSeconds]
+      properties:
+        now:
+          $ref: "#/components/schemas/Timestamp"
+        offsetSeconds:
+          type: integer
