@@ -3,6 +3,7 @@ import type { S } from "../store/store.ts";
 import { ownerOf, staffOf } from "../services/access.ts";
 import { accrue } from "../services/accrual.ts";
 import { invite } from "../services/auth.ts";
+import { send } from "../services/broadcasts.ts";
 import { adjust, cancel, request, resend } from "../services/redemption.ts";
 
 export const commandHandlers: Handlers = {
@@ -12,4 +13,5 @@ export const commandHandlers: Handlers = {
   redemptionCancel: (ctx) => ok(cancel(ctx.app, staffOf(ctx), (ctx.body as S["RedemptionRef"]).redemptionId)),
   operationAdjust: (ctx) => ok(adjust(ctx.app, ownerOf(ctx), ctx.body as S["OperationAdjustInput"])),
   staffInvite: (ctx) => ok(invite(ctx.app, ownerOf(ctx), ctx.body as S["StaffInviteInput"])),
+  broadcastSend: (ctx) => ok(send(ctx.app, ownerOf(ctx), (ctx.body as S["BroadcastRef"]).broadcastId)),
 };

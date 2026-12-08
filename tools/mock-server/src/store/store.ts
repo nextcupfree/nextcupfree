@@ -131,8 +131,22 @@ export type BroadcastRec = {
   segmentId: string;
   scheduledAt?: string;
   status: S["BroadcastStatus"];
+  /** Set by `broadcast.send`. */
+  queuedAt?: number;
+  recipients?: number;
+  delivered?: number;
   attrs: Attrs;
   createdAt: number;
+};
+export type RecipientState = "pending" | "dispatched" | "skipped" | "cancelled";
+/** One Customer selected by `broadcast.send`; counted against broadcast quotas unless cancelled. */
+export type BroadcastRecipientRec = {
+  businessId: string;
+  broadcastId: string;
+  customerId: string;
+  queuedAt: number;
+  dueAt: number;
+  state: RecipientState;
 };
 export type CustomRec = { id: string; businessId: string; kind: string; attrs: Attrs; createdAt: number; updatedAt: number };
 export type EntitySchemaRec = { businessId: string; kind: string; scopes: Partial<Record<Scope, Record<string, unknown>>>; updatedAt: number };
@@ -161,6 +175,8 @@ export class Store {
   redemptions = new Map<string, RedemptionRec>();
   segments = new Map<string, SegmentRec>();
   broadcasts = new Map<string, BroadcastRec>();
+  /** By `${broadcastId}:${customerId}`. */
+  broadcastRecipients = new Map<string, BroadcastRecipientRec>();
   custom = new Map<string, CustomRec>();
   /** By `${businessId}:${kind}`. */
   entitySchemas = new Map<string, EntitySchemaRec>();

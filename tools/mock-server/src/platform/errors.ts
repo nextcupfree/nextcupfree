@@ -44,6 +44,8 @@ export const notFound = (what: string) => new Failure("NOT_FOUND", `${what} not 
 export const invalid = (field: string, message: string) => new Failure("VALIDATION_FAILED", message, { field });
 export const quotaExceeded = (quota: string, limit: number) =>
   new Failure("QUOTA_EXCEEDED", `quota ${quota} exceeded`, { quota, limit });
+export const featureNotInPlan = (feature: string) =>
+  new Failure("FEATURE_NOT_IN_PLAN", `feature ${feature} is not in the plan`, { feature });
 export const rateLimited = (retryAfterSeconds: number) =>
   new Failure("RATE_LIMITED", "too many requests", { retryAfterSeconds });
 export const notImplemented = (operation: string) =>

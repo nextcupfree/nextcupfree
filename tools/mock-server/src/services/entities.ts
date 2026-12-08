@@ -1,5 +1,6 @@
 // Generic CRUD over core and custom (`x-*`) entities with role rights and plan quotas.
 import type { App } from "../app.ts";
+import { isSegmentField, isTimeZone } from "../models/broadcast.ts";
 import { quotaOf } from "../models/plan.ts";
 import { validateProgramConfig } from "../models/program.ts";
 import { Failure, forbidden, invalid, notFound, quotaExceeded } from "../platform/errors.ts";
@@ -8,6 +9,7 @@ import { logger } from "../platform/log.ts";
 import type { Attrs, BusinessRec, S, StaffRec } from "../store/store.ts";
 import { cashierSeesCustomer, type StaffCaller, worksIn } from "./access.ts";
 import { initialAttrs } from "./attrs.ts";
+import { cancelRecipients } from "./broadcasts.ts";
 import * as views from "./views.ts";
 
 const log = logger("entities");
@@ -66,6 +68,20 @@ const set = <T extends object>(rec: T, patch: Record<string, unknown>, keys: str
   for (const k of keys) if (patch[k] !== undefined) (rec as Record<string, unknown>)[k] = patch[k];
 };
 
+function checkTimeZone(value: unknown): void {
+  if (value !== undefined && !isTimeZone(value as string)) throw invalid("timezone", "timezone must be an IANA time zone");
+}
+
+/** A Segment selects Customers: `dataset: customers` and filters on the fields of the customer list. */
+function checkSegmentQuery(query: unknown): void {
+  if (query === undefined) return;
+  const q = query as S["Query"];
+  if (q.dataset !== "customers") throw invalid("query.dataset", "a segment selects customers");
+  for (const f of q.filters ?? []) {
+    if (!isSegmentField(f.field)) throw invalid("query.filters", `segments cannot filter on ${f.field}`);
+  }
+}
+
 const kinds: Record<string, Kind> = {
   business: {
     all: (app, businessId) => [...app.store.businesses.values()].filter((b) => b.id === businessId),
@@ -86,6 +102,7 @@ const kinds: Record<string, Kind> = {
     inputSchema: "LocationInput",
     patchSchema: "LocationPatch",
     create: (app, c, input) => {
+      checkTimeZone(input["timezone"]);
       quota(c.business, "locations.max", app.store.activeLocations(c.business.id).length);
       const rec = {
         id: newId("loc"),
@@ -100,7 +117,10 @@ const kinds: Record<string, Kind> = {
       app.store.locations.set(rec.id, rec);
       return rec;
     },
-    update: (_app, _c, rec, patch) => set(rec, patch, ["name", "address", "timezone"]),
+    update: (_app, _c, rec, patch) => {
+      checkTimeZone(patch["timezone"]);
+      set(rec, patch, ["name", "address", "timezone"]);
+    },
     remove: (app, _c, rec) => {
       const registers = [...app.store.registers.values()].filter((r) => r.locationId === rec.id);
       const history = registers.some((r) => r.archived || registerHasHistory(app, r.id));
@@ -246,6 +266,7 @@ const kinds: Record<string, Kind> = {
     inputSchema: "SegmentInput",
     patchSchema: "SegmentPatch",
     create: (app, c, input) => {
+      checkSegmentQuery(input["query"]);
       const rec = {
         id: newId("seg"),
         businessId: c.business.id,
@@ -257,8 +278,16 @@ const kinds: Record<string, Kind> = {
       app.store.segments.set(rec.id, rec);
       return rec;
     },
-    update: (_app, _c, rec, patch) => set(rec, patch, ["name", "query"]),
-    remove: (app, _c, rec) => void app.store.segments.delete(rec.id),
+    update: (_app, _c, rec, patch) => {
+      checkSegmentQuery(patch["query"]);
+      set(rec, patch, ["name", "query"]);
+    },
+    remove: (app, _c, rec) => {
+      for (const b of app.store.broadcasts.values()) {
+        if (b.segmentId === rec.id) throw invalid("id", "a broadcast uses this segment");
+      }
+      app.store.segments.delete(rec.id);
+    },
   },
 
   broadcast: {
@@ -289,9 +318,11 @@ const kinds: Record<string, Kind> = {
     update: (app, c, rec, patch) => {
       const b = app.store.broadcasts.get(rec.id);
       if (!b) return;
-      const cancelOnly = Object.keys(patch).every((k) => k === "status");
-      if (patch["status"] === "cancelled" && cancelOnly && (b.status === "draft" || b.status === "queued")) {
+      if (patch["status"] !== undefined) {
+        if (Object.keys(patch).length > 1) throw invalid("status", "cancel a broadcast without other changes");
+        if (b.status !== "draft" && b.status !== "queued") throw invalid("status", "only a draft or queued broadcast can be cancelled");
         b.status = "cancelled";
+        cancelRecipients(app, b.id);
         return;
       }
       if (b.status !== "draft") throw invalid("status", "only a draft broadcast can be changed");
@@ -299,7 +330,8 @@ const kinds: Record<string, Kind> = {
         const segment = app.store.segments.get(patch["segmentId"] as string);
         if (!segment || segment.businessId !== c.business.id) throw notFound("segment");
       }
-      set(b, patch, ["title", "body", "imageUrl", "url", "segmentId", "scheduledAt", "status"]);
+      set(b, patch, ["title", "body", "imageUrl", "url", "segmentId", "scheduledAt"]);
+      if (patch["scheduledAt"] === null) delete b.scheduledAt;
     },
     remove: (app, _c, rec) => {
       const b = app.store.broadcasts.get(rec.id);
