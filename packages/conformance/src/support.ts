@@ -1,6 +1,6 @@
 // Shared helpers: per-actor cookie jars and a seeded world.
 import { type Client, createClient, ProtocolError, Transport } from "@nextcupfree/sdk";
-import type { Broadcast, BroadcastStatus, GuestEvent, ProgramConfig, RegisterEvent, TestBusiness, TestBusinessInput } from "@nextcupfree/sdk";
+import type { Broadcast, BroadcastStatus, GuestEvent, ProgramConfig, Query, RegisterEvent, TestBusiness, TestBusinessInput } from "@nextcupfree/sdk";
 
 export const serverUrl = (() => {
   const url = process.env.SERVER_URL;
@@ -300,3 +300,19 @@ export async function lastEmail(to: string, kind: "sign-in" | "sign-up" | "invit
 let emailSeq = 0;
 /** A fresh email address for one test. */
 export const freshEmail = (name: string) => `${name}.${Date.now().toString(36)}.${++emailSeq}@conformance.example`;
+
+/** Runs a report query and also returns its rows as objects keyed by column name. */
+export async function query(actor: Actor, q: Query) {
+  const result = await actor.client.reports.query(q);
+  const names = result.columns.map((c) => c.name);
+  const objects = result.rows.map((row) => Object.fromEntries(names.map((n, i) => [n, row[i]])) as Record<string, unknown>);
+  return { ...result, objects };
+}
+
+/** A `time` value of a query result as milliseconds (compare instants, never strings). */
+export function instant(value: unknown): number {
+  if (typeof value !== "string") throw new Error(`not a time value: ${JSON.stringify(value)}`);
+  const ms = Date.parse(value);
+  if (Number.isNaN(ms)) throw new Error(`not a time value: ${value}`);
+  return ms;
+}
