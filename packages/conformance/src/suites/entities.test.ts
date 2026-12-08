@@ -36,6 +36,7 @@ describe("entities", () => {
       const segment = (await w.ownerA.client.entities.create("segment", { name: "Все", query: { dataset: "customers" } } as never)) as Item;
       const broadcast = await w.ownerA.client.entities.create("broadcast", { title: "Привет", body: "Новое меню", segmentId: segment.id } as never);
       expect(broadcast).toMatchObject({ status: "draft", segmentId: segment.id });
+      expect(await refusal(ctx, () => w.cashierA.client.entities.list("segment"))).toMatchObject({ code: "FORBIDDEN" });
     }));
 
   it("keeps operations and redemptions read-only", (ctx) =>
@@ -70,7 +71,6 @@ describe("entities", () => {
       expect(registers.map((r) => r.id)).toEqual([loc(w.a, 0).registerId]);
       expect((await w.cashierA.client.entities.list("program")).items).toHaveLength(1);
 
-      expect(await refusal(ctx, () => w.cashierA.client.entities.list("segment"))).toMatchObject({ code: "FORBIDDEN" });
       expect(await refusal(ctx, () => w.cashierA.client.entities.create("x-menu", { attrs: {} }))).toMatchObject({ code: "FORBIDDEN" });
       expect(await refusal(ctx, () => w.cashierA.client.entities.update("location", loc(w.a, 0).locationId, { name: "x" }))).toMatchObject({ code: "FORBIDDEN" });
       const other = await refusal(ctx, () => w.cashierA.client.entities.get("register", loc(w.a, 1).registerId));
