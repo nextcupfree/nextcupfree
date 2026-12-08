@@ -94,6 +94,31 @@ describe("attrs", () => {
       expect(await refusal(ctx, () => w.ownerB.client.entitySchemas.get("customer"))).toMatchObject({ code: "NOT_FOUND" });
     }));
 
+  it("isolates attrs and schemas between businesses", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      expect(await refusal(ctx, () => patch(w.ownerB, "owner", { segment: "vip" }))).toMatchObject({ code: "NOT_FOUND", status: 404 });
+      const schema = { type: "object", properties: { segment: { type: "string" } } };
+      await w.ownerA.client.entitySchemas.put("customer", { scopes: { owner: schema } });
+      await w.ownerB.client.entitySchemas.put("customer", { scopes: { owner: { type: "object", maxProperties: 0 } } });
+      await w.ownerB.client.entitySchemas.delete("customer");
+      expect(await w.ownerA.client.entitySchemas.get("customer")).toMatchObject({ kind: "customer", scopes: { owner: schema } });
+      expect(await refusal(ctx, () => w.ownerB.client.entitySchemas.delete("customer"))).toMatchObject({ code: "NOT_FOUND" });
+    }));
+
+  it("validates custom x-* kinds against their schema", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const schema = { type: "object", properties: { items: { type: "array", items: { type: "string" } } } };
+      await w.ownerA.client.entitySchemas.put("x-menu", { scopes: { public: schema } });
+      expect(await refusal(ctx, () => w.ownerA.client.entities.create("x-menu", { attrs: { public: { items: "латте" } } }))).toMatchObject({
+        code: "VALIDATION_FAILED",
+      });
+      const menu = (await w.ownerA.client.entities.create("x-menu", { attrs: { public: { items: ["латте"] } } })) as { id: string };
+      expect(await refusal(ctx, () => w.ownerA.client.entities.patchAttrs("x-menu", menu.id, { scope: "public", patch: { items: [1] } }))).toMatchObject({
+        code: "VALIDATION_FAILED",
+        details: { field: "attrs.public.items.0" },
+      });
+    }));
+
   it("limits the size by the attrs.maxBytes quota", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       const session = await w.ownerA.client.auth.session();

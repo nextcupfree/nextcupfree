@@ -90,6 +90,76 @@ describe("staff sign-in", () => {
       expect(await refusal(ctx, () => owner.client.auth.session())).toMatchObject({ code: "UNAUTHENTICATED" });
     }));
 
+  it("refuses the session without a cookie", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      expect(await refusal(ctx, () => new Actor("anonymous").client.auth.session())).toMatchObject({ code: "UNAUTHENTICATED", status: 401 });
+    }));
+
+  it("signs an existing staff member in when they sign up again", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const { email, staffId, businessId } = await signUp();
+      const again = new Actor("again");
+      expect(await again.client.auth.signUp({ email, businessName: "Вторая кофейня" })).toBeUndefined();
+      const newest = (await admin.client.testSupport.emails({ to: email })).items[0];
+      if (!newest) throw new Error("no email after the second sign-up");
+      const session = await again.client.auth.verifyEmailLink({ token: newest.token });
+      expect(session.staff.id).toBe(staffId);
+      expect(session.business.id).toBe(businessId);
+    }));
+
+  it("uses an invite once and lets the Owner invite another Owner", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const invite = await w.ownerA.client.commands.staffInvite({ role: "owner" });
+      const token = tokenOf(invite.inviteUrl);
+      const email = freshEmail("partner");
+      const partner = new Actor("partner");
+      await partner.client.auth.acceptInvite({ token, email, displayName: "Вера" });
+      const session = await partner.client.auth.verifyEmailLink({ token: (await lastEmail(email, "invite")).token });
+      expect(session.staff).toMatchObject({ role: "owner", displayName: "Вера", email });
+      expect(session.staff.locationIds).toBeUndefined();
+      expect(session.business.id).toBe(w.a.businessId);
+
+      const late = freshEmail("late");
+      expect(await new Actor("late").client.auth.acceptInvite({ token, email: late, displayName: "Поздний" })).toBeUndefined();
+      expect((await admin.client.testSupport.emails({ to: late })).items).toEqual([]);
+    }));
+
+  it("expires an invite after 7 days", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const invite = await w.ownerA.client.commands.staffInvite({ role: "cashier" });
+      await advance(7 * 24 * 3600 + 1);
+      const email = freshEmail("slow");
+      expect(await new Actor("slow").client.auth.acceptInvite({ token: tokenOf(invite.inviteUrl), email, displayName: "Медленный" })).toBeUndefined();
+      expect((await admin.client.testSupport.emails({ to: email })).items).toEqual([]);
+    }));
+
+  it("invites only to locations of the business", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const foreign = loc(w.b, 0).locationId;
+      expect(await refusal(ctx, () => w.ownerA.client.commands.staffInvite({ role: "cashier", locationIds: [foreign] }))).toMatchObject({
+        code: "NOT_FOUND",
+        status: 404,
+      });
+    }));
+
+  it("ends only the current session on logout", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const { owner, email, staffId } = await signUp();
+      const laptop = new Actor("laptop");
+      await laptop.client.auth.emailLink({ email });
+      await laptop.client.auth.verifyEmailLink({ token: (await lastEmail(email, "sign-in")).token });
+      await owner.client.auth.logout();
+      expect(await refusal(ctx, () => owner.client.auth.session())).toMatchObject({ code: "UNAUTHENTICATED" });
+      expect(await laptop.client.auth.session()).toMatchObject({ staff: { id: staffId } });
+    }));
+
+  it("ends the sessions of a deleted Cashier", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const cashierId = (await w.cashierA.client.auth.session()).staff.id;
+      await w.ownerA.client.entities.delete("staff", cashierId);
+      expect(await refusal(ctx, () => w.cashierA.client.auth.session())).toMatchObject({ code: "UNAUTHENTICATED" });
+    }));
+
   it("signs in with a passkey", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       const { owner, staffId } = await signUp();
