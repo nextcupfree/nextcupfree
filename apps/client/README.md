@@ -14,6 +14,8 @@ The dev server proxies `/api` and `/_dev` to `MOCK_URL` (default `http://127.0.0
 
 Push is not delivered by the mock: open `http://127.0.0.1:4010/_dev/push` and press "Tap" — it opens `/redemptions/<id>?confirmToken=…` like a notification click. Real Web Push needs HTTPS: on a phone use a tunnel to the dev server (iOS also needs the app added to the Home Screen).
 
+The same flows run automatically in the Playwright E2E suite: `pnpm e2e` ([tools/e2e](../../tools/e2e/README.md)).
+
 ## Routes
 
 | Path | Slice | What |

@@ -21,6 +21,8 @@ A full pass by hand:
 5. The scan appears in the feed → select it → "+1" until the reward is reached → "Redeem".
 6. `http://127.0.0.1:4010/_dev/push` → "Tap" → confirm in the guest app → the Register page shows ✅.
 
+The Playwright E2E suite runs this pass and more automatically: `pnpm e2e` ([tools/e2e](../../tools/e2e/README.md)).
+
 ## Routes
 
 | Path | Slice | Who | What |
