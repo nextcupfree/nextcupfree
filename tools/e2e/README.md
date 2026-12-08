@@ -47,6 +47,7 @@ Test data comes from the mock's test support (`/_test/*`) through `@nextcupfree/
 | `cashier-invite.spec.ts` | invite → Cashier sign-in → Cashier navigation and Accrual |
 | `guest-code.spec.ts` | Guest code entered by hand; unknown code |
 | `card-recovery.spec.ts` | link a recovery email, restore the card on a new device |
+| `broadcast.spec.ts` | the Owner writes and sends a broadcast to all customers at noon Moscow time; the guest taps it and lands on the card |
 
 Not covered here: the iOS install flow and Install link (ADR-0008) and real push delivery. Check them on real devices before a release.
 
