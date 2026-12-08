@@ -6,6 +6,7 @@ import { entityHandlers } from "./entities.ts";
 import { guestHandlers } from "./guest.ts";
 import { metaHandlers } from "./meta.ts";
 import { registerHandlers } from "./registers.ts";
+import { reportHandlers } from "./reports.ts";
 import { testSupportHandlers } from "./test-support.ts";
 
 export const handlers: Handlers = {
@@ -15,5 +16,6 @@ export const handlers: Handlers = {
   ...registerHandlers,
   ...commandHandlers,
   ...entityHandlers,
+  ...reportHandlers,
   ...authHandlers,
 };

@@ -16,7 +16,7 @@ export const registerHandlers: Handlers = {
     const since = ctx.query["since"] as string | undefined;
     if (since !== undefined) from = Math.max(from, Date.parse(since));
     const items = [...ctx.app.store.scans.values()]
-      .filter((s) => s.registerId === register.id && s.scannedAt > from)
+      .filter((s) => s.registerId === register.id && s.scannedAt > from && ctx.app.store.customers.has(s.customerId))
       .sort((a, b) => b.scannedAt - a.scannedAt)
       .map((s) => feedScan(ctx.app, s, caller.viewer));
     return ok({ items });

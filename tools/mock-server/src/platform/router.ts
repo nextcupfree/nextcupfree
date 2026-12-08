@@ -16,7 +16,7 @@ const apiBase = "/api/v1";
 const maxBodyBytes = 1024 * 1024;
 
 /** Operations outside the mock's scope (the report language, next slice of "Broadcasts and basic reports"). */
-export const notImplementedOperations: ReadonlySet<OperationId> = new Set<OperationId>(["runQuery", "runExport"]);
+export const notImplementedOperations: ReadonlySet<OperationId> = new Set<OperationId>(["runExport"]);
 
 /** Operations whose body depends on `kind`; their handlers validate it. */
 const kindBodies: ReadonlySet<OperationId> = new Set<OperationId>(["createEntity", "updateEntity"]);

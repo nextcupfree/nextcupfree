@@ -39,11 +39,12 @@ Nothing is delivered. Every notification the server would send (redemption confi
 
 Every business starts on the free plan. `POST /api/v1/_test/businesses` takes `plan: { features, quotas }` to test paid features such as `broadcasts.segments` and `broadcasts.scheduled`.
 
+`POST /query` runs report queries over the in-memory data of the caller's business: every dataset, measure, time bucket and validation rule of docs/protocol.md («Язык отчётов»), at most `limits.queryMaxRows` (10 000) rows. A deleted guest leaves `customers` but its Scans, Operations, Redemptions and notifications stay.
+
 ## Not implemented
 
-These operations answer HTTP 501 `NOT_IMPLEMENTED` with `details.operation`:
+This operation answers HTTP 501 `NOT_IMPLEMENTED` with `details.operation`:
 
-- `runQuery` (`POST /query`)
 - `runExport` (`POST /export`)
 
 ## Passkeys

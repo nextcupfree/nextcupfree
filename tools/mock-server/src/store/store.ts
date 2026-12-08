@@ -157,7 +157,15 @@ export type ChallengePurpose = "staff-register" | "staff-login" | "guest-registe
 export type ChallengeRec = { id: string; challenge: string; purpose: ChallengePurpose; subjectId?: string; rpID: string; expiresAt: number };
 export type EmailKind = "sign-in" | "sign-up" | "invite" | "guest-recovery";
 export type EmailRec = { to: string; kind: EmailKind; token: string; sentAt: number };
-export type NotificationRec = { id: string; customerId?: string; payload: S["NotificationPayload"]; sentAt: number };
+export type NotificationRec = {
+  id: string;
+  businessId: string;
+  customerId?: string;
+  /** Set for a Broadcast notification (`notifications` report dataset). */
+  broadcastId?: string;
+  payload: S["NotificationPayload"];
+  sentAt: number;
+};
 
 export class Store {
   businesses = new Map<string, BusinessRec>();

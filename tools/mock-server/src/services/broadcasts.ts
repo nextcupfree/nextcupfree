@@ -138,7 +138,7 @@ function dispatch(app: App, b: BroadcastRec | undefined, r: BroadcastRecipientRe
     businessId: b.businessId,
     ...(b.url !== undefined ? { url: b.url } : {}),
     ...(b.imageUrl !== undefined ? { imageUrl: b.imageUrl } : {}),
-  });
+  }, { businessId: b.businessId, broadcastId: b.id });
   r.state = "dispatched";
   b.delivered = (b.delivered ?? 0) + 1;
 }

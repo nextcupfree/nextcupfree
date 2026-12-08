@@ -1,6 +1,7 @@
 // Generic CRUD over core and custom (`x-*`) entities with role rights and plan quotas.
 import type { App } from "../app.ts";
-import { isSegmentField, isTimeZone } from "../models/broadcast.ts";
+import { isSegmentField } from "../models/broadcast.ts";
+import { isTimeZone } from "../models/zoned-time.ts";
 import { quotaOf } from "../models/plan.ts";
 import { validateProgramConfig } from "../models/program.ts";
 import { Failure, forbidden, invalid, notFound, quotaExceeded } from "../platform/errors.ts";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defaultTimeZone, deliveryTime, isSegmentField, isTimeZone } from "./broadcast.ts";
+import { defaultTimeZone, deliveryTime, isSegmentField } from "./broadcast.ts";
+import { isTimeZone } from "./zoned-time.ts";
 
 const at = (iso: string) => Date.parse(iso);
 const iso = (ms: number) => new Date(ms).toISOString();

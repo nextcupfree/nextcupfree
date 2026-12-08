@@ -87,7 +87,7 @@ function dropCustomer(app: App, customer: CustomerRec): void {
     r.status = "cancelled";
     delete r.confirmToken;
   }
-  for (const [id, s] of app.store.scans) if (s.customerId === customer.id) app.store.scans.delete(id);
+  // Scans stay, like Operations: reports keep them anonymous (docs/protocol.md, «Язык отчётов»).
   app.store.customers.delete(customer.id);
 }
 

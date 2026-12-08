@@ -1,4 +1,5 @@
 import { PROTOCOL_VERSION } from "@nextcupfree/protocol";
+import { queryMaxRows } from "../models/report-query.ts";
 import { type Handlers, ok } from "../platform/http.ts";
 
 export const metaHandlers: Handlers = {
@@ -7,6 +8,6 @@ export const metaHandlers: Handlers = {
       protocol: PROTOCOL_VERSION,
       supports: `>=${PROTOCOL_VERSION} <0.2.0`,
       vapidPublicKey: app.vapidPublicKey,
-      limits: { queryMaxRows: 10000 },
+      limits: { queryMaxRows },
     }),
 };
