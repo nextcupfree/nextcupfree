@@ -40,7 +40,12 @@ test("an invited Cashier signs in, sees only the Register pages and accrues", as
   await expect(customerStamps(cashier, marker, 2)).toBeVisible();
   await expect(stamps(guest, 2)).toBeVisible();
 
-  // The Operation log names the Cashier.
+  // The Operation log attributes the Accrual to the Cashier: "you" for the Cashier, their name for the Owner.
+  const accrualRow = (page: typeof cashier) =>
+    page.getByRole("table").getByRole("row").filter({ has: page.getByRole("cell", { name: "Accrual", exact: true }) });
   await cashier.goto("/operations");
-  await expect(cashier.getByRole("table").getByRole("cell", { name: "Accrual", exact: true })).toHaveCount(1);
+  await expect(accrualRow(cashier)).toHaveCount(1);
+  await expect(accrualRow(cashier).getByRole("cell", { name: "you", exact: true })).toBeVisible();
+  await staff.goto("/operations");
+  await expect(accrualRow(staff).getByRole("cell", { name: "Anna", exact: true })).toBeVisible();
 });
