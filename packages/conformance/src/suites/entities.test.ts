@@ -24,13 +24,18 @@ describe("entities", () => {
 
   it("creates only the allowed kinds", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
-      for (const kind of ["business", "staff", "customer", "operation", "redemption"]) {
+      for (const kind of ["business", "staff", "customer", "operation"]) {
         expect(await refusal(ctx, () => w.ownerA.client.entities.create(kind, { attrs: {} } as never)), kind).toMatchObject({ code: "FORBIDDEN" });
       }
+      expect(await refusal(ctx, () => w.ownerA.client.entities.create("location", { name: "" } as never))).toMatchObject({ code: "VALIDATION_FAILED" });
+    }));
+
+  it("creates segments and draft broadcasts but not redemptions", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      expect(await refusal(ctx, () => w.ownerA.client.entities.create("redemption", { attrs: {} } as never))).toMatchObject({ code: "FORBIDDEN" });
       const segment = (await w.ownerA.client.entities.create("segment", { name: "Все", query: { dataset: "customers" } } as never)) as Item;
       const broadcast = await w.ownerA.client.entities.create("broadcast", { title: "Привет", body: "Новое меню", segmentId: segment.id } as never);
       expect(broadcast).toMatchObject({ status: "draft", segmentId: segment.id });
-      expect(await refusal(ctx, () => w.ownerA.client.entities.create("location", { name: "" } as never))).toMatchObject({ code: "VALIDATION_FAILED" });
     }));
 
   it("keeps operations and redemptions read-only", (ctx) =>
@@ -70,6 +75,61 @@ describe("entities", () => {
       expect(await refusal(ctx, () => w.cashierA.client.entities.update("location", loc(w.a, 0).locationId, { name: "x" }))).toMatchObject({ code: "FORBIDDEN" });
       const other = await refusal(ctx, () => w.cashierA.client.entities.get("register", loc(w.a, 1).registerId));
       expect(["FORBIDDEN", "NOT_FOUND"]).toContain(other.code);
+    }));
+
+  it("lets the Owner manage staff and a Cashier read only themselves", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const ownerId = (await w.ownerA.client.auth.session()).staff.id;
+      const cashierId = (await w.cashierA.client.auth.session()).staff.id;
+      const staff = (await w.ownerA.client.entities.list("staff")).items as Item[];
+      expect(staff.map((s) => s.id).sort()).toEqual([ownerId, cashierId].sort());
+
+      expect(await refusal(ctx, () => w.cashierA.client.entities.list("staff"))).toMatchObject({ code: "FORBIDDEN" });
+      expect(await w.cashierA.client.entities.get("staff", cashierId)).toMatchObject({ id: cashierId, role: "cashier" });
+      const other = await refusal(ctx, () => w.cashierA.client.entities.get("staff", ownerId));
+      expect(["FORBIDDEN", "NOT_FOUND"]).toContain(other.code);
+
+      const moved = { displayName: "Касса 2", locationIds: [loc(w.a, 1).locationId] };
+      expect(await w.ownerA.client.entities.update("staff", cashierId, moved)).toMatchObject({ id: cashierId, ...moved });
+      expect(await refusal(ctx, () => w.ownerA.client.entities.update("staff", cashierId, { locationIds: [loc(w.b, 0).locationId] }))).toMatchObject({
+        code: "NOT_FOUND",
+      });
+      expect(await refusal(ctx, () => w.ownerA.client.entities.update("staff", ownerId, { role: "cashier" }))).toMatchObject({ code: "VALIDATION_FAILED" });
+      expect(await refusal(ctx, () => w.ownerA.client.entities.delete("staff", ownerId))).toMatchObject({ code: "FORBIDDEN" });
+      expect(await refusal(ctx, () => w.ownerB.client.entities.delete("staff", cashierId))).toMatchObject({ code: "NOT_FOUND" });
+
+      await w.ownerA.client.entities.delete("staff", cashierId);
+      expect(await refusal(ctx, () => w.ownerA.client.entities.get("staff", cashierId))).toMatchObject({ code: "NOT_FOUND" });
+      expect(((await w.ownerA.client.entities.list("staff")).items as Item[]).map((s) => s.id)).toEqual([ownerId]);
+    }));
+
+  it("updates the business, locations and registers", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const business = (await w.ownerA.client.entities.list("business")).items as Item[];
+      expect(business.map((b) => b.id)).toEqual([w.a.businessId]);
+      expect(await w.ownerA.client.entities.update("business", w.a.businessId, { name: "Кофейня A+" })).toMatchObject({ name: "Кофейня A+" });
+      expect(await refusal(ctx, () => w.ownerB.client.entities.update("business", w.a.businessId, { name: "Чужая" }))).toMatchObject({ code: "NOT_FOUND" });
+
+      const { locationId, registerId, registerCode } = loc(w.a, 0);
+      const target = loc(w.a, 1).locationId;
+      expect(await w.ownerA.client.entities.update("location", locationId, { name: "Центр", address: "Тверская, 1" })).toMatchObject({
+        id: locationId, name: "Центр", address: "Тверская, 1",
+      });
+      expect(await w.ownerA.client.entities.update("register", registerId, { name: "Окно", locationId: target })).toMatchObject({
+        id: registerId, name: "Окно", locationId: target,
+      });
+      expect(await refusal(ctx, () => w.ownerA.client.entities.update("register", registerId, { locationId: loc(w.b, 0).locationId }))).toMatchObject({
+        code: "NOT_FOUND",
+      });
+      expect(await refusal(ctx, () => w.ownerA.client.entities.update("program", w.a.programId, { locationIds: [loc(w.b, 0).locationId] }))).toMatchObject({
+        code: "NOT_FOUND",
+      });
+
+      const renewed = (await w.ownerA.client.entities.update("register", registerId, { regenerateCode: true })) as Item;
+      expect(renewed["code"]).toEqual(expect.any(String));
+      expect(renewed["code"]).not.toBe(registerCode);
+      expect(await refusal(ctx, () => w.guest.client.guest.scan({ registerCode }))).toMatchObject({ code: "NOT_FOUND" });
+      await expect(w.guest.client.guest.scan({ registerCode: renewed["code"] as string })).resolves.toBeDefined();
     }));
 
   it("pages lists oldest first and filters them", (ctx) =>
