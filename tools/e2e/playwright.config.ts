@@ -23,7 +23,9 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], locale: "en-US" } }],
+  // `channel: "chromium"` runs the full Chromium in the new headless mode: the default headless
+  // shell reports `Notification.permission` as "denied" even after `grantPermissions`.
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], channel: "chromium", locale: "en-US" } }],
   webServer: [
     {
       command: "node src/main.ts",

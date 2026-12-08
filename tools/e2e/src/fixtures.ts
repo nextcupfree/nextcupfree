@@ -9,6 +9,17 @@ import { adminUrl, guestUrl, mockUrl } from "./urls.ts";
 
 export { expect } from "@playwright/test";
 
+/** Reward title of the seeded Program (the mock's own example is in Russian). */
+export const rewardTitle = "Free coffee";
+
+/** The docs/protocol.md example Program: Reward at 6 Stamps, 1 welcome Stamp, at most 3 per accrual and 5 per 24 h. */
+export const seededProgram: NonNullable<Body<"testCreateBusiness">["program"]> = {
+  mechanic: "stamps",
+  assetPack: "coffee-classic",
+  counters: { stamps: { maxPerOperation: 3, maxPerDay: 5, cooldownMinutes: 0, welcome: 1, carryOver: false } },
+  rewards: [{ id: "free-coffee", counter: "stamps", cost: 6, attrs: { public: { title: rewardTitle } } }],
+};
+
 export type EmailKind = "sign-in" | "sign-up" | "invite" | "guest-recovery";
 export type Notification = Ok<"testListNotifications">["items"][number];
 export type SeededBusiness = Ok<"testCreateBusiness">;
@@ -20,7 +31,10 @@ export type Mock = {
   emailToken(to: string, kind: EmailKind): Promise<string>;
   /** Recorded notifications, newest first. */
   notifications(customerId?: string): Promise<Notification[]>;
+  /** A Business with one Location, Register and `seededProgram` unless `input` says otherwise. */
   seedBusiness(input?: Body<"testCreateBusiness">): Promise<SeededBusiness>;
+  /** Seeds a Business and signs `page`'s context in as its Owner; returns the Business and its first Register. */
+  seedOwner(page: Page): Promise<{ business: SeededBusiness; registerId: string; registerCode: string }>;
   /** Signs `context` in as a Staff member: the session cookie lands in that browser context. */
   signInStaff(context: BrowserContext, businessId: string, role: StaffRole, locationIds?: string[]): Promise<void>;
 };
@@ -54,6 +68,12 @@ export const test = base.extend<Fixtures>({
       const request = await playwright.request.newContext({ baseURL: mockUrl });
       const sdk = sdkOver(request, mockUrl);
       await sdk.testSupport.reset();
+      const seedBusiness: Mock["seedBusiness"] = (input = {}) => sdk.testSupport.createBusiness({ program: seededProgram, ...input });
+      const signInStaff: Mock["signInStaff"] = async (context, businessId, role, locationIds) => {
+        // Through the admin app's proxy, so the cookie is set for `localhost` in this context.
+        const staffSdk = sdkOver(context.request, adminUrl);
+        await staffSdk.testSupport.createStaffSession({ businessId, role, ...(locationIds ? { locationIds } : {}) });
+      };
       await use({
         sdk,
         async emailToken(to, kind) {
@@ -66,11 +86,14 @@ export const test = base.extend<Fixtures>({
           const { items } = await sdk.testSupport.notifications(customerId ? { customerId } : {});
           return items;
         },
-        seedBusiness: (input = {}) => sdk.testSupport.createBusiness(input),
-        async signInStaff(context, businessId, role, locationIds) {
-          // Through the admin app's proxy, so the cookie is set for `localhost` in this context.
-          const staffSdk = sdkOver(context.request, adminUrl);
-          await staffSdk.testSupport.createStaffSession({ businessId, role, ...(locationIds ? { locationIds } : {}) });
+        seedBusiness,
+        signInStaff,
+        async seedOwner(page) {
+          const business = await seedBusiness();
+          await signInStaff(page.context(), business.businessId, "owner");
+          const register = business.locations[0];
+          if (!register) throw new Error("the mock seeded a Business without a Register");
+          return { business, registerId: register.registerId, registerCode: register.registerCode };
         },
       });
       await request.dispose();
