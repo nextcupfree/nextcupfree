@@ -1,0 +1,122 @@
+// Test fixtures: a fresh mock state per test, the SDK for seeding and reading what the
+// mock recorded (emails, notifications), and separate browser contexts for guests and
+// staff (both apps run on `localhost`, so one context would share their cookies).
+import { type Browser, type BrowserContext, type Page, test as base, devices } from "@playwright/test";
+import type { Body, Ok } from "@nextcupfree/sdk";
+import { installPushStub } from "./push-stub.ts";
+import { type Sdk, sdkOver } from "./request-fetch.ts";
+import { adminUrl, guestUrl, mockUrl } from "./urls.ts";
+
+export { expect } from "@playwright/test";
+
+export type EmailKind = "sign-in" | "sign-up" | "invite" | "guest-recovery";
+export type Notification = Ok<"testListNotifications">["items"][number];
+export type SeededBusiness = Ok<"testCreateBusiness">;
+export type StaffRole = Body<"testCreateStaffSession">["role"];
+
+export type Mock = {
+  sdk: Sdk;
+  /** Token of the newest email of `kind` sent to `to`. */
+  emailToken(to: string, kind: EmailKind): Promise<string>;
+  /** Recorded notifications, newest first. */
+  notifications(customerId?: string): Promise<Notification[]>;
+  seedBusiness(input?: Body<"testCreateBusiness">): Promise<SeededBusiness>;
+  /** Signs `context` in as a Staff member: the session cookie lands in that browser context. */
+  signInStaff(context: BrowserContext, businessId: string, role: StaffRole, locationIds?: string[]): Promise<void>;
+};
+
+type Fixtures = {
+  mock: Mock;
+  /** Opens a new guest browser (Android phone) with notifications allowed and push stubbed. */
+  newGuest: () => Promise<Page>;
+  /** Opens a new staff browser (desktop). */
+  newStaff: () => Promise<Page>;
+  guest: Page;
+  staff: Page;
+};
+
+async function guestContext(browser: Browser): Promise<BrowserContext> {
+  const { defaultBrowserType: _ignored, ...pixel } = devices["Pixel 7"];
+  const context = await browser.newContext({ ...pixel, locale: "en-US", baseURL: guestUrl });
+  await context.grantPermissions(["notifications"], { origin: guestUrl });
+  await installPushStub(context);
+  return context;
+}
+
+async function staffContext(browser: Browser): Promise<BrowserContext> {
+  const { defaultBrowserType: _ignored, ...desktop } = devices["Desktop Chrome"];
+  return browser.newContext({ ...desktop, locale: "en-US", baseURL: adminUrl });
+}
+
+export const test = base.extend<Fixtures>({
+  mock: [
+    async ({ playwright }, use) => {
+      const request = await playwright.request.newContext({ baseURL: mockUrl });
+      const sdk = sdkOver(request, mockUrl);
+      await sdk.testSupport.reset();
+      await use({
+        sdk,
+        async emailToken(to, kind) {
+          const { items } = await sdk.testSupport.emails({ to });
+          const email = items.find((item) => item.kind === kind);
+          if (!email) throw new Error(`no "${kind}" email was recorded for the test address`);
+          return email.token;
+        },
+        async notifications(customerId) {
+          const { items } = await sdk.testSupport.notifications(customerId ? { customerId } : {});
+          return items;
+        },
+        seedBusiness: (input = {}) => sdk.testSupport.createBusiness(input),
+        async signInStaff(context, businessId, role, locationIds) {
+          // Through the admin app's proxy, so the cookie is set for `localhost` in this context.
+          const staffSdk = sdkOver(context.request, adminUrl);
+          await staffSdk.testSupport.createStaffSession({ businessId, role, ...(locationIds ? { locationIds } : {}) });
+        },
+      });
+      await request.dispose();
+    },
+    { auto: true },
+  ],
+
+  newGuest: async ({ browser }, use) => {
+    const contexts: BrowserContext[] = [];
+    await use(async () => {
+      const context = await guestContext(browser);
+      contexts.push(context);
+      return context.newPage();
+    });
+    for (const context of contexts) await context.close();
+  },
+
+  newStaff: async ({ browser }, use) => {
+    const contexts: BrowserContext[] = [];
+    await use(async () => {
+      const context = await staffContext(browser);
+      contexts.push(context);
+      return context.newPage();
+    });
+    for (const context of contexts) await context.close();
+  },
+
+  guest: async ({ newGuest }, use) => use(await newGuest()),
+  staff: async ({ newStaff }, use) => use(await newStaff()),
+});
+
+/** A unique test email address (the mock rate-limits emails per address). */
+export function testEmail(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID().slice(0, 8)}@example.test`;
+}
+
+/**
+ * Collects script errors and console errors (CSP violations are console errors). HTTP error
+ * statuses ("Failed to load resource", e.g. 401 before sign-in) are expected protocol answers.
+ */
+export function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() !== "error" || message.text().startsWith("Failed to load resource:")) return;
+    errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
+}

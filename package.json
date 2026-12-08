@@ -15,7 +15,8 @@
     "test": "pnpm -r --if-present run test",
     "conformance": "pnpm --filter @nextcupfree/conformance run conformance",
     "conformance:mock": "node scripts/conformance-mock.ts",
-    "dev:cashier": "node scripts/dev-cashier.ts"
+    "dev:cashier": "node scripts/dev-cashier.ts",
+    "e2e": "pnpm --filter @nextcupfree/e2e run e2e"
   },
   "devDependencies": {
     "openapi-typescript": "7.13.0",
