@@ -1,0 +1,32 @@
+// Guest code lookup by manual entry, the fallback to the camera (roadmap "Admin app (MVP)").
+import { customerPanel, openRegister } from "../src/admin.ts";
+import { expect, test } from "../src/fixtures.ts";
+import { scan } from "../src/guest.ts";
+
+test("staff opens a Customer by the Guest code typed by hand", async ({ mock, staff, guest }) => {
+  const { registerId, registerCode } = await mock.seedOwner(staff);
+  await openRegister(staff, registerId);
+  const { marker } = await scan(guest, registerCode);
+
+  // The guest shows the code; the QR has no text, so read the code the app received.
+  const codeResponse = guest.waitForResponse((response) => response.url().endsWith("/api/v1/guest/code") && response.ok());
+  await guest.getByRole("button", { name: "Show my code" }).click();
+  const { code } = (await (await codeResponse).json()) as { code: string };
+  await expect(guest.getByRole("img", { name: /code/i })).toBeVisible();
+
+  await staff.getByRole("button", { name: "Guest code" }).click();
+  const lookup = staff.getByRole("region", { name: "Find a customer by Guest code" });
+  await lookup.getByLabel("Or enter the code by hand").fill(code);
+  await lookup.getByRole("button", { name: "Find" }).click();
+  await expect(customerPanel(staff, marker)).toBeVisible();
+});
+
+test("an unknown Guest code is explained", async ({ mock, staff }) => {
+  const { registerId } = await mock.seedOwner(staff);
+  await openRegister(staff, registerId);
+  await staff.getByRole("button", { name: "Guest code" }).click();
+  const lookup = staff.getByRole("region", { name: "Find a customer by Guest code" });
+  await lookup.getByLabel("Or enter the code by hand").fill("no-such-code");
+  await lookup.getByRole("button", { name: "Find" }).click();
+  await expect(lookup.getByText("Code not found or expired — ask the guest to refresh it.")).toBeVisible();
+});

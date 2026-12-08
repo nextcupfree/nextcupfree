@@ -1,7 +1,7 @@
 import { resolveMechanic, type ConfigErrors, type ProgramLike } from "@nextcupfree/mechanics";
 import { Button, Card, Notice, Spinner, Stack, Switch, useT } from "@nextcupfree/ui";
 import { useCallback, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useConfirm } from "../../shared/ConfirmDialog.tsx";
 import { listAll } from "../../shared/entities.ts";
@@ -16,28 +16,36 @@ import { programsMessages } from "./messages.ts";
 import "./programs.css";
 
 type EditorData = { program: ProgramEntity | undefined; locations: Location[] };
+type LoadedEditorData = EditorData & { programId: string | undefined };
+
+/** Navigation state after creating a Program: the new page shows "Saved.". */
+type EditorNavigationState = { saved?: boolean } | null;
 
 /** `/programs/new` and `/programs/:programId` (Owner). */
 export function ProgramEditorPage() {
   const { programId } = useParams();
   const sdk = useSdk();
-  const load = useCallback(async (): Promise<EditorData> => {
+  const load = useCallback(async (): Promise<LoadedEditorData> => {
     const [program, locations] = await Promise.all([
       programId ? sdk.entities.get("program", programId).then((p) => p as ProgramEntity) : Promise.resolve(undefined),
       listAll<Location>(sdk, "location"),
     ]);
-    return { program, locations: locations.items };
+    return { programId, program, locations: locations.items };
   }, [sdk, programId]);
   const { state, reload } = useLoad(load, "program");
   if (state.status === "loading") return <Spinner />;
   if (state.status === "error") return <ErrorNotice error={state.error} onRetry={reload} />;
-  return <ProgramEditor key={programId ?? "new"} {...state.data} />;
+  // useLoad keeps the previous data while it reloads; after "/programs/new" → "/programs/<id>"
+  // that data belongs to the old route, and the editor's state is initialized only once.
+  if (state.data.programId !== programId) return <Spinner />;
+  return <ProgramEditor key={programId ?? "new"} program={state.data.program} locations={state.data.locations} />;
 }
 
 function ProgramEditor({ program, locations }: EditorData) {
   const t = useT(programsMessages);
   const sdk = useSdk();
   const navigate = useNavigate();
+  const navigationState = useLocation().state as EditorNavigationState;
   const { confirm, dialog } = useConfirm();
   const m = resolveMechanic(program?.mechanic ?? "stamps");
   const [config, setConfig] = useState(() => (program ? m.fromProgramConfig(program) : m.defaultConfig));
@@ -46,7 +54,7 @@ function ProgramEditor({ program, locations }: EditorData) {
   const [current, setCurrent] = useState(program);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(() => program !== undefined && navigationState?.saved === true);
   const [tried, setTried] = useState(false);
 
   // A VALIDATION_FAILED field of the last save, shown until that part of the form changes.
@@ -100,7 +108,7 @@ function ProgramEditor({ program, locations }: EditorData) {
     if (!current) {
       const program = m.toProgramConfig(config);
       const created = await run("save", () => sdk.entities.create("program", { ...program, active, ...scopeBody(scope) }), program);
-      if (created) void navigate(`/programs/${encodeURIComponent(created.id)}`, { replace: true });
+      if (created) void navigate(`/programs/${encodeURIComponent(created.id)}`, { replace: true, state: { saved: true } satisfies EditorNavigationState });
       return;
     }
     const program = m.toProgramConfig(config, current);
