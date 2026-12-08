@@ -8,9 +8,13 @@ const log = logger("dev-panel");
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Link a notification tap would open: the payload URL with the confirmation token for the guest app. */
-export function tapUrl(guestAppUrl: string, payload: { url?: string; confirmToken?: string }): string {
-  const url = new URL(payload.url ?? "/", `${guestAppUrl}/`);
+/**
+ * Link a notification tap would open: the payload URL with the confirmation token for the guest app;
+ * a broadcast without a link opens the card of its business (as the guest app's service worker does).
+ */
+export function tapUrl(guestAppUrl: string, payload: { kind?: string; url?: string; confirmToken?: string; businessId?: string }): string {
+  const fallback = payload.kind === "broadcast" && payload.businessId ? `/cards/${encodeURIComponent(payload.businessId)}` : "/";
+  const url = new URL(payload.url ?? fallback, `${guestAppUrl}/`);
   if (payload.confirmToken) url.searchParams.set("confirmToken", payload.confirmToken);
   return url.toString();
 }
