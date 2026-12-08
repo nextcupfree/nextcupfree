@@ -113,4 +113,24 @@ describe("guest", () => {
       expect(await refusal(ctx, () => w.ownerA.client.entities.get("customer", cid))).toMatchObject({ code: "NOT_FOUND" });
       expect(await w.ownerA.client.entities.get("operation", operation.id)).toMatchObject({ id: operation.id, amount: 1 });
     }));
+
+  it("answers a replayed data deletion with the stored result", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await scanIn(w.a, w.guest);
+      const saved = new Map(w.guest.jar);
+      const lost = (key: string) => {
+        // The first response was lost: the device still holds its old cookie.
+        const retry = w.guest.with({ idempotencyKey: key });
+        retry.jar.clear();
+        for (const [k, v] of saved) retry.jar.set(k, v);
+        return retry;
+      };
+      await w.guest.with({ idempotencyKey: "delete-replay-0001" }).client.guest.deleteData();
+
+      const replay = lost("delete-replay-0001");
+      await replay.client.guest.deleteData();
+      expect(replay.jar.get("ncf_device")).toBe("");
+
+      expect(await refusal(ctx, () => lost("delete-other-0002").client.guest.deleteData())).toMatchObject({ code: "UNAUTHENTICATED" });
+    }));
 });
