@@ -742,7 +742,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create an Install link for adding the app to the Home Screen (ADR-0008) */
+        /**
+         * Create an Install link for adding the app to the Home Screen (ADR-0008)
+         * @description A replay with the same `Idempotency-Key` returns the same link with the
+         *     same `expiresAt`; the token may be new because servers keep only token
+         *     hashes, and the previous token then stops working, so one link stays
+         *     live. If the link was already claimed or has expired, a replay issues a
+         *     new link.
+         */
         post: operations["createInstallLink"];
         delete?: never;
         options?: never;
@@ -1006,6 +1013,10 @@ export interface paths {
          * @description Deletes the guest, devices, Push subscriptions, consents, recovery
          *     methods and Customers in all businesses. Operations stay in the
          *     businesses' logs without a link to a person. Clears the cookie.
+         *
+         *     A replay with the same `Idempotency-Key` and the same device cookie
+         *     returns `204` and clears the cookie again, although the device no
+         *     longer exists; another key gets `UNAUTHENTICATED`.
          */
         delete: operations["deleteGuest"];
         options?: never;
