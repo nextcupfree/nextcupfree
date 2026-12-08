@@ -160,6 +160,41 @@ describe("redemption", () => {
       }
     }));
 
+  it("checks the balance again when the guest confirms", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const cid = await customerWith(6);
+      const { redemption } = await requestFor(cid);
+      const token = (await lastNotification(cid)).payload.confirmToken ?? "";
+      await w.ownerA.client.commands.operationAdjust({ customerId: cid, programId: w.a.programId, counter: "stamps", amount: -1, reason: "test" });
+      expect(await refusal(ctx, () => w.guest.client.guest.confirmRedemption(redemption.id, { token }))).toMatchObject({ code: "INSUFFICIENT_BALANCE", status: 422 });
+      expect(await statusOf(redemption.id)).toBe("pending");
+    }));
+
+  it("resends with a subscription alone after the consent is withdrawn", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const cid = await customerWith(6);
+      const { redemption } = await requestFor(cid);
+      await w.guest.client.guest.withdrawConsent(w.a.businessId);
+      const resent = await w.guest.client.commands.redemptionResend({ redemptionId: redemption.id });
+      expect(resent.redemption.status).toBe("pending");
+      expect((await lastNotification(cid)).payload.redemptionId).toBe(redemption.id);
+    }));
+
+  it("shows a Cashier only redemptions of Customers they serve", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const elsewhere = new Actor("elsewhere");
+      const far = await scanIn(w.a, elsewhere, 1);
+      await w.ownerA.client.commands.accrualCreate({ customerId: far, programId: w.a.programId, counter: "stamps", amount: 6 });
+      await makePushReady(elsewhere, w.a.businessId);
+      const hidden = (await requestFor(far)).redemption;
+      const near = await customerWith(6);
+      const shown = (await requestFor(near)).redemption;
+      const ids = (await w.cashierA.client.entities.list("redemption")).items.map((r) => r.id);
+      expect(ids).toContain(shown.id);
+      expect(ids).not.toContain(hidden.id);
+      expect((await w.ownerA.client.entities.list("redemption")).items.map((r) => r.id)).toEqual(expect.arrayContaining([shown.id, hidden.id]));
+    }));
+
   it("isolates businesses", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       const cid = await customerWith(6);
