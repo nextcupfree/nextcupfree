@@ -24,3 +24,45 @@
 .ncf-card-page__marker--scanned {
   outline: 3px solid var(--ncf-color-accent);
 }
+
+.ncf-promo {
+  padding: var(--ncf-space-3);
+  border-radius: var(--ncf-radius-l);
+  background: var(--ncf-color-accent);
+  color: var(--ncf-color-on-accent);
+  font-weight: 600;
+}
+
+.ncf-promo p {
+  margin: 0;
+}
+
+.ncf-promo a {
+  color: inherit;
+}
+
+.ncf-review {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ncf-space-2);
+  padding: var(--ncf-space-3);
+  border: 1px solid var(--ncf-color-border);
+  border-radius: var(--ncf-radius-l);
+  background: var(--ncf-color-surface-alt);
+}
+
+.ncf-review__text {
+  flex: 1;
+  margin: 0;
+}
+
+.ncf-review__close {
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  background: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--ncf-color-text);
+}

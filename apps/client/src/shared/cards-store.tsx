@@ -13,6 +13,8 @@ export type CardsState = {
   cards: Record<string, GuestCard>;
   /** Latest Redemption per Customer id, from guest events or a confirmation. */
   redemptions: Record<string, Redemption>;
+  /** Time (ms) of the latest Accrual (not welcome Stamps) per Customer id seen in this session. */
+  accruals: Record<string, number>;
 };
 
 export type CardsAction =
@@ -22,9 +24,10 @@ export type CardsAction =
   | { type: "scanned"; result: GuestScanResult }
   | { type: "customer"; customer: Customer }
   | { type: "redemption"; redemption: Redemption }
+  | { type: "accrued"; customerId: string; at: number }
   | { type: "removed" };
 
-export const initialCardsState: CardsState = { status: "idle", error: null, cards: {}, redemptions: {} };
+export const initialCardsState: CardsState = { status: "idle", error: null, cards: {}, redemptions: {}, accruals: {} };
 
 function withCustomer(cards: Record<string, GuestCard>, customer: Customer): Record<string, GuestCard> {
   const entry = Object.entries(cards).find(([, card]) => card.customer.id === customer.id);
@@ -51,6 +54,8 @@ export function cardsReducer(state: CardsState, action: CardsAction): CardsState
       return { ...state, cards: withCustomer(state.cards, action.customer) };
     case "redemption":
       return { ...state, redemptions: { ...state.redemptions, [action.redemption.customerId]: action.redemption } };
+    case "accrued":
+      return { ...state, accruals: { ...state.accruals, [action.customerId]: action.at } };
     case "removed":
       return { ...initialCardsState, status: "ready" };
   }

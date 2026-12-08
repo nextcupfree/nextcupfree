@@ -39,4 +39,12 @@ describe("cardsReducer", () => {
     expect(state.redemptions["cus_1"]).toBe(redemption);
     expect(cardsReducer(state, { type: "removed" })).toEqual({ ...initialCardsState, status: "ready" });
   });
+
+  it("records the time of the last accrual per Customer until the cards are removed", () => {
+    const before = cardsState([card()]);
+    const after = cardsReducer(before, { type: "accrued", customerId: "cus_1", at: 1000 });
+    expect(after.accruals).toEqual({ cus_1: 1000 });
+    expect(cardsReducer(after, { type: "accrued", customerId: "cus_1", at: 2000 }).accruals).toEqual({ cus_1: 2000 });
+    expect(cardsReducer(after, { type: "removed" }).accruals).toEqual({});
+  });
 });

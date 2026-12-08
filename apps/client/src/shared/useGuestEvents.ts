@@ -7,7 +7,12 @@ import type { GuestEvent } from "./types.ts";
 
 export function eventActions(event: GuestEvent): CardsAction[] {
   switch (event.type) {
-    case "accrual.created":
+    case "accrual.created": {
+      const actions: CardsAction[] = [{ type: "customer", customer: event.data.customer }];
+      // Only a Stamp given at the register asks for a review, not welcome Stamps or adjustments.
+      if (event.data.operation?.kind === "accrual") actions.push({ type: "accrued", customerId: event.data.customer.id, at: Date.now() });
+      return actions;
+    }
     case "customer.pushReady":
       return [{ type: "customer", customer: event.data.customer }];
     case "redemption.requested":

@@ -1,6 +1,7 @@
 import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { business, card, cardsState, customer, fakeServer, renderApp } from "../../test-utils.tsx";
+import { business, card, cardsState, customer, fakeServer, renderApp, sseResponse } from "../../test-utils.tsx";
+import { localDate } from "./promo.ts";
 
 describe("CardPage", () => {
   it("shows the marker and the stamps of the docs program example", async () => {
@@ -62,5 +63,81 @@ describe("Guest code", () => {
       await vi.advanceTimersByTimeAsync(5 * 60_000 - 9_000);
     });
     expect(server.find("GET /guest/code")).toHaveLength(2);
+  });
+});
+
+describe("Promo banner", () => {
+  const promoCard = (pub: Record<string, unknown>) => cardsState([card({ business: { ...business, attrs: { public: pub } } })]);
+
+  it("shows the promo text, as a link when it has one", async () => {
+    renderApp({ route: "/cards/bus_1", cards: promoCard({ promoText: "Какао за полцены", promoUrl: "https://example.com/menu" }) });
+    const link = await screen.findByRole("link", { name: "Какао за полцены" });
+    expect(link.getAttribute("href")).toBe("https://example.com/menu");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it("shows plain text without a link and hides an ended promo", async () => {
+    const { unmount } = renderApp({ route: "/cards/bus_1", cards: promoCard({ promoText: "Какао за полцены", promoUntil: localDate(new Date()) }) });
+    expect(await screen.findByText("Какао за полцены")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Какао за полцены" })).toBeNull();
+    unmount();
+    renderApp({ route: "/cards/bus_1", cards: promoCard({ promoText: "Какао за полцены", promoUntil: "2020-01-01" }) });
+    await screen.findByRole("heading", { name: "Кофейня A" });
+    expect(screen.queryByText("Какао за полцены")).toBeNull();
+  });
+});
+
+describe("Review prompt", () => {
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  const reviewed = (pub: Record<string, unknown> = { reviewUrl: "https://yandex.ru/maps/org/1" }) => cardsState([card({ business: { ...business, attrs: { public: pub } } })]);
+  const accrual = (kind: string) =>
+    fakeServer({
+      "GET /guest/events": () =>
+        sseResponse([{ id: "1", type: "accrual.created", data: { operation: { kind }, balance: 4, customer: customer({ balances: { prg_1: { stamps: 4 } } }) } }]),
+    });
+  const accrued = () => screen.findByRole("img", { name: /4.*6/ });
+
+  it("asks for a review after an accrual and remembers when it was closed", async () => {
+    renderApp({ route: "/cards/bus_1", server: accrual("accrual"), cards: reviewed() });
+    const link = await screen.findByRole("link", { name: "Leave a review on Yandex Maps" });
+    expect(link.getAttribute("href")).toBe("https://yandex.ru/maps/org/1");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.getByText("Enjoyed it?")).toBeTruthy();
+    const before = Date.now();
+    await act(async () => screen.getByRole("button", { name: "Close" }).click());
+    expect(screen.queryByRole("link", { name: "Leave a review on Yandex Maps" })).toBeNull();
+    expect(Number(localStorage.getItem("ncf.review.bus_1"))).toBeGreaterThanOrEqual(before);
+  });
+
+  it("remembers a click on the link", async () => {
+    renderApp({ route: "/cards/bus_1", server: accrual("accrual"), cards: reviewed({ reviewUrl: "https://example.com/r" }) });
+    const link = await screen.findByRole("link", { name: "Leave a review" });
+    link.addEventListener("click", (event) => event.preventDefault());
+    await act(async () => link.click());
+    expect(localStorage.getItem("ncf.review.bus_1")).not.toBeNull();
+    expect(screen.queryByRole("link", { name: "Leave a review" })).toBeNull();
+  });
+
+  it("does not ask after welcome Stamps", async () => {
+    renderApp({ route: "/cards/bus_1", server: accrual("welcome"), cards: reviewed() });
+    await accrued();
+    expect(screen.queryByText("Enjoyed it?")).toBeNull();
+  });
+
+  it("does not ask without a review link", async () => {
+    renderApp({ route: "/cards/bus_1", server: accrual("accrual"), cards: reviewed({}) });
+    await accrued();
+    expect(screen.queryByText("Enjoyed it?")).toBeNull();
+  });
+
+  it("does not ask again within 30 days", async () => {
+    localStorage.setItem("ncf.review.bus_1", String(Date.now() - 86_400_000));
+    renderApp({ route: "/cards/bus_1", server: accrual("accrual"), cards: reviewed() });
+    await accrued();
+    expect(screen.queryByText("Enjoyed it?")).toBeNull();
   });
 });
