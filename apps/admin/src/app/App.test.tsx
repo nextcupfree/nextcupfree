@@ -96,7 +96,7 @@ describe("navigation", () => {
 
   it("shows every section to the Owner", async () => {
     renderApp({ route: "/registers", routes: testRoutes, session: ownerSession() });
-    expect(await labels()).toEqual(["Register", "Setup", "Program", "Cashiers", "Operation log", "Account"]);
+    expect(await labels()).toEqual(["Register", "Setup", "Program", "Cashiers", "Broadcasts", "Operation log", "Account"]);
   });
 
   it("shows the Cashier only their sections", async () => {

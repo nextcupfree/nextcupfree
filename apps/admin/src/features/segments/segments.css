@@ -1,0 +1,9 @@
+.ncf-segment-row {
+  justify-content: space-between;
+  gap: var(--ncf-space-2);
+  flex-wrap: wrap;
+}
+
+.ncf-segment-editor {
+  max-width: 36rem;
+}
