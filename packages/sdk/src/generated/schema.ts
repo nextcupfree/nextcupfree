@@ -1054,10 +1054,57 @@ export interface paths {
         put?: never;
         /**
          * Run a report query
-         * @description Owner only. The server always adds the filter by the current
-         *     business and limits rows (`limits.queryMaxRows` of `/meta`) and
-         *     execution time. Plan features limit datasets and measures
-         *     (`FEATURE_NOT_IN_PLAN`).
+         * @description Owner only, on every plan (`reports.builder` locks only the report
+         *     builder screen of the admin; this operation never checks it). The
+         *     server always adds the filter by the current business and limits
+         *     rows (`limits.queryMaxRows` of `/meta`) and execution time.
+         *
+         *     Fields per dataset (filters, dimensions and measures may use only
+         *     these; kinds in brackets):
+         *     - `customers` (alive Customers; deleted guests are left out): `id`
+         *       [id], `marker` [text], `pushReady` [bool], `marketingConsent`
+         *       [bool], `lastSeenAt` [time], `createdAt` [time],
+         *       `attrs.<scope>.<path>`.
+         *     - `operations`: `id`, `kind` [text], `customerId` [id], `programId`
+         *       [id], `counter` [text], `amount` [number], `staffId` [id],
+         *       `registerId` [id], `createdAt` [time].
+         *     - `scans`: `id`, `customerId` [id], `registerId` [id], `createdAt`
+         *       [time of the Scan].
+         *     - `redemptions`: `id`, `customerId`, `programId` [id], `rewardId`,
+         *       `counter`, `status` [text], `cost` [number], `staffId`,
+         *       `registerId` [id], `requestedAt`, `expiresAt`, `confirmedAt`,
+         *       `createdAt` (= `requestedAt`) [time].
+         *     - `notifications` (Service notifications and Broadcast notifications
+         *       sent to Customers of the business): `id`, `kind` [text:
+         *       `redemption.confirm`, `broadcast`], `customerId`, `broadcastId`
+         *       [id], `createdAt` [time].
+         *     - `entities:x-<kind>`: `id`, `createdAt`, `updatedAt` [time],
+         *       `attrs.<scope>.<path>`.
+         *
+         *     `customerId` is the effective Customer after a recovery merge. Rows
+         *     of deleted guests stay (anonymous) in every dataset except
+         *     `customers`. The Owner reads every attrs scope.
+         *
+         *     Measures: `count`; `countDistinct:<field>` for any field except
+         *     attrs; `sum:`/`avg:` for number fields; `min:`/`max:` for number and
+         *     time fields. Absent or empty `measures` means `["count"]`.
+         *     Dimensions: at most 3, no repeats. A time field in `dimensions`
+         *     needs `timeGrain`, and `timeGrain` needs a time dimension. The value
+         *     of a time dimension is the start of its bucket, computed in
+         *     `timeZone`; weeks start on Monday.
+         *
+         *     Result columns: dimensions, then measures, in request order, named
+         *     as in the request. Without dimensions there is exactly one row
+         *     (`count` 0, other measures `null` on no data). Rows are ordered by
+         *     `order` (fields must be result columns), then by every dimension
+         *     ascending; `null` sorts last in both directions, text compares by
+         *     code points. `limit` defaults to and is capped by
+         *     `limits.queryMaxRows`; `truncated` tells that more rows existed.
+         *
+         *     `VALIDATION_FAILED` names the part in `details.field`: `dataset`,
+         *     `measures.<i>`, `dimensions` (too many), `dimensions.<i>`,
+         *     `filters.<i>`, `order.<i>`, `timeGrain`, `timeZone`, or `query` when
+         *     the query hit the server time limit (narrow the filters).
          */
         post: operations["runQuery"];
         delete?: never;
@@ -1169,7 +1216,7 @@ export interface components {
             /** @description Web Push VAPID public key; present when Web Push is configured. */
             vapidPublicKey?: string;
             limits?: {
-                /** @description Row limit of `/query` and `/export`. */
+                /** @description Row limit of `/query` and `/export`; also the default `limit` of `/query`. */
                 queryMaxRows?: number;
             };
         };
@@ -1362,7 +1409,9 @@ export interface components {
             /**
              * @description Plan features. Known: `broadcasts.segments` (send a broadcast to a
              *     segment with filters), `broadcasts.scheduled` (send with
-             *     `scheduledAt`), `reports.builder`, `export`.
+             *     `scheduledAt`), `reports.builder` (report builder screen of the
+             *     admin; `/query` itself is available on every plan), `export`
+             *     (`/export`).
              * @example [
              *       "broadcasts.segments",
              *       "broadcasts.scheduled"
@@ -1788,7 +1837,7 @@ export interface components {
             field: string;
             /** @enum {string} */
             op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "in" | "contains" | "exists";
-            /** @description Any JSON value; for `createdAt`-like fields also relative time such as `-30d` or `-1y`. */
+            /** @description Any JSON value; for time fields also relative time such as `-30d` or `-1y` (from the moment of the request; `h`, `d`, `w` = 7d, `m` = 30d, `y` = 365d). */
             value?: unknown;
         };
         QueryOrder: {
@@ -1804,8 +1853,17 @@ export interface components {
             measures?: string[];
             dimensions?: string[];
             filters?: components["schemas"]["QueryFilter"][];
-            /** @enum {string} */
+            /**
+             * @description Bucket size of the time fields in `dimensions`.
+             * @enum {string}
+             */
             timeGrain?: "hour" | "day" | "week" | "month";
+            /**
+             * @description IANA time zone of the time buckets, e.g. `Europe/Moscow`. Does not change relative-time filters. Segments ignore it.
+             * @default UTC
+             * @example Europe/Moscow
+             */
+            timeZone?: string;
             order?: components["schemas"]["QueryOrder"][];
             limit?: number;
         };
@@ -1815,9 +1873,10 @@ export interface components {
                 /** @enum {string} */
                 type: "string" | "number" | "boolean" | "time" | "json";
             }[];
+            /** @description One array per row, values in column order. `time` values are RFC 3339 instants; compare them as instants, not as strings. Ids carry their prefix. */
             rows: unknown[][];
             /** @description True when the row limit cut the result. */
-            truncated?: boolean;
+            truncated: boolean;
         };
         ExportInput: {
             dataset: components["schemas"]["QueryDataset"];

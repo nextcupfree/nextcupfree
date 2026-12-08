@@ -1655,10 +1655,57 @@ paths:
       operationId: runQuery
       summary: Run a report query
       description: |
-        Owner only. The server always adds the filter by the current
-        business and limits rows (`limits.queryMaxRows` of `/meta`) and
-        execution time. Plan features limit datasets and measures
-        (`FEATURE_NOT_IN_PLAN`).
+        Owner only, on every plan (`reports.builder` locks only the report
+        builder screen of the admin; this operation never checks it). The
+        server always adds the filter by the current business and limits
+        rows (`limits.queryMaxRows` of `/meta`) and execution time.
+
+        Fields per dataset (filters, dimensions and measures may use only
+        these; kinds in brackets):
+        - `customers` (alive Customers; deleted guests are left out): `id`
+          [id], `marker` [text], `pushReady` [bool], `marketingConsent`
+          [bool], `lastSeenAt` [time], `createdAt` [time],
+          `attrs.<scope>.<path>`.
+        - `operations`: `id`, `kind` [text], `customerId` [id], `programId`
+          [id], `counter` [text], `amount` [number], `staffId` [id],
+          `registerId` [id], `createdAt` [time].
+        - `scans`: `id`, `customerId` [id], `registerId` [id], `createdAt`
+          [time of the Scan].
+        - `redemptions`: `id`, `customerId`, `programId` [id], `rewardId`,
+          `counter`, `status` [text], `cost` [number], `staffId`,
+          `registerId` [id], `requestedAt`, `expiresAt`, `confirmedAt`,
+          `createdAt` (= `requestedAt`) [time].
+        - `notifications` (Service notifications and Broadcast notifications
+          sent to Customers of the business): `id`, `kind` [text:
+          `redemption.confirm`, `broadcast`], `customerId`, `broadcastId`
+          [id], `createdAt` [time].
+        - `entities:x-<kind>`: `id`, `createdAt`, `updatedAt` [time],
+          `attrs.<scope>.<path>`.
+
+        `customerId` is the effective Customer after a recovery merge. Rows
+        of deleted guests stay (anonymous) in every dataset except
+        `customers`. The Owner reads every attrs scope.
+
+        Measures: `count`; `countDistinct:<field>` for any field except
+        attrs; `sum:`/`avg:` for number fields; `min:`/`max:` for number and
+        time fields. Absent or empty `measures` means `["count"]`.
+        Dimensions: at most 3, no repeats. A time field in `dimensions`
+        needs `timeGrain`, and `timeGrain` needs a time dimension. The value
+        of a time dimension is the start of its bucket, computed in
+        `timeZone`; weeks start on Monday.
+
+        Result columns: dimensions, then measures, in request order, named
+        as in the request. Without dimensions there is exactly one row
+        (`count` 0, other measures `null` on no data). Rows are ordered by
+        `order` (fields must be result columns), then by every dimension
+        ascending; `null` sorts last in both directions, text compares by
+        code points. `limit` defaults to and is capped by
+        `limits.queryMaxRows`; `truncated` tells that more rows existed.
+
+        `VALIDATION_FAILED` names the part in `details.field`: `dataset`,
+        `measures.<i>`, `dimensions` (too many), `dimensions.<i>`,
+        `filters.<i>`, `order.<i>`, `timeGrain`, `timeZone`, or `query` when
+        the query hit the server time limit (narrow the filters).
       x-read-only: true
       security:
         - staffSession: []
@@ -1997,7 +2044,8 @@ components:
           properties:
             queryMaxRows:
               type: integer
-              description: Row limit of `/query` and `/export`.
+              minimum: 1
+              description: Row limit of `/query` and `/export`; also the default `limit` of `/query`.
     Attrs:
       type: object
       description: Free-form data by scope; each scope has its own read and write rights.
@@ -2345,7 +2393,9 @@ components:
           description: |
             Plan features. Known: `broadcasts.segments` (send a broadcast to a
             segment with filters), `broadcasts.scheduled` (send with
-            `scheduledAt`), `reports.builder`, `export`.
+            `scheduledAt`), `reports.builder` (report builder screen of the
+            admin; `/query` itself is available on every plan), `export`
+            (`/export`).
           items:
             type: string
           example: [broadcasts.segments, broadcasts.scheduled]
@@ -3199,7 +3249,7 @@ components:
           type: string
           enum: [eq, neq, gt, gte, lt, lte, in, contains, exists]
         value:
-          description: Any JSON value; for `createdAt`-like fields also relative time such as `-30d` or `-1y`.
+          description: Any JSON value; for time fields also relative time such as `-30d` or `-1y` (from the moment of the request; `h`, `d`, `w` = 7d, `m` = 30d, `y` = 365d).
     QueryOrder:
       type: object
       required: [field]
@@ -3234,6 +3284,13 @@ components:
         timeGrain:
           type: string
           enum: [hour, day, week, month]
+          description: Bucket size of the time fields in `dimensions`.
+        timeZone:
+          type: string
+          minLength: 1
+          default: UTC
+          description: IANA time zone of the time buckets, e.g. `Europe/Moscow`. Does not change relative-time filters. Segments ignore it.
+          example: Europe/Moscow
         order:
           type: array
           items:
@@ -3244,7 +3301,7 @@ components:
           maximum: 10000
     QueryResult:
       type: object
-      required: [columns, rows]
+      required: [columns, rows, truncated]
       properties:
         columns:
           type: array
@@ -3259,6 +3316,7 @@ components:
                 enum: [string, number, boolean, time, json]
         rows:
           type: array
+          description: One array per row, values in column order. `time` values are RFC 3339 instants; compare them as instants, not as strings. Ids carry their prefix.
           items:
             type: array
             items: {}
