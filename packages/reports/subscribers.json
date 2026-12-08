@@ -1,0 +1,7 @@
+{
+  "id": "subscribers",
+  "title": { "ru": "Подписчики", "en": "Subscribers" },
+  "description": { "ru": "Получат рассылку: дали согласие и включили уведомления", "en": "Will receive Broadcasts: consent given and notifications on" },
+  "query": { "dataset": "customers", "measures": ["count"], "filters": [{ "field": "pushReady", "op": "eq", "value": true }] },
+  "view": { "type": "number", "y": "count" }
+}

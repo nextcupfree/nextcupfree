@@ -1,0 +1,14 @@
+{
+  "id": "top-guests",
+  "title": { "ru": "Постоянные гости", "en": "Top guests" },
+  "description": { "ru": "Больше всего визитов за 90 дней", "en": "Most visits in the last 90 days" },
+  "query": {
+    "dataset": "scans",
+    "measures": ["count"],
+    "dimensions": ["customerId"],
+    "filters": [{ "field": "createdAt", "op": "gte", "value": "-90d" }],
+    "order": [{ "field": "count", "dir": "desc" }],
+    "limit": 10
+  },
+  "view": { "type": "table", "x": "customerId", "y": "count" }
+}

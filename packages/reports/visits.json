@@ -1,0 +1,13 @@
+{
+  "id": "visits",
+  "title": { "ru": "Визиты", "en": "Visits" },
+  "description": { "ru": "Сканы QR-кода по дням за 30 дней", "en": "QR code scans per day, last 30 days" },
+  "query": {
+    "dataset": "scans",
+    "measures": ["count"],
+    "dimensions": ["createdAt"],
+    "timeGrain": "day",
+    "filters": [{ "field": "createdAt", "op": "gte", "value": "-30d" }]
+  },
+  "view": { "type": "line", "x": "createdAt", "y": "count" }
+}

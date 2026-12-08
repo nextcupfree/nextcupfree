@@ -1,0 +1,16 @@
+{
+  "id": "redemptions",
+  "title": { "ru": "Выданные награды", "en": "Rewards redeemed" },
+  "description": { "ru": "Подтверждённые списания по неделям за 12 недель", "en": "Confirmed redemptions per week, last 12 weeks" },
+  "query": {
+    "dataset": "redemptions",
+    "measures": ["count"],
+    "dimensions": ["createdAt"],
+    "timeGrain": "week",
+    "filters": [
+      { "field": "status", "op": "eq", "value": "confirmed" },
+      { "field": "createdAt", "op": "gte", "value": "-84d" }
+    ]
+  },
+  "view": { "type": "bar", "x": "createdAt", "y": "count" }
+}

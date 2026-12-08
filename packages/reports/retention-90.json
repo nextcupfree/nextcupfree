@@ -1,0 +1,18 @@
+{
+  "id": "retention-90",
+  "title": { "ru": "Возвращаемость, 90 дней", "en": "Retention, 90 days" },
+  "description": {
+    "ru": "Доля клиентов старше 90 дней, которые приходили за последние 90 дней",
+    "en": "Share of customers older than 90 days who came back in the last 90 days"
+  },
+  "query": {
+    "dataset": "customers",
+    "measures": ["count"],
+    "filters": [
+      { "field": "createdAt", "op": "lte", "value": "-90d" },
+      { "field": "lastSeenAt", "op": "gte", "value": "-90d" }
+    ]
+  },
+  "denominator": { "dataset": "customers", "measures": ["count"], "filters": [{ "field": "createdAt", "op": "lte", "value": "-90d" }] },
+  "view": { "type": "ratio", "y": "count" }
+}

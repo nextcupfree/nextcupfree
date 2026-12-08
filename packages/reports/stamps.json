@@ -1,0 +1,17 @@
+{
+  "id": "stamps",
+  "title": { "ru": "Выданные отметки", "en": "Stamps given" },
+  "description": { "ru": "По дням за 30 дней, с приветственными", "en": "Per day, last 30 days, welcome Stamps included" },
+  "query": {
+    "dataset": "operations",
+    "measures": ["sum:amount"],
+    "dimensions": ["createdAt"],
+    "timeGrain": "day",
+    "filters": [
+      { "field": "kind", "op": "in", "value": ["accrual", "welcome"] },
+      { "field": "counter", "op": "eq", "value": "stamps" },
+      { "field": "createdAt", "op": "gte", "value": "-30d" }
+    ]
+  },
+  "view": { "type": "line", "x": "createdAt", "y": "sum:amount" }
+}
