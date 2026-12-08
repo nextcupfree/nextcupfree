@@ -13,6 +13,7 @@ import {
   scanIn,
   serverNow,
   skipIfNotImplemented,
+  staff,
   waitForBroadcast,
   waitForNotifications,
   world,
@@ -182,7 +183,9 @@ describe("broadcasts", () => {
           details: { quota: "broadcasts.perCustomerPerYear", limit: 1 },
         });
         await advance(366 * day);
-        expect((await w.ownerA.client.commands.broadcastSend({ broadcastId: second.id })).broadcast).toMatchObject({ recipients: 1 });
+        // A staff session does not outlive a year: sign the Owner in again.
+        const owner = await staff("ownerA-next-year", w.a.businessId, "owner");
+        expect((await owner.client.commands.broadcastSend({ broadcastId: second.id })).broadcast).toMatchObject({ recipients: 1 });
       }));
 
     it("never sends more than two broadcasts per Customer per week", (ctx) =>
