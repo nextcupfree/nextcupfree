@@ -60,7 +60,7 @@ function notify(app: App, r: RedemptionRec): void {
     businessId: r.businessId,
     redemptionId: r.id,
     confirmToken: r.confirmToken ?? "",
-  });
+  }, { businessId: r.businessId });
 }
 
 export function request(app: App, caller: StaffCaller, input: S["RedemptionRequestInput"]): S["RedemptionResult"] {

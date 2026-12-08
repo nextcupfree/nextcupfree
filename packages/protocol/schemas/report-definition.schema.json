@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://nextcupfree.com/schemas/report-definition.schema.json",
   "title": "Report definition",
-  "description": "packages/reports/<id>.json: a named query of the report language and how to show it. The query shape matches the `Query` schema of openapi.yaml.",
+  "description": "packages/reports/<id>.json: a named query of the report language and how to show it. The query shape matches the `Query` schema of openapi.yaml; the admin adds `timeZone` when it runs the query.",
   "type": "object",
   "required": ["id", "title", "query", "view"],
   "additionalProperties": false,
@@ -11,19 +11,26 @@
     "title": { "$ref": "#/$defs/localized" },
     "description": { "$ref": "#/$defs/localized" },
     "query": { "$ref": "#/$defs/query" },
+    "denominator": { "$ref": "#/$defs/query", "description": "Second query of a `ratio` view." },
     "view": {
       "type": "object",
       "required": ["type"],
       "additionalProperties": false,
       "properties": {
-        "type": { "enum": ["line", "bar", "table", "number"] },
+        "type": {
+          "enum": ["line", "bar", "table", "number", "ratio"],
+          "description": "`ratio`: the first measure of `query` divided by the first measure of `denominator`, shown as a percentage."
+        },
         "x": { "type": "string" },
         "y": { "type": "string" },
-        "series": { "type": "string" }
+        "series": { "type": "string" },
+        "fold": { "enum": ["weekday"], "description": "Fold the day buckets of `x` into days of the week (Monday first)." }
       }
     },
     "requiresFeature": { "type": "string", "description": "Plan feature; without it the report is shown locked." }
   },
+  "if": { "type": "object", "properties": { "view": { "type": "object", "properties": { "type": { "const": "ratio" } } } } },
+  "then": { "type": "object", "properties": { "denominator": true }, "required": ["denominator"] },
   "$defs": {
     "localized": {
       "type": "object",
@@ -53,6 +60,7 @@
           }
         },
         "timeGrain": { "enum": ["hour", "day", "week", "month"] },
+        "timeZone": { "type": "string", "minLength": 1 },
         "order": {
           "type": "array",
           "items": {

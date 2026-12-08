@@ -1,0 +1,18 @@
+{
+  "id": "retention-7",
+  "title": { "ru": "Возвращаемость, 7 дней", "en": "Retention, 7 days" },
+  "description": {
+    "ru": "Доля клиентов старше 7 дней, которые приходили за последние 7 дней",
+    "en": "Share of customers older than 7 days who came back in the last 7 days"
+  },
+  "query": {
+    "dataset": "customers",
+    "measures": ["count"],
+    "filters": [
+      { "field": "createdAt", "op": "lte", "value": "-7d" },
+      { "field": "lastSeenAt", "op": "gte", "value": "-7d" }
+    ]
+  },
+  "denominator": { "dataset": "customers", "measures": ["count"], "filters": [{ "field": "createdAt", "op": "lte", "value": "-7d" }] },
+  "view": { "type": "ratio", "y": "count" }
+}

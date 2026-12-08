@@ -1,0 +1,82 @@
+.ncf-reports {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--ncf-space-3);
+}
+
+.ncf-report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-2);
+}
+
+.ncf-report h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.ncf-report__description {
+  margin: 0;
+  font-size: 0.9em;
+}
+
+.ncf-report__number {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ncf-chart {
+  display: block;
+  width: 100%;
+  height: 8rem;
+  border-bottom: 1px solid var(--ncf-color-border);
+}
+
+.ncf-chart rect,
+.ncf-chart circle {
+  fill: var(--ncf-color-accent);
+}
+
+.ncf-chart polyline {
+  fill: none;
+  stroke: var(--ncf-color-accent);
+  stroke-width: 2;
+}
+
+.ncf-report-table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.ncf-report-table th,
+.ncf-report-table td {
+  padding: 0 var(--ncf-space-2) 0 0;
+  text-align: start;
+}
+
+.ncf-report-table--hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ncf-top-guests {
+  margin: 0;
+  padding-inline-start: 1.5em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-1);
+}
+
+.ncf-top-guests li {
+  display: list-item;
+}
+
+.ncf-top-guests li > * + * {
+  margin-inline-start: var(--ncf-space-2);
+}

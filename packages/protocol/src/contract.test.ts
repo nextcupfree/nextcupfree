@@ -230,6 +230,25 @@ describe("representative documents", () => {
     const pack = JSON.parse(read(`packages/assets/packs/${id}/pack.json`)) as unknown;
     expect(validate(pack), JSON.stringify(validate.errors)).toBe(true);
   });
+
+  const reportFiles = readdirSync(root("packages/reports"), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".json") && entry.name !== "package.json" && !entry.name.startsWith("tsconfig"))
+    .map((entry) => entry.name);
+
+  it("finds the report definitions", () => {
+    expect(reportFiles).toContain("customers.json");
+  });
+
+  it.each(reportFiles)("validates the %s report definition", (file) => {
+    const validate = schemaValidator("report-definition.schema.json");
+    const definition = JSON.parse(read(`packages/reports/${file}`)) as { id: string; query: unknown; denominator?: unknown };
+    expect(validate(definition), JSON.stringify(validate.errors)).toBe(true);
+    expect(`${definition.id}.json`).toBe(file);
+    const query = componentValidator("Query");
+    for (const q of [definition.query, definition.denominator].filter((v) => v !== undefined)) {
+      expect(query(q), JSON.stringify(query.errors)).toBe(true);
+    }
+  });
 });
 
 describe("version", () => {

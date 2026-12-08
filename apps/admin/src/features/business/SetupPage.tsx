@@ -11,6 +11,7 @@ import type { Location, Register } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
 import { AddForm } from "./AddForm.tsx";
 import { BusinessNameForm } from "./BusinessNameForm.tsx";
+import { GuestCardForm } from "./GuestCardForm.tsx";
 import { LocationCard } from "./LocationCard.tsx";
 import { businessMessages } from "./messages.ts";
 
@@ -42,6 +43,7 @@ export function SetupPage() {
     <Stack gap={4}>
       <h1>{t("setup.title")}</h1>
       <BusinessNameForm />
+      <GuestCardForm />
       <h2>{t("locations.title")}</h2>
       {state.status === "loading" ? <Spinner /> : null}
       {state.status === "error" ? <ErrorNotice error={state.error} onRetry={reload} /> : null}

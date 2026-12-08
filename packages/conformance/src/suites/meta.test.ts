@@ -9,4 +9,10 @@ describe("meta", () => {
     expect(m.supports).toMatch(/\S/);
     if (m.vapidPublicKey !== undefined) expect(m.vapidPublicKey).toMatch(/\S/);
   });
+
+  it("reports the row limit of report queries", async () => {
+    const m = await admin.client.meta();
+    expect(Number.isInteger(m.limits?.queryMaxRows)).toBe(true);
+    expect(m.limits?.queryMaxRows).toBeGreaterThanOrEqual(1);
+  });
 });

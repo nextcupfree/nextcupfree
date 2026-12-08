@@ -200,6 +200,9 @@ importers:
       '@nextcupfree/mechanics':
         specifier: workspace:*
         version: link:../../packages/mechanics
+      '@nextcupfree/reports':
+        specifier: workspace:*
+        version: link:../../packages/reports
       '@nextcupfree/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -412,7 +415,23 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
-  packages/reports: {}
+  packages/reports:
+    devDependencies:
+      '@nextcupfree/sdk':
+        specifier: workspace:*
+        version: link:../sdk
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.1
+        version: 8.4.1(@types/node@26.6.11)(yaml@2.9.1)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
 
   packages/sdk:
     dependencies:

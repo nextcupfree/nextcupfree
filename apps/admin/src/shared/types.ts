@@ -11,6 +11,7 @@ export type ProgramEntity = Schemas["ProgramEntity"];
 export type CustomerEntity = Schemas["CustomerEntity"];
 export type Reward = Schemas["Reward"];
 export type Query = Schemas["Query"];
+export type QueryResult = Schemas["QueryResult"];
 export type QueryFilter = Schemas["QueryFilter"];
 export type Segment = Schemas["Segment"];
 export type Broadcast = Schemas["Broadcast"];

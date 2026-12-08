@@ -34,6 +34,7 @@ export function mergeGuests(app: App, sourceId: string, targetId: string): void 
     }
     for (const op of app.store.operations.values()) if (op.customerId === c.id) op.customerId = t.id;
     for (const s of app.store.scans.values()) if (s.customerId === c.id) s.customerId = t.id;
+    for (const n of app.store.notifications) if (n.customerId === c.id) n.customerId = t.id;
     for (const r of app.store.redemptions.values()) {
       if (r.customerId !== c.id) continue;
       r.customerId = t.id;

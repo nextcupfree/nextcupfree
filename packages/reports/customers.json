@@ -1,0 +1,7 @@
+{
+  "id": "customers",
+  "title": { "ru": "Клиенты", "en": "Customers" },
+  "description": { "ru": "Все гости с картой вашего бизнеса", "en": "Every guest with a card of your business" },
+  "query": { "dataset": "customers", "measures": ["count"] },
+  "view": { "type": "number", "y": "count" }
+}

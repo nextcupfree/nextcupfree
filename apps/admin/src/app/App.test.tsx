@@ -48,6 +48,11 @@ describe("session and guards", () => {
     expect(await screen.findByRole("heading", { name: "registers page" })).toBeTruthy();
   });
 
+  it("keeps a Cashier out of the Statistics page", async () => {
+    const { router } = renderApp({ route: "/reports", session: cashierSession() });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/registers"));
+  });
+
   it("skips sign-in for a signed-in Staff member", async () => {
     renderApp({ route: "/sign-in", routes: testRoutes, session: cashierSession() });
     expect(await screen.findByRole("heading", { name: "registers page" })).toBeTruthy();
@@ -96,7 +101,7 @@ describe("navigation", () => {
 
   it("shows every section to the Owner", async () => {
     renderApp({ route: "/registers", routes: testRoutes, session: ownerSession() });
-    expect(await labels()).toEqual(["Register", "Setup", "Program", "Cashiers", "Broadcasts", "Operation log", "Account"]);
+    expect(await labels()).toEqual(["Register", "Setup", "Program", "Cashiers", "Broadcasts", "Statistics", "Operation log", "Account"]);
   });
 
   it("shows the Cashier only their sections", async () => {

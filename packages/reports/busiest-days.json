@@ -1,0 +1,13 @@
+{
+  "id": "busiest-days",
+  "title": { "ru": "Загруженные дни", "en": "Busiest days" },
+  "description": { "ru": "Визиты по дням недели за 90 дней", "en": "Visits by day of the week, last 90 days" },
+  "query": {
+    "dataset": "scans",
+    "measures": ["count"],
+    "dimensions": ["createdAt"],
+    "timeGrain": "day",
+    "filters": [{ "field": "createdAt", "op": "gte", "value": "-90d" }]
+  },
+  "view": { "type": "bar", "x": "createdAt", "y": "count", "fold": "weekday" }
+}

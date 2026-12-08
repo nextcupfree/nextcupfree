@@ -20,6 +20,11 @@ async function openSetup(server: ReturnType<typeof setupServer>) {
 const dialog = () => screen.getByRole("dialog");
 
 describe("SetupPage", () => {
+  it("has the guest card form for the Owner", async () => {
+    await openSetup(setupServer());
+    expect(screen.getByRole("form", { name: "Guest card" })).toBeTruthy();
+  });
+
   it("renames the Business and shows the new name in the header", async () => {
     const server = setupServer({ "PATCH /entities/business/bus_1": () => ({ body: { ...business, name: "Кофейня B" } }) });
     await openSetup(server);

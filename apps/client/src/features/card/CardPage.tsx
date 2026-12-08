@@ -1,6 +1,6 @@
 import { resolveMechanic } from "@nextcupfree/mechanics";
 import { Card, GuestMarker, Notice, Spinner, Stack, ThemeScope, useT } from "@nextcupfree/ui";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useCard, useCards, useCardsActions } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
@@ -10,6 +10,9 @@ import { PendingRedemption } from "../redemption/index.ts";
 import { GuestCodeButton } from "../../shared/GuestCode.tsx";
 import type { GuestCard } from "../../shared/types.ts";
 import { brandColor, logoUrl } from "./brand.ts";
+import { localDate, promoOf, reviewLinkOf, reviewSnoozed, snoozeReview } from "./promo.ts";
+import { PromoBanner } from "./PromoBanner.tsx";
+import { ReviewPrompt } from "./ReviewPrompt.tsx";
 import { cardMessages } from "./messages.ts";
 import "./card.css";
 
@@ -45,6 +48,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
   const t = useT(cardMessages);
   const { business, customer, programs } = card;
   const logo = logoUrl(business);
+  const promo = promoOf(business, localDate(new Date()));
+  const review = useReviewPrompt(card);
   return (
     <ThemeScope accentColor={brandColor(business)} className="ncf-card-page">
       <Stack gap={4}>
@@ -52,6 +57,10 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
           {logo ? <img className="ncf-card-page__logo" src={logo} alt="" /> : null}
           <h1>{business.name}</h1>
         </header>
+
+        {promo ? <PromoBanner promo={promo} /> : null}
+
+        {review ? <ReviewPrompt link={review.link} onDone={review.done} /> : null}
 
         <section className={`ncf-card-page__marker${justScanned ? " ncf-card-page__marker--scanned" : ""}`}>
           <GuestMarker marker={customer.marker} size="xl" />
@@ -87,4 +96,28 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
       </Stack>
     </ThemeScope>
   );
+}
+
+function storage(): Storage | undefined {
+  try {
+    return localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The review prompt after an Accrual in this session, unless the guest closed or used it in the last 30 days. */
+function useReviewPrompt(card: GuestCard) {
+  const accruedAt = useCards().accruals[card.customer.id];
+  const [doneAt, setDoneAt] = useState<number | undefined>(undefined);
+  const link = reviewLinkOf(card.business);
+  const store = storage();
+  if (!link || accruedAt === undefined || doneAt !== undefined) return undefined;
+  if (store && reviewSnoozed(store, card.business.id, Date.now())) return undefined;
+  const done = () => {
+    const now = Date.now();
+    if (store) snoozeReview(store, card.business.id, now);
+    setDoneAt(now);
+  };
+  return { link, done };
 }

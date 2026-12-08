@@ -1,0 +1,13 @@
+{
+  "id": "new-customers",
+  "title": { "ru": "Новые клиенты", "en": "New customers" },
+  "description": { "ru": "По неделям за 12 недель", "en": "Weekly, last 12 weeks" },
+  "query": {
+    "dataset": "customers",
+    "measures": ["count"],
+    "dimensions": ["createdAt"],
+    "timeGrain": "week",
+    "filters": [{ "field": "createdAt", "op": "gte", "value": "-84d" }]
+  },
+  "view": { "type": "bar", "x": "createdAt", "y": "count" }
+}
