@@ -19,3 +19,18 @@ export function freePlan(): S["Plan"] {
 export function quotaOf(plan: S["Plan"], quota: string): number | undefined {
   return plan.quotas[quota];
 }
+
+export function hasFeature(plan: S["Plan"], feature: string): boolean {
+  return plan.features.includes(feature);
+}
+
+/** The free plan with test changes: `features` replace its features, `quotas` are merged (`/_test/businesses`). */
+export function planWith(changes: S["TestBusinessInput"]["plan"]): S["Plan"] {
+  const plan = freePlan();
+  if (!changes) return plan;
+  return {
+    ...plan,
+    features: changes.features ? [...changes.features] : plan.features,
+    quotas: { ...plan.quotas, ...changes.quotas },
+  };
+}

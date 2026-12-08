@@ -1,6 +1,6 @@
 // /_test/*: seeding businesses and staff sessions for conformance and E2E tests.
 import type { App } from "../app.ts";
-import { freePlan } from "../models/plan.ts";
+import { planWith } from "../models/plan.ts";
 import { validateProgramConfig } from "../models/program.ts";
 import { setCookie, staffCookie } from "../platform/cookies.ts";
 import { invalid, notFound } from "../platform/errors.ts";
@@ -26,7 +26,7 @@ export function createTestBusiness(app: App, input: S["TestBusinessInput"]): S["
   const config = input.program ?? exampleProgram();
   validateProgramConfig(config, "program.");
   const businessId = newId("biz");
-  app.store.businesses.set(businessId, { id: businessId, name: input.name ?? "Test business", plan: freePlan(), attrs: {}, createdAt: now });
+  app.store.businesses.set(businessId, { id: businessId, name: input.name ?? "Test business", plan: planWith(input.plan), attrs: {}, createdAt: now });
   const locations: S["TestBusiness"]["locations"] = [];
   for (let i = 0; i < (input.locations ?? 1); i++) {
     const locationId = newId("loc");
@@ -48,7 +48,7 @@ export function createTestBusiness(app: App, input: S["TestBusinessInput"]): S["
     attrs: {},
     createdAt: now,
   });
-  log.info("business seeded", { businessId, locations: locations.length, programId });
+  log.info("business seeded", { businessId, locations: locations.length, programId, features: input.plan?.features ?? [] });
   return { businessId, programId, locations };
 }
 

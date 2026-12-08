@@ -1,0 +1,47 @@
+.ncf-broadcast-row {
+  justify-content: space-between;
+  gap: var(--ncf-space-2);
+  flex-wrap: wrap;
+}
+
+.ncf-broadcast-row__meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ncf-space-2);
+}
+
+.ncf-broadcast-status {
+  display: inline-block;
+  padding: 0 var(--ncf-space-2);
+  border: 1px solid var(--ncf-color-border);
+  border-radius: 999px;
+  font-size: 0.85em;
+  line-height: 1.6;
+  background: var(--ncf-color-surface-alt);
+  color: var(--ncf-color-text);
+}
+
+.ncf-broadcast-status--queued,
+.ncf-broadcast-status--sending {
+  border-color: var(--ncf-color-warning);
+  color: var(--ncf-color-warning);
+}
+
+.ncf-broadcast-status--sent {
+  border-color: var(--ncf-color-success);
+  color: var(--ncf-color-success);
+}
+
+.ncf-broadcast-status--cancelled {
+  color: var(--ncf-color-text-muted);
+  text-decoration: line-through;
+}
+
+.ncf-broadcast-editor {
+  max-width: 40rem;
+}
+
+.ncf-broadcast-view__body {
+  white-space: pre-wrap;
+}

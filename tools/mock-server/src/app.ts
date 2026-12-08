@@ -13,6 +13,7 @@ import { logger } from "./platform/log.ts";
 import { RateLimiter } from "./platform/rate-limit.ts";
 import { createRouter } from "./platform/router.ts";
 import { handlers } from "./routes/index.ts";
+import { startDispatcher } from "./services/broadcasts.ts";
 import { startSweeper } from "./services/redemption.ts";
 import { Store } from "./store/store.ts";
 
@@ -84,12 +85,14 @@ export async function start(config: Config): Promise<Running> {
   });
   app.listening((server.address() as AddressInfo).port);
   const stopSweeper = startSweeper(app);
+  const stopDispatcher = startDispatcher(app);
   return {
     app,
     server,
     url: app.baseUrl,
     close: async () => {
       stopSweeper();
+      stopDispatcher();
       app.hub.reset();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));

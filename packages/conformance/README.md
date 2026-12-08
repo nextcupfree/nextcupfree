@@ -16,6 +16,7 @@ Protocol conformance suite. Checks core invariants through the SDK: only staff a
 | `attrs` | read and write rights per scope and role, JSON Merge Patch, entity schemas (per business, `x-*` kinds), `attrs.maxBytes` |
 | `entities` | creatable and read-only kinds, isolation, Cashier rights, staff management, business, location and register updates, Register code renewal, filters and cursor pages, archiving, `x-*` |
 | `quotas` | free plan `locations.max`, `registers.max`, `programs.max` |
+| `broadcasts` | `broadcast.send` check order, plan features `broadcasts.segments` and `broadcasts.scheduled`, Push-ready recipients only, yearly and weekly quotas, quiet hours by Location time zone, scheduled delivery, cancel, consent re-check at delivery, idempotent replay |
 | `adjust` | `operation.adjust`: Owner only, no program limits, never below zero |
 | `auth` | sign-up and email links, single-use and 15-minute links, single-use 7-day invites, logout of one session, sessions of deleted staff, passkeys |
 | `guest` | cards, Guest code lookup, Install link, recovery by email and passkey with merging, data deletion |

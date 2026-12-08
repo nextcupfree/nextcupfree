@@ -1,5 +1,6 @@
 import { type Handlers, noContent, ok } from "../platform/http.ts";
 import type { S } from "../store/store.ts";
+import { dispatchDue } from "../services/broadcasts.ts";
 import { createStaffSession, createTestBusiness } from "../services/test-support.ts";
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -19,6 +20,8 @@ export const testSupportHandlers: Handlers = {
     return ok({ now: app.clock.iso(), offsetSeconds: app.clock.offsetSeconds });
   },
   testListNotifications: ({ app, query }) => {
+    // Broadcasts due after a clock move appear without waiting for the timer.
+    dispatchDue(app);
     const customerId = query["customerId"] as string | undefined;
     const items = app.store.notifications
       .filter((n) => customerId === undefined || n.customerId === customerId)

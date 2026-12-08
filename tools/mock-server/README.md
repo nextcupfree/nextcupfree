@@ -23,9 +23,9 @@ Node runs the TypeScript sources directly; there is no build step. State lives i
 
 ## Simulated push
 
-Nothing is delivered. Every notification the server would send (redemption confirmations) is recorded:
+Nothing is delivered. Every notification the server would send (redemption confirmations, broadcasts) is recorded:
 
-- `GET /_dev/push` — an HTML page with the notifications, newest first. "Tap" opens the guest app at the notification URL with `confirmToken`, like a notification click.
+- `GET /_dev/push` — an HTML page with the notifications, newest first. "Tap" opens the guest app at the notification URL with `confirmToken`, like a notification click; a broadcast without a URL opens the card of its business.
 - `GET /api/v1/_test/notifications?customerId=…` — the same as JSON, for tests.
 - Emails (sign-in, sign-up, invites, guest recovery) are recorded the same way:
   - `GET /_dev/emails` — an HTML page with the emails, newest first. "Open link" opens the link the email would carry: `<MOCK_ADMIN_APP_URL>/sign-in?token=…` for staff emails, `<MOCK_GUEST_APP_URL>/recover?token=…` for guest recovery.
@@ -33,15 +33,18 @@ Nothing is delivered. Every notification the server would send (redemption confi
 
 `GET /api/v1/meta` returns an ephemeral VAPID public key, so the guest app can subscribe to push as usual.
 
+## Broadcasts
+
+`broadcast.send` selects the Push-ready Customers of the segment within the broadcast quotas and gives each recipient a due time: `scheduledAt` or now, moved out of quiet hours (22:00–09:00 in the time zone of the Location of the Customer's latest Scan, `Europe/Moscow` without one). A dispatcher checks due recipients every second (and before `GET /_test/notifications`), checks the consent again and records the notification. Move the clock with `POST /api/v1/_test/clock` to reach 09:00 or `scheduledAt`.
+
+Every business starts on the free plan. `POST /api/v1/_test/businesses` takes `plan: { features, quotas }` to test paid features such as `broadcasts.segments` and `broadcasts.scheduled`.
+
 ## Not implemented
 
 These operations answer HTTP 501 `NOT_IMPLEMENTED` with `details.operation`:
 
 - `runQuery` (`POST /query`)
 - `runExport` (`POST /export`)
-- `broadcastSend` (`POST /commands/broadcast.send`)
-
-Broadcast drafts and segments can still be created through entity CRUD.
 
 ## Passkeys
 

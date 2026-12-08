@@ -143,7 +143,7 @@ export function broadcast(b: BroadcastRec, viewer: Viewer): S["Broadcast"] {
   return withAttrs(
     optional(
       { id: b.id, title: b.title, body: b.body, segmentId: b.segmentId, status: b.status, createdAt: iso(b.createdAt) },
-      { imageUrl: b.imageUrl, url: b.url, scheduledAt: b.scheduledAt },
+      { imageUrl: b.imageUrl, url: b.url, scheduledAt: b.scheduledAt, recipients: b.recipients, delivered: b.delivered },
     ),
     b.attrs,
     viewer,

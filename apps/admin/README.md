@@ -1,6 +1,6 @@
 # @nextcupfree/admin
 
-Owner and Cashier PWA served at `admin.nextcupfree.com`: sign-in by email link or passkey, the Register page with the live Scan feed (accrual, redemption, Guest code lookup, Owner's balance correction), Business setup (Locations, Registers, QR printing), Programs, Cashier invites and the Operation log. Talks to the server only through `@nextcupfree/sdk` (`/api/v1`, same origin).
+Owner and Cashier PWA served at `admin.nextcupfree.com`: sign-in by email link or passkey, the Register page with the live Scan feed (accrual, redemption, Guest code lookup, Owner's balance correction), Business setup (Locations, Registers, QR printing), Programs, Cashier invites, Broadcasts with Segments and the Operation log. Talks to the server only through `@nextcupfree/sdk` (`/api/v1`, same origin).
 
 ## Run against the mock server
 
@@ -21,6 +21,13 @@ A full pass by hand:
 5. The scan appears in the feed → select it → "+1" until the reward is reached → "Redeem".
 6. `http://127.0.0.1:4010/_dev/push` → "Tap" → confirm in the guest app → the Register page shows ✅.
 
+Broadcasts by hand (after step 4, with the guest's notifications on):
+
+1. `/broadcasts` → "New broadcast" → title and text, segment "All customers" → "Save draft" → "Send" → confirm. Between 22:00 and 09:00 Moscow time nothing goes out until 09:00: move the mock clock with `POST /api/v1/_test/clock` if needed.
+2. "All broadcasts" → "Reload": the broadcast is "Sent", "1 of 1 delivered".
+3. `http://127.0.0.1:4010/_dev/push` → "Tap" on the broadcast → the guest card opens (or the broadcast's link).
+4. `/segments` → "New segment" → "Not visited for a while": on the free plan it carries 🔒 and a send to it is refused with a plan notice.
+
 The Playwright E2E suite runs this pass and more automatically: `pnpm e2e` ([tools/e2e](../../tools/e2e/README.md)).
 
 ## Routes
@@ -39,6 +46,8 @@ The Playwright E2E suite runs this pass and more automatically: `pnpm e2e` ([too
 | `/registers/:registerId/print` | `business` | Owner | the Register QR code for printing |
 | `/programs`, `/programs/new`, `/programs/:programId` | `programs` | Owner | Programs and the editor with a preview |
 | `/staff` | `staff` | Owner | Staff members and invites |
+| `/broadcasts`, `/broadcasts/new`, `/broadcasts/:broadcastId` | `broadcasts` | Owner | Broadcasts: draft, send (confirmation, plan limits, quiet hours), cancel a queued one, delivery counts |
+| `/segments`, `/segments/new`, `/segments/:segmentId` | `segments` | Owner | Segments from presets (all, visited recently, not visited for a while, new); 🔒 for conditions not on the plan |
 
 Code lives in `src/features/<slice>/` (each slice exports its pages from `index.ts`); shared helpers in `src/shared/`, the shell (session, guards, layout, router) in `src/app/`. Owner pages load lazily. The device remembers its Register in `localStorage` (`ncf.admin.registerId`); signing out forgets it.
 

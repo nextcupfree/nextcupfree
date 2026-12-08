@@ -69,7 +69,7 @@
 | Вид | Ключевые поля (кроме `id`, `attrs`, `createdAt`) |
 |---|---|
 | `business` | `name`, `plan: { features: string[], quotas: {…} }` (тариф меняет только оператор сервиса) |
-| `location` | `name`, `address` |
+| `location` | `name`, `address`, `timezone?` (часовой пояс IANA, например `Europe/Moscow`, для тихих часов; сервер проверяет имя) |
 | `register` | `locationId`, `name`, `code` (Register code, выдаёт сервер) |
 | `staff` | `role: owner\|cashier`, `locationIds?`, `displayName` |
 | `program` | `mechanic`, `counters`, `rewards`, `locationIds?`, `assetPack`, `active` |
@@ -137,7 +137,33 @@ DELETE /entity-schemas/{kind}
 | `redemption.cancel` `{redemptionId}` | Cashier, Owner | отменяет ожидающее списание: статус `cancelled`, касса и гость получают `redemption.expired` |
 | `operation.adjust` `{customerId, programId, counter, amount, reason}` | Owner | ручная корректировка. Создаёт Operation `adjustment`. Лимиты и `carryOver` не действуют, баланс не может стать отрицательным (`INSUFFICIENT_BALANCE`) |
 | `staff.invite` `{role, locationIds?}` | Owner | возвращает одноразовую ссылку-приглашение на 7 дней |
-| `broadcast.send` `{broadcastId}` | Owner | проверяет функцию тарифа, квоты, тихие часы и согласия, ставит рассылку в очередь |
+| `broadcast.send` `{broadcastId}` | Owner | проверяет функцию тарифа, квоты, тихие часы и согласия, ставит рассылку в очередь (см. «Рассылки») |
+
+## Рассылки
+
+**Сегмент** — сохранённое правило отбора клиентов: `query` с `dataset: "customers"` и фильтрами `filters` по полям списка клиентов (`id`, `marker`, `pushReady`, `marketingConsent`, `lastSeenAt`, `createdAt`, `attrs.<область>.<путь>`). Другой набор данных или поле — `VALIDATION_FAILED`. Относительное время (`-30d`) считается от момента отправки рассылки. Остальные части запроса сегмент не использует. Сегмент без фильтров — все клиенты бизнеса. Сегмент, на который ссылается хоть одна рассылка, удалить нельзя (`VALIDATION_FAILED`).
+
+**Рассылка** создаётся черновиком (`draft`). Черновик можно менять и удалять, `scheduledAt: null` снимает отложенную отправку. `PATCH {"status":"cancelled"}` без других полей отменяет черновик или рассылку в очереди.
+
+`broadcast.send` проверяет по порядку:
+
+1. рассылка есть в этом бизнесе (`NOT_FOUND`) и это черновик (`VALIDATION_FAILED`, `details.field: "status"`);
+2. функции тарифа: `broadcasts.segments`, если у сегмента есть фильтры, и `broadcasts.scheduled`, если задан `scheduledAt` (`FEATURE_NOT_IN_PLAN`, `details.feature`);
+3. `scheduledAt` не в прошлом (`VALIDATION_FAILED`, `details.field: "scheduledAt"`);
+4. получатели: клиенты сегмента, готовые к уведомлениям (Marketing consent этого бизнеса и подписка на уведомления). Клиенты сверх квоты `broadcasts.perCustomerPerYear` или жёсткого предела `broadcasts.perCustomerPerWeek` пропускаются. Если готовых клиентов нет — `VALIDATION_FAILED` (`details.field: "segmentId"`), если все готовые сверх квоты — `QUOTA_EXCEEDED`.
+
+Успешная отправка переводит рассылку в `queued` и записывает `recipients` — число отобранных клиентов. Дальше статус меняется сам: `sending` — пошла первая доставка, `sent` — получателей в очереди не осталось. `delivered` — сколько уведомлений передано в службу push.
+
+**Время доставки.** Каждому получателю рассылка приходит в `scheduledAt` (или сразу). Если это время попадает в тихие часы (22:00–9:00 по местному времени), доставка переносится на 9:00. Местное время — часовой пояс точки, где клиент сканировал последним; если его нет — `Europe/Moscow`. Перед доставкой сервер проверяет получателя ещё раз: рассылка не отменена, клиент не удалён, согласие и подписка на месте. Иначе получатель пропускается: без согласия реклама не отправляется.
+
+### Функции тарифа
+
+| Функция | Что открывает |
+|---|---|
+| `broadcasts.segments` | рассылка по сегменту с фильтрами (без функции — только «все клиенты») |
+| `broadcasts.scheduled` | отложенная рассылка (`scheduledAt`) |
+| `reports.builder` | конструктор отчётов |
+| `export` | `POST /export` |
 
 ## API гостя
 
@@ -279,6 +305,8 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | `programs.max` | 1 |
 | `broadcasts.perCustomerPerYear` | 1 |
 | `broadcasts.perCustomerPerWeek` (жёсткий предел для всех тарифов) | 2 |
+
+Квоты рассылок — по скользящим 365 и 7 дням. Получатель учитывается в момент постановки рассылки в очередь, отменённые рассылки не считаются.
 | `attrs.maxBytes` | 4096 |
 
 ## Лимиты программы
@@ -302,10 +330,10 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | Путь | Что делает |
 |---|---|
 | `POST /_test/reset` | удаляет все данные и сбрасывает сдвиг времени |
-| `POST /_test/businesses` | создаёт бизнес с точками, кассами и программой |
+| `POST /_test/businesses` | создаёт бизнес с точками, кассами и программой; `plan` меняет бесплатный тариф (`features` заменяют функции, `quotas` дополняют квоты) |
 | `POST /_test/staff-sessions` | создаёт сотрудника и выдаёт ему сессию (cookie) |
 | `POST /_test/clock` | сдвигает время сервера, чтобы проверять лимиты |
-| `GET /_test/notifications?customerId=` | уведомления, которые сервер отправил бы (в тестовой сборке ничего не доставляется), с payload и `confirmToken` |
+| `GET /_test/notifications?customerId=` | уведомления, которые сервер отправил бы (в тестовой сборке ничего не доставляется), с payload и `confirmToken`; рассылка появляется, когда наступило время доставки получателю |
 | `GET /_test/emails?to=` | письма, которые сервер отправил бы: вход, регистрация, приглашение, восстановление — с токенами |
 
 ## См. также

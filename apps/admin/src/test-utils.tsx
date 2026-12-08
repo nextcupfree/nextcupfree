@@ -10,6 +10,7 @@ import { AppProviders } from "./app/App.tsx";
 import { createAppClient } from "./app/protocol-watch.ts";
 import { routes as appRoutes } from "./app/router.tsx";
 import type {
+  Broadcast,
   Business,
   Customer,
   CustomerEntity,
@@ -20,6 +21,7 @@ import type {
   ProgramEntity,
   Redemption,
   Register,
+  Segment,
   Session,
   StaffMember,
 } from "./shared/types.ts";
@@ -110,6 +112,19 @@ export function ownerSession(overrides: Partial<StaffMember> = {}): Session {
 
 export function cashierSession(overrides: Partial<StaffMember> = {}): Session {
   return { staff: cashier(overrides), business };
+}
+
+/** An Owner session whose plan has these features (e.g. "broadcasts.segments"). */
+export function sessionWithFeatures(features: string[], overrides: Partial<StaffMember> = {}): Session {
+  return { staff: owner(overrides), business: { ...business, plan: { ...business.plan, features } } };
+}
+
+export function segment(overrides: Partial<Segment> = {}): Segment {
+  return { id: "seg_1", name: "Все клиенты", query: { dataset: "customers" }, createdAt, ...overrides };
+}
+
+export function broadcast(overrides: Partial<Broadcast> = {}): Broadcast {
+  return { id: "brc_1", segmentId: "seg_1", title: "Новое меню", body: "Попробуйте какао", status: "draft", createdAt, ...overrides };
 }
 
 export function location(overrides: Partial<Location> = {}): Location {

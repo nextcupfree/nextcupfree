@@ -34,6 +34,10 @@ export type Operation = Schemas["Operation"];
 export type Entity = Schemas["Entity"];
 export type EntityKind = Schemas["EntityKind"];
 export type Redemption = Schemas["Redemption"];
+export type Segment = Schemas["Segment"];
+export type Broadcast = Schemas["Broadcast"];
+export type BroadcastStatus = Schemas["BroadcastStatus"];
+export type Plan = Schemas["Plan"];
 
 export type ScanCreatedEvent = Schemas["ScanCreatedEvent"];
 export type AccrualCreatedEvent = Schemas["AccrualCreatedEvent"];

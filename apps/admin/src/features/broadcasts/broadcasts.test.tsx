@@ -1,0 +1,252 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { broadcast, cashierSession, errorBody, fakeServer, ownerSession, renderApp, segment, sessionWithFeatures, type Handler } from "../../test-utils.tsx";
+
+const lapsed = segment({ id: "seg_2", name: "Давно не были", query: { dataset: "customers", filters: [{ field: "lastSeenAt", op: "lt", value: "-60d" }] } });
+const draft = broadcast({ url: "https://example.com/menu" });
+const queued = broadcast({ id: "brc_2", title: "Акция", status: "queued", recipients: 2, delivered: 0 });
+const sent = broadcast({ id: "brc_3", title: "Итоги", status: "sent", recipients: 2, delivered: 1 });
+
+function server(extra: Record<string, Handler> = {}) {
+  return fakeServer({
+    "GET /entities/segment": () => ({ body: { items: [segment(), lapsed] } }),
+    "GET /entities/broadcast/brc_1": () => ({ body: draft }),
+    "GET /entities/broadcast/brc_2": () => ({ body: queued }),
+    "GET /entities/broadcast/brc_3": () => ({ body: sent }),
+    "GET /entities/broadcast/brc_9": () => ({ body: broadcast({ id: "brc_9" }) }),
+    ...extra,
+  });
+}
+
+async function type(label: string, value: string) {
+  const field = screen.getByLabelText(label);
+  await userEvent.clear(field);
+  await userEvent.type(field, value);
+}
+
+async function openDraft(s: ReturnType<typeof server>, session = ownerSession()) {
+  const view = renderApp({ route: "/broadcasts/brc_1", session, server: s });
+  await screen.findByRole("form", { name: "Broadcast" });
+  return view;
+}
+
+async function send() {
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText(/quiet hours/)).toBeTruthy();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+}
+
+describe("BroadcastsPage", () => {
+  it("lists broadcasts with their status and counts", async () => {
+    const s = fakeServer({ "GET /entities/broadcast": () => ({ body: { items: [draft, queued, sent] } }) });
+    renderApp({ route: "/broadcasts", session: ownerSession(), server: s });
+    expect(await screen.findByRole("link", { name: /Новое меню.*Draft/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Акция.*Queued.*0 of 2 delivered/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Итоги.*Sent.*1 of 2 delivered/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "New broadcast" }).getAttribute("href")).toBe("/broadcasts/new");
+    expect(screen.getByRole("link", { name: "Segments" }).getAttribute("href")).toBe("/segments");
+    await userEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(s.find("GET /entities/broadcast").length).toBeGreaterThan(1));
+  });
+
+  it("is for the Owner only", async () => {
+    const { router } = renderApp({ route: "/broadcasts", session: cashierSession(), server: server() });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/registers"));
+  });
+});
+
+describe("BroadcastEditorPage", () => {
+  it("creates a draft to every customer, making the filterless segment once", async () => {
+    const s = server({
+      "GET /entities/segment": () => ({ body: { items: [lapsed] } }),
+      "POST /entities/segment": () => ({ body: segment({ id: "seg_all", name: "All customers" }) }),
+      "POST /entities/broadcast": () => ({ body: broadcast({ id: "brc_9" }) }),
+    });
+    const { router } = renderApp({ route: "/broadcasts/new", session: ownerSession(), server: s });
+    await screen.findByRole("form", { name: "New broadcast" });
+    expect(screen.getByText("0/64")).toBeTruthy();
+    expect(screen.getByText("0/240")).toBeTruthy();
+    await type("Title", "Новое меню");
+    await type("Text", "Попробуйте какао");
+    await type("Link", "https://example.com/menu");
+    expect(screen.getByText("10/64")).toBeTruthy();
+    expect((screen.getByLabelText("Segment") as HTMLSelectElement).value).toBe("all");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/broadcasts/brc_9"));
+    expect(s.find("POST /entities/segment")[0]?.body).toEqual({ name: "All customers", query: { dataset: "customers" } });
+    expect(s.find("POST /entities/broadcast")[0]?.body).toEqual({ title: "Новое меню", body: "Попробуйте какао", url: "https://example.com/menu", segmentId: "seg_all" });
+  });
+
+  it("reuses an existing filterless segment for every customer", async () => {
+    const s = server({ "POST /entities/broadcast": () => ({ body: broadcast({ id: "brc_9" }) }) });
+    renderApp({ route: "/broadcasts/new", session: ownerSession(), server: s });
+    await screen.findByRole("form", { name: "New broadcast" });
+    await type("Title", "Привет");
+    await type("Text", "Текст");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(s.find("POST /entities/broadcast")).toHaveLength(1));
+    expect(s.find("POST /entities/segment")).toHaveLength(0);
+    expect(s.find("POST /entities/broadcast")[0]?.body).toMatchObject({ segmentId: "seg_1" });
+  });
+
+  it("lets a draft moved to every customer be sent right after saving", async () => {
+    const s = server({
+      "GET /entities/segment": () => ({ body: { items: [lapsed] } }),
+      "GET /entities/broadcast/brc_1": () => ({ body: broadcast({ segmentId: "seg_2" }) }),
+      "POST /entities/segment": () => ({ body: segment({ id: "seg_all", name: "All customers" }) }),
+      "PATCH /entities/broadcast/brc_1": () => ({ body: broadcast({ segmentId: "seg_all" }) }),
+    });
+    await openDraft(s);
+    await userEvent.selectOptions(screen.getByLabelText("Segment"), "all");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Saved.");
+    expect(s.find("PATCH /entities/broadcast/brc_1")[0]?.body).toMatchObject({ segmentId: "seg_all" });
+    expect((screen.getByLabelText("Segment") as HTMLSelectElement).value).toBe("all");
+    expect(screen.queryByText("Save the draft before sending.")).toBeNull();
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("makes the every-customer segment once when the first save fails", async () => {
+    let attempt = 0;
+    const s = server({
+      "GET /entities/segment": () => ({ body: { items: [lapsed] } }),
+      "GET /entities/broadcast/brc_1": () => ({ body: broadcast({ segmentId: "seg_2" }) }),
+      "POST /entities/segment": () => ({ body: segment({ id: "seg_all", name: "All customers" }) }),
+      "PATCH /entities/broadcast/brc_1": () =>
+        ++attempt === 1 ? { status: 500, body: errorBody("INTERNAL") } : { body: broadcast({ segmentId: "seg_all" }) },
+    });
+    await openDraft(s);
+    await userEvent.selectOptions(screen.getByLabelText("Segment"), "all");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(s.find("PATCH /entities/broadcast/brc_1")).toHaveLength(1));
+    expect(screen.queryByText("Saved.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Saved.");
+    expect(s.find("POST /entities/segment")).toHaveLength(1);
+    expect(s.find("PATCH /entities/broadcast/brc_1")[1]?.body).toMatchObject({ segmentId: "seg_all" });
+    expect((screen.getByLabelText("Segment") as HTMLSelectElement).value).toBe("all");
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("limits the title to 64 and the text to 240 characters", async () => {
+    renderApp({ route: "/broadcasts/new", session: ownerSession(), server: server() });
+    await screen.findByRole("form", { name: "New broadcast" });
+    await userEvent.type(screen.getByLabelText("Title"), "т".repeat(70));
+    await userEvent.type(screen.getByLabelText("Text"), "к".repeat(250));
+    expect(screen.getByText("64/64")).toBeTruthy();
+    expect(screen.getByText("240/240")).toBeTruthy();
+  });
+
+  it("locks the send time on a plan without broadcasts.scheduled", async () => {
+    renderApp({ route: "/broadcasts/new", session: ownerSession(), server: server() });
+    await screen.findByRole("form", { name: "New broadcast" });
+    expect((screen.getByLabelText("Send at 🔒") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByRole("option", { name: "Давно не были 🔒" })).toBeTruthy();
+  });
+
+  it("sends the send time as UTC when the plan has it", async () => {
+    const s = server({ "POST /entities/broadcast": () => ({ body: broadcast({ id: "brc_9" }) }) });
+    renderApp({ route: "/broadcasts/new", session: sessionWithFeatures(["broadcasts.scheduled", "broadcasts.segments"]), server: s });
+    await screen.findByRole("form", { name: "New broadcast" });
+    await type("Title", "Привет");
+    await type("Text", "Текст");
+    await userEvent.selectOptions(screen.getByLabelText("Segment"), "seg_2");
+    const at = screen.getByLabelText("Send at") as HTMLInputElement;
+    expect(at.disabled).toBe(false);
+    await userEvent.type(at, "2026-12-20T10:00");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(s.find("POST /entities/broadcast")).toHaveLength(1));
+    expect(s.find("POST /entities/broadcast")[0]?.body).toEqual({
+      title: "Привет",
+      body: "Текст",
+      segmentId: "seg_2",
+      scheduledAt: new Date("2026-12-20T10:00").toISOString(),
+    });
+  });
+
+  it("saves changes of a draft and clears its send time", async () => {
+    const scheduled = broadcast({ scheduledAt: "2026-12-20T07:00:00Z" });
+    const s = server({
+      "GET /entities/broadcast/brc_1": () => ({ body: scheduled }),
+      "PATCH /entities/broadcast/brc_1": (call) => ({ body: { ...scheduled, ...(call.body as object), scheduledAt: undefined } }),
+    });
+    await openDraft(s, sessionWithFeatures(["broadcasts.scheduled"]));
+    await type("Title", "Новое меню!");
+    await userEvent.clear(screen.getByLabelText("Send at"));
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(s.find("PATCH /entities/broadcast/brc_1")[0]?.body).toEqual({ title: "Новое меню!", body: "Попробуйте какао", segmentId: "seg_1", scheduledAt: null });
+  });
+
+  it("sends a draft with an idempotency key and shows it queued", async () => {
+    const s = server({ "POST /commands/broadcast.send": () => ({ body: { broadcast: { ...draft, status: "queued", recipients: 5, delivered: 0 } } }) });
+    await openDraft(s);
+    await send();
+    expect(await screen.findByText("Queued for 5 customers.")).toBeTruthy();
+    const call = s.find("POST /commands/broadcast.send")[0];
+    expect(call?.body).toEqual({ broadcastId: "brc_1" });
+    expect(call?.headers.get("Idempotency-Key")).toBeTruthy();
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.getByText("Queued")).toBeTruthy();
+  });
+
+  it("repeats a failed send with the same key", async () => {
+    let attempt = 0;
+    const s = server({
+      "POST /commands/broadcast.send": () =>
+        ++attempt === 1 ? { status: 500, body: errorBody("INTERNAL") } : { body: { broadcast: { ...draft, status: "queued", recipients: 1, delivered: 0 } } },
+    });
+    await openDraft(s);
+    await send();
+    await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Queued for 1 customer.")).toBeTruthy();
+    const [first, second] = s.find("POST /commands/broadcast.send");
+    expect(second?.headers.get("Idempotency-Key")).toBe(first?.headers.get("Idempotency-Key"));
+  });
+
+  it.each([
+    [errorBody("FEATURE_NOT_IN_PLAN", { feature: "broadcasts.segments" }), 403, "🔒 Not on your plan: sending to segments with conditions."],
+    [errorBody("FEATURE_NOT_IN_PLAN", { feature: "broadcasts.scheduled" }), 403, "🔒 Not on your plan: scheduled sending."],
+    [errorBody("QUOTA_EXCEEDED", { quota: "broadcasts.perCustomerPerYear", limit: 1 }), 422, "Plan limit: 1 broadcast per customer a year. Every customer of the segment has reached it."],
+    [errorBody("QUOTA_EXCEEDED", { quota: "broadcasts.perCustomerPerWeek", limit: 2 }), 422, "Plan limit: 2 broadcasts per customer a week. Every customer of the segment has reached it."],
+    [errorBody("VALIDATION_FAILED", { field: "segmentId" }), 400, "No customer in this segment can receive broadcasts yet."],
+  ])("explains a refused send (%#)", async (body, status, text) => {
+    const s = server({ "POST /commands/broadcast.send": () => ({ status, body }) });
+    await openDraft(s);
+    await send();
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.getByRole("form", { name: "Broadcast" })).toBeTruthy();
+  });
+
+  it("cancels a queued broadcast with the status alone", async () => {
+    const s = server({ "PATCH /entities/broadcast/brc_2": () => ({ body: { ...queued, status: "cancelled" } }) });
+    renderApp({ route: "/broadcasts/brc_2", session: ownerSession(), server: s });
+    expect(await screen.findByText("Queued")).toBeTruthy();
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.getByText("0 of 2 delivered")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel broadcast" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel broadcast" }));
+    expect(await screen.findByText("Cancelled")).toBeTruthy();
+    expect(s.find("PATCH /entities/broadcast/brc_2")[0]?.body).toEqual({ status: "cancelled" });
+  });
+
+  it("shows a sent broadcast read-only", async () => {
+    renderApp({ route: "/broadcasts/brc_3", session: ownerSession(), server: server() });
+    expect(await screen.findByText("Sent")).toBeTruthy();
+    expect(screen.getByText("1 of 2 delivered")).toBeTruthy();
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel broadcast" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  });
+
+  it("deletes a draft after confirmation", async () => {
+    const s = server({ "DELETE /entities/broadcast/brc_1": () => ({ status: 204 }) });
+    const { router } = await openDraft(s);
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/broadcasts"));
+    expect(s.find("DELETE /entities/broadcast/brc_1")).toHaveLength(1);
+  });
+});

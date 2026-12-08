@@ -42,6 +42,18 @@ describe("clickUrl", () => {
     expect(clickUrl({ kind: "broadcast", title: "t", body: "b", url }, origin)).toBe(expected);
   });
 
+  it.each([
+    [undefined, "/cards/biz_1"],
+    ["javascript:alert(1)", "/cards/biz_1"],
+    ["http://example.com/promo", "/cards/biz_1"],
+  ])("opens the card of the business for a Broadcast with link %s", (url, expected) => {
+    expect(clickUrl({ kind: "broadcast", title: "t", body: "b", businessId: "biz_1", ...(url ? { url } : {}) }, origin)).toBe(expected);
+  });
+
+  it("opens the app for a Broadcast without a link and a business", () => {
+    expect(clickUrl({ kind: "broadcast", title: "t", body: "b" }, origin)).toBe("/");
+  });
+
   it("opens the app for unknown data", () => {
     expect(clickUrl(undefined, origin)).toBe("/");
   });

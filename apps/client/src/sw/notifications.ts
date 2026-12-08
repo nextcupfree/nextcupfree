@@ -32,12 +32,14 @@ export function clickUrl(data: unknown, origin: string): string {
     const path = `/redemptions/${encodeURIComponent(data.redemptionId)}`;
     return data.confirmToken ? `${path}?confirmToken=${encodeURIComponent(data.confirmToken)}` : path;
   }
-  if (!data.url) return "/";
+  // A Broadcast without a usable link opens the card of its business.
+  const fallback = data.businessId ? `/cards/${encodeURIComponent(data.businessId)}` : "/";
+  if (!data.url) return fallback;
   try {
     const url = new URL(data.url, origin);
     if (url.origin === origin) return url.pathname + url.search + url.hash;
-    return url.protocol === "https:" ? url.href : "/";
+    return url.protocol === "https:" ? url.href : fallback;
   } catch {
-    return "/";
+    return fallback;
   }
 }
