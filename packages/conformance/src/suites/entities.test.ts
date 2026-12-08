@@ -39,6 +39,55 @@ describe("entities", () => {
       expect(await refusal(ctx, () => w.cashierA.client.entities.list("segment"))).toMatchObject({ code: "FORBIDDEN" });
     }));
 
+  it("validates segment queries and keeps segments that broadcasts use", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const create = (query: unknown) => w.ownerA.client.entities.create("segment", { name: "Сегмент", query } as never);
+      expect(await refusal(ctx, () => create({ dataset: "operations" }))).toMatchObject({ code: "VALIDATION_FAILED", details: { field: "query.dataset" } });
+      expect(await refusal(ctx, () => create({ dataset: "customers", filters: [{ field: "balances", op: "exists" }] }))).toMatchObject({
+        code: "VALIDATION_FAILED",
+        details: { field: "query.filters" },
+      });
+      const unused = (await create({ dataset: "customers", filters: [{ field: "lastSeenAt", op: "lt", value: "-30d" }] })) as Item;
+      await w.ownerA.client.entities.delete("segment", unused.id);
+      const used = (await create({ dataset: "customers" })) as Item;
+      await w.ownerA.client.entities.create("broadcast", { title: "Привет", body: "Новое меню", segmentId: used.id } as never);
+      expect(await refusal(ctx, () => w.ownerA.client.entities.delete("segment", used.id))).toMatchObject({ code: "VALIDATION_FAILED", details: { field: "id" } });
+      expect(await refusal(ctx, () => w.ownerB.client.entities.get("segment", used.id))).toMatchObject({ code: "NOT_FOUND" });
+    }));
+
+  it("edits draft broadcasts and cancels them only with a lone status", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const segment = (await w.ownerA.client.entities.create("segment", { name: "Все", query: { dataset: "customers" } } as never)) as Item;
+      const b = (await w.ownerA.client.entities.create("broadcast", {
+        title: "Привет",
+        body: "Новое меню",
+        segmentId: segment.id,
+        scheduledAt: "2030-01-01T09:00:00Z",
+      } as never)) as Item;
+      const cleared = (await w.ownerA.client.entities.update("broadcast", b.id, { scheduledAt: null, title: "Здравствуйте" } as never)) as Item;
+      expect(cleared).toMatchObject({ title: "Здравствуйте", status: "draft" });
+      expect(cleared["scheduledAt"]).toBeUndefined();
+      expect(await refusal(ctx, () => w.ownerA.client.entities.update("broadcast", b.id, { status: "cancelled", title: "Нет" } as never))).toMatchObject({
+        code: "VALIDATION_FAILED",
+      });
+      expect(await w.ownerA.client.entities.update("broadcast", b.id, { status: "cancelled" } as never)).toMatchObject({ status: "cancelled" });
+      expect(await refusal(ctx, () => w.ownerA.client.entities.update("broadcast", b.id, { title: "Снова" } as never))).toMatchObject({
+        code: "VALIDATION_FAILED",
+        details: { field: "status" },
+      });
+      expect(await refusal(ctx, () => w.cashierA.client.entities.get("broadcast", b.id))).toMatchObject({ code: "FORBIDDEN" });
+    }));
+
+  it("accepts only IANA time zones for Locations", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const locationId = loc(w.a, 0).locationId;
+      expect(await refusal(ctx, () => w.ownerA.client.entities.update("location", locationId, { timezone: "Mars/Olympus" }))).toMatchObject({
+        code: "VALIDATION_FAILED",
+        details: { field: "timezone" },
+      });
+      expect(await w.ownerA.client.entities.update("location", locationId, { timezone: "Asia/Vladivostok" })).toMatchObject({ timezone: "Asia/Vladivostok" });
+    }));
+
   it("keeps operations and redemptions read-only", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       const cid = await scanIn(w.a, w.guest);

@@ -1,6 +1,6 @@
 // Shared helpers: per-actor cookie jars and a seeded world.
 import { type Client, createClient, ProtocolError, Transport } from "@nextcupfree/sdk";
-import type { GuestEvent, ProgramConfig, RegisterEvent, TestBusiness } from "@nextcupfree/sdk";
+import type { Broadcast, BroadcastStatus, GuestEvent, ProgramConfig, RegisterEvent, TestBusiness, TestBusinessInput } from "@nextcupfree/sdk";
 
 export const serverUrl = (() => {
   const url = process.env.SERVER_URL;
@@ -78,11 +78,18 @@ export type World = {
   guest: Actor;
 };
 
+export type WorldOptions = {
+  /** Changes to the free plan of business A (`/_test/businesses` `plan`). */
+  planA?: NonNullable<TestBusinessInput["plan"]>;
+};
+
 /** Resets the server and seeds two businesses with staff and a guest. */
-export async function world(program: ProgramConfig = exampleProgram()): Promise<World> {
+export async function world(program: ProgramConfig = exampleProgram(), opts: WorldOptions = {}): Promise<World> {
   await admin.client.testSupport.reset();
   clockOffset = 0;
-  const a = await admin.client.testSupport.createBusiness({ name: "Кофейня A", locations: 2, program });
+  const inputA: TestBusinessInput = { name: "Кофейня A", locations: 2, program };
+  if (opts.planA) inputA.plan = opts.planA;
+  const a = await admin.client.testSupport.createBusiness(inputA);
   const b = await admin.client.testSupport.createBusiness({ name: "Кофейня B", locations: 1, program });
   const ownerA = await staff("ownerA", a.businessId, "owner");
   const cashierA = await staff("cashierA", a.businessId, "cashier", [loc(a, 0).locationId]);
@@ -120,6 +127,26 @@ export async function advance(seconds: number): Promise<void> {
   await admin.client.testSupport.setClock(clockOffset);
 }
 let clockOffset = 0;
+
+/** The server's current time (the test clock included). */
+export async function serverNow(): Promise<Date> {
+  return new Date((await admin.client.testSupport.setClock(clockOffset)).now);
+}
+
+/** Seconds since local midnight of `at` in a time zone. */
+function localSeconds(at: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(at);
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return part("hour") * 3600 + part("minute") * 60 + part("second");
+}
+
+/** Moves the server clock forward to the next hh:mm local time of a time zone. */
+export async function advanceToLocal(hour: number, minute = 0, timeZone = "Europe/Moscow"): Promise<Date> {
+  const now = await serverNow();
+  const delta = (hour * 3600 + minute * 60 - localSeconds(now, timeZone) + 86400) % 86400;
+  if (delta > 0) await advance(delta);
+  return new Date(now.getTime() + delta * 1000);
+}
 
 /**
  * Runs fn; if the server answers NOT_IMPLEMENTED, skips the test instead of
@@ -218,6 +245,40 @@ export async function makePushReady(guest: Actor, businessId: string) {
     },
     consent: { businessId, textVersion: "conformance-1" },
   });
+}
+
+/** Notifications of one kind the server would have sent to a Customer, newest first. */
+export async function notificationsOf(customerId: string, kind: "broadcast" | "redemption.confirm" = "broadcast") {
+  const { items } = await admin.client.testSupport.notifications({ customerId });
+  return items.filter((n) => n.payload.kind === kind);
+}
+
+/** Waits until a Customer has `count` notifications of a kind (broadcasts are dispatched in the background). */
+export async function waitForNotifications(customerId: string, count = 1, kind: "broadcast" | "redemption.confirm" = "broadcast", timeoutMs = 5000) {
+  const deadline = performance.now() + timeoutMs;
+  for (;;) {
+    const items = await notificationsOf(customerId, kind);
+    if (items.length >= count) return items;
+    if (performance.now() > deadline) throw new Error(`${customerId}: ${items.length} ${kind} notification(s) after ${timeoutMs} ms, expected ${count}`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
+/** Gives the background dispatch time to run, then returns the notifications of a kind. */
+export async function notificationsAfterDispatch(customerId: string, kind: "broadcast" | "redemption.confirm" = "broadcast") {
+  await new Promise((r) => setTimeout(r, 2500));
+  return notificationsOf(customerId, kind);
+}
+
+/** Waits until a broadcast reaches a status. */
+export async function waitForBroadcast(owner: Actor, broadcastId: string, status: BroadcastStatus, timeoutMs = 5000): Promise<Broadcast> {
+  const deadline = performance.now() + timeoutMs;
+  for (;;) {
+    const b = (await owner.client.entities.get("broadcast", broadcastId)) as Broadcast;
+    if (b.status === status) return b;
+    if (performance.now() > deadline) throw new Error(`broadcast ${broadcastId} is ${b.status} after ${timeoutMs} ms, expected ${status}`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
 }
 
 /** The newest notification the server would have sent to a Customer. */
