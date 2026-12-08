@@ -91,7 +91,7 @@ function parseMeasure(ds: Dataset, name: string): Measure | string {
 }
 
 const opsByKind: Record<FieldKind | "attrs", ReadonlySet<string>> = {
-  id: new Set(["eq", "neq", "gt", "gte", "lt", "lte", "in", "contains", "exists"]),
+  id: new Set(["eq", "neq", "in", "exists"]),
   text: new Set(["eq", "neq", "gt", "gte", "lt", "lte", "in", "contains", "exists"]),
   number: new Set(["eq", "neq", "gt", "gte", "lt", "lte", "in", "exists"]),
   time: new Set(["eq", "neq", "gt", "gte", "lt", "lte", "in", "exists"]),

@@ -220,6 +220,7 @@ describe("reports", () => {
   const invalid: Array<[string, Query, string]> = [
     ["an unknown filter field", { dataset: "customers", filters: [{ field: "amount", op: "gt", value: 1 }] }, "filters.0"],
     ["an attrs path with a bad key", { dataset: "customers", filters: [{ field: "attrs.owner.bad key", op: "exists" }] }, "filters.0"],
+    ["a comparison on an id", { dataset: "scans", filters: [{ field: "customerId", op: "gt", value: "cus_x" }] }, "filters.0"],
     ["a sum of a text field", { dataset: "customers", measures: ["sum:marker"] }, "measures.0"],
     ["an unknown measure field", { dataset: "scans", measures: ["count", "max:amount"] }, "measures.1"],
     ["a repeated measure", { dataset: "scans", measures: ["count", "count"] }, "measures.1"],

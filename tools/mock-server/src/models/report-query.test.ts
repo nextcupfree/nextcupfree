@@ -38,6 +38,8 @@ describe("checkQuery", () => {
     ["a bad attrs key", { dataset: "customers", filters: [{ field: "marker", op: "exists" }, { field: "attrs.owner.bad key", op: "exists" }] }, "filters.1"],
     ["an unknown attrs scope", { dataset: "customers", filters: [{ field: "attrs.secret.x", op: "exists" }] }, "filters.0"],
     ["gt on a bool", { dataset: "customers", filters: [{ field: "pushReady", op: "gt", value: false }] }, "filters.0"],
+    ["gt on an id", { dataset: "scans", filters: [{ field: "customerId", op: "gt", value: "cus_x" }] }, "filters.0"],
+    ["contains on an id", { dataset: "scans", filters: [{ field: "registerId", op: "contains", value: "reg" }] }, "filters.0"],
     ["contains on a number", { dataset: "operations", filters: [{ field: "amount", op: "contains", value: 1 }] }, "filters.0"],
     ["a time dimension without grain", { dataset: "scans", dimensions: ["createdAt"] }, "timeGrain"],
     ["a grain without a time dimension", { dataset: "scans", dimensions: ["registerId"], timeGrain: "day" }, "timeGrain"],
