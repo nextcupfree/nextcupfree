@@ -35,6 +35,26 @@ describe("guest recovery", () => {
       expect((await w.guest.client.guest.cards()).cards.map((c) => c.customer.id)).toEqual([cid]);
     }));
 
+  it("keeps one live Install link when the request is replayed", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const cid = await scanIn(w.a, w.guest);
+      const fixed = w.guest.with({ idempotencyKey: "install-replay-0001" });
+      const first = await fixed.client.guest.createInstallLink();
+      const replay = await fixed.client.guest.createInstallLink();
+      expect(replay.expiresAt).toBe(first.expiresAt);
+
+      // A server that keeps only token hashes rotates the token; the old one must stop working.
+      if (replay.manifestUrl !== first.manifestUrl) {
+        expect((await fetch(`${serverUrl}${first.manifestUrl}`)).status).toBe(404);
+        expect(await refusal(ctx, () => new Actor("old").client.guest.claimInstall({ token: tokenOf(first.manifestUrl) }))).toMatchObject({
+          code: "UNAUTHENTICATED",
+        });
+      }
+      expect((await fetch(`${serverUrl}${replay.manifestUrl}`)).status).toBe(200);
+      const claimed = await new Actor("phone").client.guest.claimInstall({ token: tokenOf(replay.manifestUrl) });
+      expect(claimed.cards.map((c) => c.customer.id)).toEqual([cid]);
+    }));
+
   it("links a recovery email once and shows it masked", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       await scanIn(w.a, w.guest);
