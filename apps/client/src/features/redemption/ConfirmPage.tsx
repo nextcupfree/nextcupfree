@@ -14,7 +14,8 @@ type Result = { redemption: Redemption };
 /** One confirm request per redemption and token, across StrictMode remounts. */
 const inFlight = new Map<string, Promise<Result>>();
 
-const expiredCodes = new Set(["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND"]);
+/** Errors that mean "this link can no longer confirm"; VALIDATION_FAILED: the Redemption expired or was cancelled (protocol). */
+const expiredCodes = new Set(["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "VALIDATION_FAILED"]);
 
 /**
  * `/redemptions/:redemptionId?confirmToken=…` — opened by tapping the notification.

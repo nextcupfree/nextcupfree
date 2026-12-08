@@ -41,8 +41,9 @@ describe("ConfirmPage", () => {
     expect(screen.getByRole("link", { name: "Back to the card" }).getAttribute("href")).toBe("/cards/bus_1");
   });
 
-  it.each(["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND"])("explains an expired or used link (%s)", async (code) => {
-    const status = code === "NOT_FOUND" ? 404 : code === "FORBIDDEN" ? 403 : 401;
+  // VALIDATION_FAILED: the protocol's answer for an expired or cancelled Redemption.
+  it.each(["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "VALIDATION_FAILED"])("explains an expired or used link (%s)", async (code) => {
+    const status = ({ NOT_FOUND: 404, FORBIDDEN: 403, UNAUTHENTICATED: 401, VALIDATION_FAILED: 400 } as Record<string, number>)[code] ?? 400;
     const server = fakeServer({ "POST /guest/redemptions/rdm_2/confirm": () => ({ status, body: errorBody(code) }) });
     renderApp({ route: `/redemptions/rdm_2?confirmToken=tok-${code}`, server, cards: cardsState([card()]) });
     expect(await screen.findByText("The link has expired or was already used.")).toBeTruthy();
