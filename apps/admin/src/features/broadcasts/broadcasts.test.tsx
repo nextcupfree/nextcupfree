@@ -91,6 +91,23 @@ describe("BroadcastEditorPage", () => {
     expect(s.find("POST /entities/broadcast")[0]?.body).toMatchObject({ segmentId: "seg_1" });
   });
 
+  it("lets a draft moved to every customer be sent right after saving", async () => {
+    const s = server({
+      "GET /entities/segment": () => ({ body: { items: [lapsed] } }),
+      "GET /entities/broadcast/brc_1": () => ({ body: broadcast({ segmentId: "seg_2" }) }),
+      "POST /entities/segment": () => ({ body: segment({ id: "seg_all", name: "All customers" }) }),
+      "PATCH /entities/broadcast/brc_1": () => ({ body: broadcast({ segmentId: "seg_all" }) }),
+    });
+    await openDraft(s);
+    await userEvent.selectOptions(screen.getByLabelText("Segment"), "all");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Saved.");
+    expect(s.find("PATCH /entities/broadcast/brc_1")[0]?.body).toMatchObject({ segmentId: "seg_all" });
+    expect((screen.getByLabelText("Segment") as HTMLSelectElement).value).toBe("all");
+    expect(screen.queryByText("Save the draft before sending.")).toBeNull();
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("limits the title to 64 and the text to 240 characters", async () => {
     renderApp({ route: "/broadcasts/new", session: ownerSession(), server: server() });
     await screen.findByRole("form", { name: "New broadcast" });

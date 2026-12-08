@@ -124,13 +124,17 @@ function BroadcastEditor({ broadcast, segments }: { broadcast: Broadcast | undef
     }
   };
 
-  /** The id of the chosen Segment; "All customers" makes the filterless Segment once. */
-  const segmentId = async (): Promise<string> => {
-    if (form.segment !== allValue) return form.segment;
-    if (all) return all.id;
+  /**
+   * The id of the chosen Segment and the filterless Segment after the choice: "All customers"
+   * makes the filterless Segment once. The caller rebuilds the form with that Segment, because
+   * the `all` state of this render is stale until the next one.
+   */
+  const chooseSegment = async (): Promise<{ id: string; all: Segment | undefined }> => {
+    if (form.segment !== allValue) return { id: form.segment, all };
+    if (all) return { id: all.id, all };
     const made = (await sdk.entities.create("segment", { name: t("editor.segmentAll"), query: { dataset: "customers" } })) as Segment;
     setAll(made);
-    return made.id;
+    return { id: made.id, all: made };
   };
 
   const save = async (event: FormEvent) => {
@@ -145,16 +149,21 @@ function BroadcastEditor({ broadcast, segments }: { broadcast: Broadcast | undef
     };
     const at = paidSchedule ? fromLocalInput(form.sendAt) : undefined;
     if (!current) {
-      const created = await run("save", async () => sdk.entities.create("broadcast", { ...fields, segmentId: await segmentId(), ...(at ? { scheduledAt: at } : {}) }));
+      const created = await run("save", async () => sdk.entities.create("broadcast", { ...fields, segmentId: (await chooseSegment()).id, ...(at ? { scheduledAt: at } : {}) }));
       if (created) void navigate(`/broadcasts/${encodeURIComponent(created.id)}`, { replace: true, state: { saved: true } satisfies EditorNavigationState });
       return;
     }
     const schedule = at ? { scheduledAt: at } : current.scheduledAt ? { scheduledAt: null } : {};
-    const updated = await run("save", async () => sdk.entities.update("broadcast", current.id, { ...fields, segmentId: await segmentId(), ...schedule }));
+    let nextAll = all;
+    const updated = await run("save", async () => {
+      const chosen = await chooseSegment();
+      nextAll = chosen.all;
+      return sdk.entities.update("broadcast", current.id, { ...fields, segmentId: chosen.id, ...schedule });
+    });
     if (!updated) return;
     const next = updated as Broadcast;
     setCurrent(next);
-    setForm(formOf(next, all));
+    setForm(formOf(next, nextAll));
     setNotice(t("editor.saved"));
   };
 
