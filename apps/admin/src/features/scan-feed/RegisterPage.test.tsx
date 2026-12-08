@@ -34,7 +34,8 @@ describe("RegisterPage", () => {
     expect(await screen.findByRole("heading", { name: "Касса 1" })).toBeTruthy();
     expect(screen.getByText("Ленина, 1")).toBeTruthy();
     expect(screen.getByText(/Ask the guest to scan/)).toBeTruthy();
-    expect(rememberedRegister()).toBe("reg_1");
+    // Remembered by an effect that runs after the render the heading came from.
+    await waitFor(() => expect(rememberedRegister()).toBe("reg_1"));
   });
 
   it("lists scans with marker, push state and balance", async () => {
@@ -111,7 +112,8 @@ describe("RegisterPage", () => {
     localStorage.setItem("ncf.admin.registerId", "reg_1");
     renderApp({ route: "/registers/reg_1", session: cashierSession(), server });
     expect(await screen.findByText("Not found.")).toBeTruthy();
-    expect(rememberedRegister()).toBeNull();
+    // Forgotten by an effect that runs after the error render.
+    await waitFor(() => expect(rememberedRegister()).toBeNull());
   });
 
   it("goes back to the picker on Change register", async () => {
