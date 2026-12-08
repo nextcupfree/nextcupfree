@@ -13,6 +13,7 @@ const navItems: NavItem[] = [
   { to: "/programs", label: "nav.programs", ownerOnly: true },
   { to: "/staff", label: "nav.staff", ownerOnly: true },
   { to: "/broadcasts", label: "nav.broadcasts", ownerOnly: true },
+  { to: "/reports", label: "nav.reports", ownerOnly: true },
   { to: "/operations", label: "nav.operations" },
   { to: "/account", label: "nav.account" },
 ];

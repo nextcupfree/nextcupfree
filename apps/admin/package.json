@@ -14,6 +14,7 @@
   "dependencies": {
     "@nextcupfree/assets": "workspace:*",
     "@nextcupfree/mechanics": "workspace:*",
+    "@nextcupfree/reports": "workspace:*",
     "@nextcupfree/sdk": "workspace:*",
     "@nextcupfree/ui": "workspace:*",
     "react": "19.3.1",

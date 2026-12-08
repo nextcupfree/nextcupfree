@@ -1,0 +1,177 @@
+import type { ReportDefinition } from "@nextcupfree/reports";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import {
+  customerEntity,
+  errorBody,
+  fakeServer,
+  filterOf,
+  location,
+  ownerSession,
+  renderApp,
+  renderWithProviders,
+  type Handler,
+  type ServerCall,
+} from "../../test-utils.tsx";
+import { ReportCard } from "./ReportCard.tsx";
+
+type Body = { dataset: string; dimensions?: string[]; filters?: { field: string; value?: unknown }[]; timeZone?: string };
+
+const count = [{ name: "count", type: "number" }];
+const byTime = (name = "count") => [
+  { name: "createdAt", type: "time" },
+  { name, type: "number" },
+];
+
+function result(columns: unknown[], rows: unknown[][]) {
+  return { body: { columns, rows, truncated: false } };
+}
+
+/** Answers every report of packages/reports by its query. */
+function answer(call: ServerCall) {
+  const q = call.body as Body;
+  const filters = q.filters ?? [];
+  const since = filters.find((f) => f.field === "createdAt")?.value;
+  switch (q.dataset) {
+    case "customers": {
+      if (q.dimensions) return result(byTime(), [["2026-11-30T00:00:00Z", 2]]);
+      if (filters.some((f) => f.field === "pushReady")) return result(count, [[7]]);
+      const retention = { "-7d": [3, 12], "-30d": [0, 0], "-90d": [5, 10] }[String(since)];
+      if (retention) return result(count, [[filters.length === 2 ? retention[0] : retention[1]]]);
+      return result(count, [[42]]);
+    }
+    case "scans":
+      if (q.dimensions?.[0] === "customerId")
+        return result(
+          [
+            { name: "customerId", type: "string" },
+            { name: "count", type: "number" },
+          ],
+          [
+            ["cus_1", 9],
+            ["cus_2", 4],
+            ["cus_gone", 2],
+          ],
+        );
+      if (since === "-30d") return result(byTime(), [["2026-12-07T21:00:00Z", 3]]);
+      return result(byTime(), [
+        ["2026-12-06T21:00:00Z", 2],
+        ["2026-12-13T21:00:00Z", 5],
+      ]);
+    case "operations":
+      return result(byTime("sum:amount"), []);
+    default:
+      return result(byTime(), [["2026-11-30T00:00:00Z", 1]]);
+  }
+}
+
+function server(extra: Record<string, Handler> = {}) {
+  return fakeServer({
+    "GET /entities/location": () => ({ body: { items: [location(), location({ id: "loc_2", timezone: "Europe/Moscow" })] } }),
+    "GET /entities/customer": () => ({ body: { items: [customerEntity(), customerEntity({ id: "cus_2", marker: "🐻 12" })] } }),
+    "POST /query": answer,
+    ...extra,
+  });
+}
+
+const card = (name: string) => screen.getByRole("region", { name });
+
+async function openPage(s = server()) {
+  const view = renderApp({ route: "/reports", session: ownerSession(), server: s });
+  await screen.findByRole("heading", { level: 1, name: "Statistics" });
+  await waitFor(() => expect(screen.queryAllByRole("status")).toHaveLength(0));
+  return view;
+}
+
+describe("ReportsPage", () => {
+  it("shows one card per report in layout order, in the business time zone", async () => {
+    const s = server();
+    await openPage(s);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Customers",
+      "Subscribers",
+      "Retention, 7 days",
+      "Retention, 30 days",
+      "Retention, 90 days",
+      "New customers",
+      "Visits",
+      "Stamps given",
+      "Rewards redeemed",
+      "Busiest days",
+      "Top guests",
+    ]);
+    const queries = s.find("POST /query");
+    expect(queries).toHaveLength(14);
+    expect(queries.every((c) => (c.body as Body).timeZone === "Europe/Moscow")).toBe(true);
+  });
+
+  it("shows numbers and ratios", async () => {
+    await openPage();
+    expect(within(card("Customers")).getByText("42")).toBeTruthy();
+    expect(within(card("Subscribers")).getByText("7")).toBeTruthy();
+    expect(within(card("Retention, 7 days")).getByText("25%")).toBeTruthy();
+    expect(within(card("Retention, 7 days")).getByText("3 of 12 customers")).toBeTruthy();
+    expect(within(card("Retention, 30 days")).getByText("—")).toBeTruthy();
+    expect(within(card("Retention, 90 days")).getByText("50%")).toBeTruthy();
+  });
+
+  it("draws charts with a data table in local dates", async () => {
+    await openPage();
+    const visits = card("Visits");
+    expect(visits.querySelector("svg[aria-hidden='true']")).toBeTruthy();
+    const table = within(visits).getByRole("table");
+    expect(within(table).getByRole("rowheader", { name: "Dec 8, 2026" })).toBeTruthy();
+    expect(within(table).getByRole("cell", { name: "3" })).toBeTruthy();
+    expect(within(card("New customers")).getByRole("rowheader", { name: "Week of Nov 30, 2026" })).toBeTruthy();
+  });
+
+  it("folds the busiest days into days of the week", async () => {
+    await openPage();
+    const rows = within(within(card("Busiest days")).getByRole("table")).getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.textContent)).toEqual(["Monday7", "Tuesday0", "Wednesday0", "Thursday0", "Friday0", "Saturday0", "Sunday0"]);
+  });
+
+  it("lists top guests with their markers from one customer list call", async () => {
+    const s = server();
+    await openPage(s);
+    const top = card("Top guests");
+    const items = within(top).getAllByRole("listitem").map((li) => li.textContent);
+    expect(items).toEqual(["🦊 479 visits", "🐻 124 visits", "Deleted guest2 visits"]);
+    const lists = s.find("GET /entities/customer");
+    expect(lists).toHaveLength(1);
+    expect(filterOf(lists[0]!)).toEqual([{ field: "id", op: "in", value: ["cus_1", "cus_2", "cus_gone"] }]);
+  });
+
+  it("shows an empty state", async () => {
+    await openPage();
+    expect(within(card("Stamps given")).getByText("No data yet")).toBeTruthy();
+    expect(card("Stamps given").querySelector("svg")).toBeNull();
+  });
+
+  it("retries only the card that failed", async () => {
+    let failures = 1;
+    const s = server({
+      "POST /query": (call) => {
+        if ((call.body as Body).dataset === "redemptions" && failures-- > 0) return { status: 500, body: errorBody("INTERNAL") };
+        return answer(call);
+      },
+    });
+    await openPage(s);
+    const redemptions = card("Rewards redeemed");
+    const before = s.find("POST /query").length;
+    await userEvent.click(within(redemptions).getByRole("button", { name: "Retry" }));
+    expect(await within(redemptions).findByRole("table")).toBeTruthy();
+    expect(s.find("POST /query").length).toBe(before + 1);
+  });
+});
+
+describe("ReportCard", () => {
+  it("locks a report the plan lacks and runs nothing", async () => {
+    const s = fakeServer();
+    const paid: ReportDefinition = { id: "paid", title: { ru: "Платный", en: "Paid" }, query: { dataset: "customers" }, view: { type: "number" }, requiresFeature: "reports.builder" };
+    renderWithProviders(<ReportCard definition={paid} timeZone="UTC" features={[]} />, { server: s, session: ownerSession() });
+    expect(await screen.findByText(/Available on a paid plan/)).toBeTruthy();
+    expect(s.find("POST /query")).toHaveLength(0);
+  });
+});
