@@ -45,6 +45,25 @@ describe("push-ready", () => {
       expect(await refusal(ctx, () => w.guest.client.guest.withdrawConsent(w.b.businessId))).toMatchObject({ code: "NOT_FOUND" });
     }));
 
+  it("keeps push-ready when the subscription is renewed without a consent", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await scanIn(w.a, w.guest);
+      await makePushReady(w.guest, w.a.businessId);
+      const renewed = await w.guest.client.guest.subscribePush({
+        subscription: { endpoint: `https://push.example/${crypto.randomUUID()}`, keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" } },
+      });
+      expect(renewed.cards.find((c) => c.business.id === w.a.businessId)).toMatchObject({ marketingConsent: true, customer: { pushReady: true } });
+    }));
+
+  it("becomes push-ready again after a new consent", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await scanIn(w.a, w.guest);
+      await makePushReady(w.guest, w.a.businessId);
+      await w.guest.client.guest.withdrawConsent(w.a.businessId);
+      await makePushReady(w.guest, w.a.businessId);
+      expect(await card(w.a.businessId)).toMatchObject({ marketingConsent: true, customer: { pushReady: true } });
+    }));
+
   it("refuses a consent for a business without a Customer and callers without a device", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       await scanIn(w.a, w.guest);
