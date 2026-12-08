@@ -53,6 +53,18 @@ describe("ProgramEditorPage", () => {
     expect(server.find("POST /entities/program")[0]?.body).toEqual({ ...expected, active: true });
   });
 
+  it("shows the created Program, not an empty new form, after saving", async () => {
+    const saved = docsProgram({ id: "prg_9", attrs: { public: { title: "Бесплатный кофе" } } });
+    const server = programServer({ "POST /entities/program": () => ({ status: 201, body: saved }), "GET /entities/program/prg_9": () => ({ body: saved }) });
+    await openNew(server);
+    await setRewardTitle("Бесплатный кофе");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("form", { name: "Program" })).toBeTruthy();
+    expect((screen.getByLabelText("Reward") as HTMLInputElement).value).toBe("Бесплатный кофе");
+    expect(screen.getByText("Saved.")).toBeTruthy();
+    expect(screen.queryByRole("form", { name: "New program" })).toBeNull();
+  });
+
   it("blocks saving an invalid config", async () => {
     const server = programServer({ "POST /entities/program": () => created });
     await openNew(server);
