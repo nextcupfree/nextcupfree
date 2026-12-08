@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { Actor, admin, freshEmail, lastEmail, origin, refusal, scanIn, serverUrl, skipIfNotImplemented, world, type World } from "../support.ts";
+import { SoftAuthenticator } from "../webauthn.ts";
+
+const tokenOf = (manifestUrl: string) => manifestUrl.split("/").pop() ?? "";
+/** A token of the right shape that no server issued. */
+const strangerToken = "x".repeat(43);
+
+describe("guest recovery", () => {
+  let w: World;
+  beforeEach(async () => {
+    w = await world();
+  });
+
+  it("serves the Install link manifest without cookies until the link is claimed", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await scanIn(w.a, w.guest);
+      const link = await w.guest.client.guest.createInstallLink();
+      const manifest = await fetch(`${serverUrl}${link.manifestUrl}`);
+      expect(manifest.status).toBe(200);
+      expect(((await manifest.json()) as { id?: string }).id).toBe("/");
+      expect((await fetch(`${serverUrl}/api/v1/manifest/${strangerToken}`)).status).toBe(404);
+
+      expect(await refusal(ctx, () => new Actor("phone").client.guest.claimInstall({ token: strangerToken }))).toMatchObject({ code: "UNAUTHENTICATED" });
+      await new Actor("phone").client.guest.claimInstall({ token: tokenOf(link.manifestUrl) });
+      expect((await fetch(`${serverUrl}${link.manifestUrl}`)).status).toBe(404);
+    }));
+
+  it("keeps the cards when a device claims its own Install link", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const cid = await scanIn(w.a, w.guest);
+      const link = await w.guest.client.guest.createInstallLink();
+      const claimed = await w.guest.client.guest.claimInstall({ token: tokenOf(link.manifestUrl) });
+      expect(claimed.cards.map((c) => c.customer.id)).toEqual([cid]);
+      expect((await w.guest.client.guest.cards()).cards.map((c) => c.customer.id)).toEqual([cid]);
+    }));
+
+  it("links a recovery email once and shows it masked", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await scanIn(w.a, w.guest);
+      expect(await w.guest.client.guest.recovery.get()).toEqual({ passkeys: [] });
+
+      const email = freshEmail("guest");
+      await w.guest.client.guest.recovery.requestEmail({ email });
+      const { token } = await lastEmail(email, "guest-recovery");
+      await w.guest.client.guest.recovery.verifyEmail({ token });
+      const { email: masked } = await w.guest.client.guest.recovery.get();
+      expect(masked).toMatch(/\*\*\*@/);
+      expect(masked).not.toBe(email);
+
+      expect(await refusal(ctx, () => w.guest.client.guest.recovery.verifyEmail({ token }))).toMatchObject({ code: "UNAUTHENTICATED" });
+      expect(await refusal(ctx, () => new Actor("phone").client.guest.recovery.verifyEmail({ token: strangerToken }))).toMatchObject({
+        code: "UNAUTHENTICATED",
+      });
+    }));
+
+  it("sends nothing for an unknown address without a device", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const email = freshEmail("nobody");
+      await new Actor("anonymous").client.guest.recovery.requestEmail({ email });
+      expect((await admin.client.testSupport.emails({ to: email })).items).toEqual([]);
+    }));
+
+  it("keeps staff and guest passkey challenges apart", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      expect(await refusal(ctx, () => new Actor("anonymous").client.auth.passkeyRegisterOptions())).toMatchObject({ code: "UNAUTHENTICATED" });
+
+      await scanIn(w.a, w.guest);
+      const authenticator = new SoftAuthenticator(origin);
+      const reg = await w.guest.client.guest.recovery.passkeyRegisterOptions();
+      await w.guest.client.guest.recovery.passkeyRegisterVerify({ challengeId: reg.challengeId, credential: authenticator.create(reg.options) });
+
+      const phone = new Actor("phone");
+      const staffLogin = await phone.client.auth.passkeyLoginOptions();
+      const credential = authenticator.get(staffLogin.options);
+      expect(await refusal(ctx, () => phone.client.guest.recovery.passkeyLoginVerify({ challengeId: staffLogin.challengeId, credential }))).toMatchObject({
+        code: "VALIDATION_FAILED",
+      });
+      expect(phone.has("ncf_device")).toBe(false);
+    }));
+
+  it("signs every device out when the guest deletes the data", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const cid = await scanIn(w.a, w.guest);
+      const link = await w.guest.client.guest.createInstallLink();
+      const phone = new Actor("phone");
+      await phone.client.guest.claimInstall({ token: tokenOf(link.manifestUrl) });
+
+      await w.guest.client.guest.deleteData();
+      expect(await refusal(ctx, () => phone.client.guest.cards())).toMatchObject({ code: "UNAUTHENTICATED" });
+      const { items } = await w.ownerA.client.entities.list("customer");
+      expect(items.map((c) => (c as { id: string }).id)).not.toContain(cid);
+    }));
+});
