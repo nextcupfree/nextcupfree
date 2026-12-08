@@ -637,12 +637,31 @@ export interface paths {
         put?: never;
         /**
          * Queue a Broadcast
-         * @description Owner only. Checks the plan feature, selects Customers of the
-         *     segment with Marketing consent and a working Push subscription, and
-         *     skips those over `broadcasts.perCustomerPerYear` or the hard limit
-         *     `broadcasts.perCustomerPerWeek`. `QUOTA_EXCEEDED` when nobody is
-         *     left. Delivery waits for the end of quiet hours (22:00–09:00 in the
-         *     location's time zone) and for `scheduledAt`.
+         * @description Owner only. Checks, in this order: the broadcast exists in the
+         *     business (`NOT_FOUND`); it is a `draft` (`VALIDATION_FAILED`,
+         *     `details.field: status`); plan feature `broadcasts.segments` when the
+         *     segment has at least one filter and `broadcasts.scheduled` when
+         *     `scheduledAt` is set (`FEATURE_NOT_IN_PLAN`, `details.feature`);
+         *     `scheduledAt` is not in the past (`VALIDATION_FAILED`,
+         *     `details.field: scheduledAt`).
+         *
+         *     Recipients are the alive Customers of the segment that are Push-ready
+         *     (Marketing consent of this business and a Push subscription), minus
+         *     those over `broadcasts.perCustomerPerYear` (rolling 365 days) or the
+         *     hard limit `broadcasts.perCustomerPerWeek` (rolling 7 days, all
+         *     plans). Quotas count recipients of non-cancelled broadcasts at queue
+         *     time. No Push-ready Customer in the segment → `VALIDATION_FAILED`
+         *     (`details.field: segmentId`); all of them over a quota →
+         *     `QUOTA_EXCEEDED` (`details.quota`, `details.limit`).
+         *
+         *     The broadcast becomes `queued` with `recipients`. Each recipient is
+         *     due at `scheduledAt` (or now); a due time inside quiet hours
+         *     (22:00–09:00 local) moves to the next 09:00. Local time is the
+         *     `timezone` of the Location of the Customer's latest Scan,
+         *     `Europe/Moscow` without one. At the due time the server checks the
+         *     recipient again (broadcast not cancelled, Customer alive, consent
+         *     and a subscription still present) and only then sends the
+         *     notification; otherwise the recipient is skipped.
          */
         post: operations["broadcastSend"];
         delete?: never;
@@ -1077,6 +1096,8 @@ export interface paths {
         /**
          * Notifications the server would have sent (test builds only)
          * @description Simulated Web Push; nothing is delivered in test builds. Newest first.
+         *     A broadcast notification appears when its recipient is due (quiet
+         *     hours, `scheduledAt`), i.e. after the matching `/_test/clock` move.
          */
         get: operations["testListNotifications"];
         put?: never;
@@ -1298,6 +1319,13 @@ export interface components {
              */
             locations?: number;
             program?: components["schemas"]["ProgramConfig"];
+            /** @description Changes to the free plan; `features` replace its features, `quotas` are merged into its quotas. */
+            plan?: {
+                features?: string[];
+                quotas?: {
+                    [key: string]: number;
+                };
+            };
         };
         TestBusiness: {
             businessId: components["schemas"]["Id"];
@@ -1332,9 +1360,12 @@ export interface components {
             /** @example free */
             id?: string;
             /**
+             * @description Plan features. Known: `broadcasts.segments` (send a broadcast to a
+             *     segment with filters), `broadcasts.scheduled` (send with
+             *     `scheduledAt`), `reports.builder`, `export`.
              * @example [
-             *       "reports.builder",
-             *       "export"
+             *       "broadcasts.segments",
+             *       "broadcasts.scheduled"
              *     ]
              */
             features: string[];
@@ -1359,7 +1390,7 @@ export interface components {
             id: components["schemas"]["Id"];
             name: string;
             address?: string;
-            /** @description IANA time zone for quiet hours, e.g. Europe/Moscow. */
+            /** @description IANA time zone for quiet hours, e.g. Europe/Moscow; validated by the server. */
             timezone?: string;
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
@@ -1405,7 +1436,12 @@ export interface components {
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
         };
-        /** @enum {string} */
+        /**
+         * @description `draft` → `queued` (`broadcast.send`) → `sending` (the first
+         *     recipient was sent or skipped) → `sent` (no recipient is left).
+         *     `cancelled` only from `draft` or `queued`.
+         * @enum {string}
+         */
         BroadcastStatus: "draft" | "queued" | "sending" | "sent" | "cancelled";
         Broadcast: {
             id: components["schemas"]["Id"];
@@ -1420,6 +1456,7 @@ export interface components {
             status: components["schemas"]["BroadcastStatus"];
             /** @description Customers selected when the broadcast was queued. */
             recipients?: number;
+            /** @description Recipients whose notification was handed to the push service. */
             delivered?: number;
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
@@ -1441,6 +1478,7 @@ export interface components {
         LocationInput: {
             name: string;
             address?: string;
+            /** @description IANA time zone, e.g. Europe/Moscow (`VALIDATION_FAILED` otherwise). */
             timezone?: string;
             attrs?: components["schemas"]["Attrs"];
         };
@@ -1455,6 +1493,14 @@ export interface components {
             locationIds?: components["schemas"]["Id"][];
             attrs?: components["schemas"]["Attrs"];
         };
+        /**
+         * @description `query.dataset` must be `customers`. `query.filters` use the fields of
+         *     the customer list: `id`, `marker`, `pushReady`, `marketingConsent`,
+         *     `lastSeenAt`, `createdAt`, `attrs.<scope>.<path>` (`VALIDATION_FAILED`,
+         *     `details.field: query.dataset` or `query.filters`). Relative time
+         *     counts from the moment of `broadcast.send`. Other query parts are
+         *     ignored. A segment used by any broadcast cannot be deleted.
+         */
         SegmentInput: {
             name: string;
             query: components["schemas"]["Query"];
@@ -1482,6 +1528,7 @@ export interface components {
         LocationPatch: {
             name?: string;
             address?: string;
+            /** @description IANA time zone, e.g. Europe/Moscow (`VALIDATION_FAILED` otherwise). */
             timezone?: string;
         };
         RegisterPatch: {
@@ -1510,7 +1557,11 @@ export interface components {
             name?: string;
             query?: components["schemas"]["Query"];
         };
-        /** @description Only for broadcasts in `draft`; a queued broadcast can be `cancelled`. */
+        /**
+         * @description Only for broadcasts in `draft`. `{ "status": "cancelled" }` alone
+         *     cancels a `draft` or `queued` broadcast; combined with other fields it
+         *     is `VALIDATION_FAILED`. `scheduledAt: null` removes the schedule.
+         */
         BroadcastPatch: {
             title?: string;
             body?: string;
@@ -1519,7 +1570,8 @@ export interface components {
             /** Format: uri */
             url?: string;
             segmentId?: components["schemas"]["Id"];
-            scheduledAt?: components["schemas"]["Timestamp"];
+            /** Format: date-time */
+            scheduledAt?: string | null;
             /** @enum {string} */
             status?: "cancelled";
         };
