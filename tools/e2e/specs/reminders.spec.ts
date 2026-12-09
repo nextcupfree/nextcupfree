@@ -19,7 +19,8 @@ test("the Owner turns a Reminder on and the guest taps it to open the card", asy
   const noon = (12 * 3600 - moscowSeconds(new Date(now)) + day) % day;
   await mock.sdk.testSupport.setClock(noon);
 
-  const { business, registerId, registerCode } = await mock.seedOwner(staff);
+  // Reminders are a paid feature (docs/protocol.md, «Тариф и пробный период»).
+  const { business, registerId, registerCode } = await mock.seedOwner(staff, { plan: { features: ["reminders"] } });
   await staff.goto(`/programs/${business.programId}`);
   await staff.getByRole("switch", { name: "Reward is waiting" }).click();
   const days = staff.getByLabel("“Reward is waiting” after, days");

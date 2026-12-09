@@ -14,7 +14,8 @@ test("the Owner sends a broadcast and the guest taps it to open the card", async
   const { now } = await mock.sdk.testSupport.setClock(0);
   await mock.sdk.testSupport.setClock((12 * 3600 - moscowSeconds(new Date(now)) + 86400) % 86400);
 
-  const { business, registerCode } = await mock.seedOwner(staff);
+  // Broadcasts are a paid feature (docs/protocol.md, «Тариф и пробный период»).
+  const { business, registerCode } = await mock.seedOwner(staff, { plan: { features: ["broadcasts"] } });
   const { businessId } = await scan(guest, registerCode);
   expect(businessId).toBe(business.businessId);
   await turnOnNotifications(guest);
