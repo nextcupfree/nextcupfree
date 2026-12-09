@@ -5,3 +5,7 @@
   display: grid;
   gap: var(--ncf-space-1);
 }
+
+.ncf-plan-history {
+  overflow-x: auto;
+}

@@ -18,11 +18,16 @@ export type PasskeyRec = {
   createdAt: number;
 };
 
-/** `plan` is the stored plan; the Trial, once started, lives in `trialPlan` until `trialEndsAt` (models/plan.ts). */
+/**
+ * `plan` is the stored plan; the Paid period lives in `paidPlan` until `paidUntil`, the Trial, once
+ * started, in `trialPlan` until `trialEndsAt` (models/plan.ts).
+ */
 export type BusinessRec = {
   id: string;
   name: string;
   plan: S["Plan"];
+  paidPlan?: S["Plan"];
+  paidUntil?: number;
   trialPlan?: S["Plan"];
   trialEndsAt?: number;
   logoImageId?: string;
@@ -141,6 +146,21 @@ export type CardImportRec = {
   /** The Customer that got the Stamps; follows recovery merges, cleared by `DELETE /guest`. */
   customerId?: string;
 };
+/** A Plan payment; the simulated provider settles it (`/_dev/checkout/{id}`, `/_test/plan-payments/{id}/settle`). */
+export type PlanPaymentRec = {
+  id: string;
+  businessId: string;
+  offerId: string;
+  days: number;
+  price: S["Price"];
+  status: S["PlanPaymentStatus"];
+  /** The Owner who started it. */
+  staffId: string;
+  createdAt: number;
+  settledAt?: number;
+  paidFrom?: number;
+  paidUntil?: number;
+};
 export type RedemptionStatus = S["RedemptionStatus"];
 export type RedemptionRec = {
   id: string;
@@ -244,6 +264,7 @@ export class Store {
   custom = new Map<string, CustomRec>();
   images = new Map<string, ImageRec>();
   cardImports = new Map<string, CardImportRec>();
+  planPayments = new Map<string, PlanPaymentRec>();
   /** By `${businessId}:${kind}`. */
   entitySchemas = new Map<string, EntitySchemaRec>();
   tokens = new Map<string, TokenRec>();

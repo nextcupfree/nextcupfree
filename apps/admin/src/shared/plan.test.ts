@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { business } from "../test-utils.tsx";
-import { broadcastScheduled, broadcastSegments, broadcastsFeature, hasFeature, remindersFeature, trialDaysLeft } from "./plan.ts";
+import { broadcastScheduled, broadcastSegments, broadcastsFeature, formatPrice, hasFeature, offerPeriod, paidDaysLeft, remindersFeature, trialDaysLeft } from "./plan.ts";
 
 describe("hasFeature", () => {
   it("is false on the free plan", () => {
@@ -35,5 +35,36 @@ describe("trialDaysLeft", () => {
     expect(trialDaysLeft({ status: "ended", endsAt: new Date(now - day).toISOString() }, now)).toBeUndefined();
     expect(trialDaysLeft({ status: "unavailable" }, now)).toBeUndefined();
     expect(trialDaysLeft({ status: "active", endsAt: new Date(now).toISOString() }, now)).toBeUndefined();
+  });
+});
+
+describe("paidDaysLeft", () => {
+  const now = Date.parse("2026-12-09T12:00:00Z");
+  const day = 24 * 60 * 60 * 1000;
+
+  it("rounds a started day up while the Paid period lasts", () => {
+    expect(paidDaysLeft({ status: "active", endsAt: new Date(now + 30 * day).toISOString() }, now)).toBe(30);
+    expect(paidDaysLeft({ status: "active", endsAt: new Date(now + 6 * day + 1).toISOString() }, now)).toBe(7);
+  });
+
+  it("is undefined when there is no Paid period", () => {
+    expect(paidDaysLeft({ status: "none" }, now)).toBeUndefined();
+    expect(paidDaysLeft({ status: "ended", endsAt: new Date(now - day).toISOString() }, now)).toBeUndefined();
+    expect(paidDaysLeft({ status: "active", endsAt: new Date(now).toISOString() }, now)).toBeUndefined();
+  });
+});
+
+describe("formatPrice", () => {
+  it("shows whole rubles from kopecks", () => {
+    expect(formatPrice({ amount: 99000, currency: "RUB" }).replace(/\s/g, " ")).toBe("990 ₽");
+    expect(formatPrice({ amount: 990000, currency: "RUB" }).replace(/\s/g, " ")).toBe("9 900 ₽");
+  });
+});
+
+describe("offerPeriod", () => {
+  it("names a month and a year, other offers by days", () => {
+    expect(offerPeriod({ id: "month", days: 30 })).toBe("month");
+    expect(offerPeriod({ id: "year", days: 365 })).toBe("year");
+    expect(offerPeriod({ id: "week", days: 7 })).toBe(7);
   });
 });

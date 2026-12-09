@@ -319,6 +319,44 @@ paths:
                 $ref: "#/components/schemas/TestClock"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /_test/plan-payments/{id}/settle:
+    post:
+      tags: [test-support]
+      operationId: testSettlePlanPayment
+      summary: Settle a Plan payment as the payment provider would (test builds only)
+      description: |
+        Applies the provider outcome by the same rules as a real provider
+        (docs/protocol.md, «Оплата тарифа»): only a `pending` Plan payment
+        changes; `succeeded` extends the Paid period of its business,
+        `canceled` changes nothing else. A Plan payment that is already
+        settled is returned unchanged.
+      x-test-only: true
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestPlanPaymentSettleInput"
+      responses:
+        "200":
+          description: The Plan payment after settling.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanPayment"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /entities/{kind}:
     get:
       tags: [entities]
@@ -327,12 +365,14 @@ paths:
       description: |
         Staff only, own business. Read rights follow the role: Cashier sees
         registers and customers of their locations, programs, locations;
-        Owner sees everything (`segment`, `broadcast`, `image` and
-        `card-import` are Owner-only). `operation`, `redemption`, `image` and
-        `card-import` are read-only kinds (images are created with
-        `POST /images`, Card imports with `cardImport.create`). Filter fields
-        of `card-import`: `status`, `programId`, `label` (`contains`),
-        `createdAt`. Attrs are returned only in scopes the caller may read.
+        Owner sees everything (`segment`, `broadcast`, `image`,
+        `card-import` and `plan-payment` are Owner-only). `operation`,
+        `redemption`, `image`, `card-import` and `plan-payment` are read-only
+        kinds (images are created with `POST /images`, Card imports with
+        `cardImport.create`, Plan payments with `planPayment.create`). Filter
+        fields of `card-import`: `status`, `programId`, `label` (`contains`),
+        `createdAt`; of `plan-payment`: `status`, `createdAt`. Attrs are
+        returned only in scopes the caller may read.
       security:
         - staffSession: []
       parameters:
@@ -362,8 +402,8 @@ paths:
       description: |
         Owner only. Creatable kinds: `location`, `register`, `program`,
         `segment`, `broadcast` (as `draft`) and custom `x-*` kinds. Business,
-        staff, customers, operations, redemptions and Card imports are created
-        by sign-up, invites, scans (customers also by a Guest code lookup or a
+        staff, customers, operations, redemptions, Card imports and Plan
+        payments are created by sign-up, invites, scans (customers also by a Guest code lookup or a
         Card import claim) and commands. Quotas (`locations.max`, `registers.max`,
         `programs.max`, `attrs.maxBytes`) are checked; a registered entity
         schema validates attrs.
@@ -1098,7 +1138,8 @@ paths:
         Business: `business.trial.status` must be `available`, otherwise
         `VALIDATION_FAILED` with `details.field: trial` and `details.reason`
         `used` (status `active` or `ended`) or `paidPlan` (status
-        `unavailable`). The Trial lasts exactly 14 days (14 × 24 h) from now;
+        `unavailable`, also after a Plan payment succeeded). The Trial lasts
+        exactly 14 days (14 × 24 h) from now;
         while it lasts the effective plan is the trial plan (`id: trial`, every
         paid feature). The response is the updated Business. A replay with the
         same `Idempotency-Key` returns the same body.
@@ -1113,6 +1154,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Business"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/planPayment.create:
+    post:
+      tags: [commands]
+      operationId: createPlanPayment
+      summary: Start a Plan payment for a Plan offer
+      description: |
+        Owner only. The Owner prepays a Paid period of the paid plan; there
+        is no auto-renewal. Checks, in this order: role (a Cashier gets
+        `FORBIDDEN`); `offerId` is one of `planOffers` of `/meta`
+        (`VALIDATION_FAILED`, `details.field: offerId`, `details.reason:
+        unknown`; also when online payment is off and `/meta` has no
+        offers); the stored plan is `free` (`details.field: plan`,
+        `details.reason: operatorPlan`: the plan was assigned by the service
+        operator); the current Paid period does not end more than 365 days
+        from now (`details.field: plan`, `details.reason: tooFarAhead`,
+        `details.limit: 365`).
+
+        The response is a `pending` Plan payment with `confirmationUrl`, the
+        payment page of the payment provider; the admin app sends the Owner
+        there. After paying or giving up, the provider returns the Owner to
+        `<admin app>/plan?payment=<id>`. The Plan payment stays `pending`
+        until the provider reports `succeeded` or `canceled`; on `succeeded`
+        the Paid period is extended (see `PlanPayment`). A replay with the
+        same `Idempotency-Key` returns the same body.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanPaymentInput"
+      responses:
+        "200":
+          description: The pending Plan payment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanPayment"
         "400":
           $ref: "#/components/responses/ValidationFailed"
         "401":
@@ -2401,6 +2491,14 @@ components:
         vapidPublicKey:
           type: string
           description: Web Push VAPID public key; present when Web Push is configured.
+        planOffers:
+          type: array
+          description: |
+            What the Owner can prepay online (`planPayment.create`). Absent or
+            empty when online payment is off (the service operator assigns
+            paid plans by hand).
+          items:
+            $ref: "#/components/schemas/PlanOffer"
         limits:
           type: object
           properties:
@@ -2832,9 +2930,17 @@ components:
           $ref: "#/components/schemas/Timestamp"
         offsetSeconds:
           type: integer
+    TestPlanPaymentSettleInput:
+      type: object
+      required: [result]
+      additionalProperties: false
+      properties:
+        result:
+          type: string
+          enum: [succeeded, canceled]
     EntityKind:
       type: string
-      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|card-import|x-[a-z][a-z0-9-]{0,31})$"
+      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|card-import|plan-payment|x-[a-z][a-z0-9-]{0,31})$"
       example: location
     Trial:
       type: object
@@ -2845,7 +2951,9 @@ components:
         (`trial.start`). `available`: the stored plan is `free` and no Trial
         was started; `active`: the Trial lasts (until `endsAt`); `ended`: the
         Trial is over, the free plan applies again; `unavailable`: the stored
-        plan is not `free` (a paid plan always wins over a Trial).
+        plan is not `free` (a paid plan always wins over a Trial) or a Plan
+        payment of the business has succeeded (`paidPeriod.status` is not
+        `none`).
       properties:
         status:
           type: string
@@ -2857,15 +2965,17 @@ components:
       required: [features, quotas]
       description: |
         The effective plan of the Business. The stored plan is changed only by
-        the service operator; while a Trial lasts on the free plan the
-        effective plan is the trial plan (see `Trial`).
+        the service operator. The effective plan is, in this order: the
+        stored plan when it is not `free`; the paid plan while the Paid
+        period lasts (see `PaidPeriod`); the trial plan while the Trial lasts
+        (see `Trial`); otherwise the stored plan.
       properties:
         id:
           type: string
           description: |
             Known values: `free` (the free plan of every new Business),
-            `trial` (the Trial), `paid` (the paid plan); the operator may use
-            other ids for paid plans.
+            `trial` (the Trial), `paid` (the paid plan, also during a Paid
+            period); the operator may use other ids for paid plans.
           example: free
         features:
           type: array
@@ -2895,9 +3005,108 @@ components:
           example:
             locations.max: 1
             registers.max: 2
+    PaidPeriod:
+      type: object
+      required: [status]
+      additionalProperties: false
+      description: |
+        The time the Owner has prepaid the paid plan for (Plan payments).
+        `none`: no Plan payment of the business has succeeded; `active`: the
+        Paid period lasts until `endsAt` and the effective plan is the paid
+        plan (unless the operator assigned another plan); `ended`: the Paid
+        period is over, the free plan applies again.
+      properties:
+        status:
+          type: string
+          enum: [none, active, ended]
+        endsAt:
+          $ref: "#/components/schemas/Timestamp"
+    Price:
+      type: object
+      required: [amount, currency]
+      additionalProperties: false
+      properties:
+        amount:
+          type: integer
+          minimum: 1
+          description: In minor units (kopecks for RUB).
+          example: 99000
+        currency:
+          type: string
+          enum: [RUB]
+    PlanOffer:
+      type: object
+      required: [id, days, price]
+      additionalProperties: false
+      description: A Paid period the Owner can prepay; set by the service operator.
+      properties:
+        id:
+          type: string
+          example: month
+        days:
+          type: integer
+          minimum: 1
+          description: Length of the Paid period it buys, exactly `days` × 24 h.
+          example: 30
+        price:
+          $ref: "#/components/schemas/Price"
+    PlanPaymentInput:
+      type: object
+      required: [offerId]
+      additionalProperties: false
+      properties:
+        offerId:
+          type: string
+    PlanPaymentStatus:
+      type: string
+      enum: [pending, succeeded, canceled]
+      description: |
+        `pending` until the payment provider reports the outcome;
+        `succeeded`: the money is taken and the Paid period is extended;
+        `canceled`: the payment failed or the Owner gave up, nothing changed.
+        A settled Plan payment never changes again.
+    PlanPayment:
+      type: object
+      required: [id, offerId, days, price, status, staffId, createdAt]
+      description: |
+        One attempt of the Owner to prepay a Plan offer. Owner only, read-only
+        (`GET /entities/plan-payment`). The offer terms (`days`, `price`) are
+        copied at creation. On `succeeded` the server sets, in one step,
+        `paidFrom` = the later of now and the end of the current Paid period,
+        `paidUntil` = `paidFrom` + `days` × 24 h, and the Paid period of the
+        business ends at `paidUntil`; a Trial that still lasts ends at once.
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        offerId:
+          type: string
+        days:
+          type: integer
+          minimum: 1
+        price:
+          $ref: "#/components/schemas/Price"
+        status:
+          $ref: "#/components/schemas/PlanPaymentStatus"
+        confirmationUrl:
+          type: string
+          description: |
+            The payment page of the provider; present only while `pending`.
+            In test builds it points to a simulated checkout.
+        paidFrom:
+          $ref: "#/components/schemas/Timestamp"
+        paidUntil:
+          $ref: "#/components/schemas/Timestamp"
+        staffId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: The Owner who started the payment.
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+        settledAt:
+          $ref: "#/components/schemas/Timestamp"
     Business:
       type: object
-      required: [id, name, plan, trial, createdAt]
+      required: [id, name, plan, trial, paidPeriod, createdAt]
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -2907,6 +3116,8 @@ components:
           $ref: "#/components/schemas/Plan"
         trial:
           $ref: "#/components/schemas/Trial"
+        paidPeriod:
+          $ref: "#/components/schemas/PaidPeriod"
         logoImageId:
           $ref: "#/components/schemas/Id"
         attrs:
@@ -3196,6 +3407,7 @@ components:
         - $ref: "#/components/schemas/Redemption"
         - $ref: "#/components/schemas/Image"
         - $ref: "#/components/schemas/CardImport"
+        - $ref: "#/components/schemas/PlanPayment"
         - $ref: "#/components/schemas/CustomEntity"
     EntityPage:
       type: object

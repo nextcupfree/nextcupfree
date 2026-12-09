@@ -2,6 +2,7 @@ import { LanguageSwitcher, useT } from "@nextcupfree/ui";
 import { NavLink, Outlet } from "react-router";
 import { appMessages } from "./messages.ts";
 import { useSession } from "./session.tsx";
+import { PaidPeriodBanner } from "./PaidPeriodBanner.tsx";
 import { TrialBanner } from "./TrialBanner.tsx";
 import { UpdateBanner } from "./UpdateBanner.tsx";
 import "./app.css";
@@ -47,6 +48,7 @@ export function Layout() {
       <div className="ncf-admin__banners">
         <UpdateBanner />
         {owner ? <TrialBanner trial={signedIn.business.trial} /> : null}
+        {owner ? <PaidPeriodBanner paidPeriod={signedIn.business.paidPeriod} /> : null}
       </div>
       <main className="ncf-admin__main">
         <Outlet />

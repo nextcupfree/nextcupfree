@@ -116,6 +116,20 @@ describe("PlanPage", () => {
     expect(screen.queryByRole("button", { name: "Start the 14-day Trial" })).toBeNull();
   });
 
+  it("shows the end of an active Paid period in the header", async () => {
+    await open(sessionWith({ plan: { id: "paid", features: paidFeatures, quotas: {} }, trial: { status: "unavailable" }, paidPeriod: { status: "active", endsAt: new Date(Date.now() + 10 * day).toISOString() } }));
+    expect(screen.getByText(/^Paid plan until /)).toBeTruthy();
+    expect(screen.getByText("✓ Branding")).toBeTruthy();
+  });
+
+  it("shows an ended Paid period on the free plan", async () => {
+    await open(sessionWith({ trial: { status: "unavailable" }, paidPeriod: { status: "ended", endsAt: "2026-11-20T09:00:00Z" } }));
+    expect(screen.getByText("Free plan")).toBeTruthy();
+    expect(screen.getByText(/The paid period ended on/)).toBeTruthy();
+    expect(screen.queryByText("You are on the paid plan.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start the 14-day Trial" })).toBeNull();
+  });
+
   it("is for the Owner only", async () => {
     const { router } = renderApp({ route: "/plan", session: cashierSession(), server: server() });
     await waitFor(() => expect(router.state.location.pathname).toBe("/registers"));

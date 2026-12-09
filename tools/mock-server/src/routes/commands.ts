@@ -6,6 +6,7 @@ import { invite } from "../services/auth.ts";
 import { send } from "../services/broadcasts.ts";
 import { createCardImports, linkCardImport } from "../services/card-imports.ts";
 import { startTrial } from "../services/plan.ts";
+import { createPlanPayment } from "../services/plan-payments.ts";
 import { adjust, cancel, request, resend } from "../services/redemption.ts";
 
 export const commandHandlers: Handlers = {
@@ -18,5 +19,6 @@ export const commandHandlers: Handlers = {
   broadcastSend: (ctx) => ok(send(ctx.app, ownerOf(ctx), (ctx.body as S["BroadcastRef"]).broadcastId)),
   startTrial: (ctx) => ok(startTrial(ctx.app, ownerOf(ctx))),
   cardImportCreate: (ctx) => createCardImports(ctx.app, ownerOf(ctx), ctx.body as S["CardImportInput"]),
+  createPlanPayment: (ctx) => ok(createPlanPayment(ctx.app, ownerOf(ctx), ctx.body as S["PlanPaymentInput"])),
   cardImportLink: (ctx) => linkCardImport(ctx.app, ownerOf(ctx), (ctx.body as S["CardImportRef"]).cardImportId),
 };

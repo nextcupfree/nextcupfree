@@ -1,4 +1,4 @@
-import type { Context } from "./context.ts";
+import { type Context, enc } from "./context.ts";
 import type { Body, Ok, QueryOf } from "./types.ts";
 
 /**
@@ -17,6 +17,9 @@ export function testSupport({ t }: Context) {
     /** Notifications the server would have sent. */
     notifications: (query: QueryOf<"testListNotifications"> = {}): Promise<Ok<"testListNotifications">> =>
       t.request("GET", "/_test/notifications", { query }),
+    /** Report the payment provider outcome of a Plan payment. */
+    settlePlanPayment: (id: string, result: Body<"testSettlePlanPayment">["result"]): Promise<Ok<"testSettlePlanPayment">> =>
+      t.request("POST", `/_test/plan-payments/${enc(id)}/settle`, { body: { result } }),
     /** Emails the server would have sent. */
     emails: (query: QueryOf<"testListEmails"> = {}): Promise<Ok<"testListEmails">> => t.request("GET", "/_test/emails", { query }),
   };
