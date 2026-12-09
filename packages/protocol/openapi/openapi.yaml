@@ -1786,10 +1786,11 @@ paths:
             are written as is (ids with their prefix), numbers as plain
             decimals with `.` and no exponent, booleans as `true`/`false`,
             null as an empty cell, times as `YYYY-MM-DD HH:MM:SS` in
-            `timeZone` without an offset, attrs as compact JSON. A text or
-            attrs cell that starts with `=`, `+`, `-`, `@`, TAB or CR gets a
-            leading `'` (spreadsheet formula injection); number cells never
-            change.
+            `timeZone` without an offset. An attrs value that is a string is
+            written as text, any other attrs value as compact JSON. A text
+            cell (attrs included) that starts with `=`, `+`, `-`, `@`, TAB or
+            CR gets a leading `'` (spreadsheet formula injection); number
+            cells never change.
           headers:
             Content-Disposition:
               schema:
