@@ -1,6 +1,7 @@
 // "Saved reports" on the Statistics page: one card per Saved report with Edit and Delete.
-import { Button, Card, Stack, useT } from "@nextcupfree/ui";
-import { useId, useMemo, useState, type ReactNode } from "react";
+// The section loads on its own, so a failed list never hides the other Statistics cards.
+import { Button, Card, Spinner, Stack, useT } from "@nextcupfree/ui";
+import { useCallback, useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useConfirm } from "../../shared/ConfirmDialog.tsx";
@@ -8,30 +9,38 @@ import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { errorCode } from "../../shared/errors.ts";
 import { useIdempotencyKeys } from "../../shared/idempotency.ts";
 import { reportsBuilder } from "../../shared/plan.ts";
+import type { Location } from "../../shared/types.ts";
+import { useLoad } from "../../shared/useLoad.ts";
 import { reportsMessages } from "./messages.ts";
-import type { Names } from "./names.ts";
+import { loadNames, nameKindsOf, type Names } from "./names.ts";
 import { ReportCard } from "./ReportCard.tsx";
-import { deleteSavedReport, isBroken, type SavedEntry } from "./saved-reports.ts";
+import { deleteSavedReport, isBroken, loadSavedReports, type SavedEntry } from "./saved-reports.ts";
 
 export type SavedReportsProps = {
-  entries: readonly SavedEntry[];
   timeZone: string;
   features: readonly string[];
+  /** Names the page has already loaded; kinds it lacks are loaded here. */
   names: Names;
+  locations: readonly Location[];
 };
 
-export function SavedReports({ entries, timeZone, features, names }: SavedReportsProps) {
+export function SavedReports({ timeZone, features, names, locations }: SavedReportsProps) {
   const t = useT(reportsMessages);
   const sdk = useSdk();
   const headingId = useId();
   const { confirm, dialog } = useConfirm();
   const keys = useIdempotencyKeys();
-  const [deleted, setDeleted] = useState<ReadonlySet<string>>(new Set());
+  const builder = features.includes(reportsBuilder);
+  const load = useCallback(async () => {
+    // Saved reports need the builder feature; locked cards run nothing and need no names.
+    const entries = (await loadSavedReports(sdk)).map((e) => (isBroken(e) ? e : { ...e, definition: { ...e.definition, requiresFeature: reportsBuilder } }));
+    const missing = builder ? nameKindsOf(entries.flatMap((e) => (isBroken(e) ? [] : [e.definition.view.x]))).filter((k) => !(k in names)) : [];
+    const extra = missing.length > 0 ? await loadNames(sdk, missing, { location: locations }) : {};
+    return { entries, names: { ...names, ...extra } };
+  }, [sdk, builder, names, locations]);
+  const { state, reload, setData } = useLoad(load, "saved reports");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ cause: unknown; entry: SavedEntry } | null>(null);
-  // Saved reports need the builder feature; stable objects keep the cards from reloading.
-  const locked = useMemo(() => entries.map((e) => (isBroken(e) ? e : { ...e, definition: { ...e.definition, requiresFeature: reportsBuilder } })), [entries]);
-  const shown = locked.filter((e) => !deleted.has(e.id));
 
   const remove = async (entry: SavedEntry, ask = true) => {
     const title = entry.title ?? t("reports.untitled");
@@ -41,7 +50,7 @@ export function SavedReports({ entries, timeZone, features, names }: SavedReport
     try {
       await deleteSavedReport(sdk, entry.id, keys.keyFor({ delete: entry.id }));
       keys.settle();
-      setDeleted((d) => new Set(d).add(entry.id));
+      setData((data) => ({ ...data, entries: data.entries.filter((e) => e.id !== entry.id) }));
     } catch (cause) {
       keys.settle(cause);
       if (import.meta.env.DEV) console.warn("[admin] saved report delete failed", errorCode(cause));
@@ -65,9 +74,11 @@ export function SavedReports({ entries, timeZone, features, names }: SavedReport
       <Stack gap={3}>
         <h2 id={headingId}>{t("reports.saved")}</h2>
         {error ? <ErrorNotice error={error.cause} onRetry={() => void remove(error.entry, false)} /> : null}
-        {shown.length === 0 ? <p className="ncf-muted">{t("reports.savedEmpty")}</p> : null}
+        {state.status === "loading" ? <Spinner /> : null}
+        {state.status === "error" ? <ErrorNotice error={state.error} onRetry={reload} /> : null}
+        {state.status === "ready" && state.data.entries.length === 0 ? <p className="ncf-muted">{t("reports.savedEmpty")}</p> : null}
         <div className="ncf-reports">
-          {shown.map((entry) =>
+          {(state.status === "ready" ? state.data.entries : []).map((entry) =>
             isBroken(entry) ? (
               <BrokenCard key={entry.id} title={entry.title ?? t("reports.untitled")}>
                 {actions(entry)}
@@ -78,7 +89,7 @@ export function SavedReports({ entries, timeZone, features, names }: SavedReport
                 definition={entry.definition}
                 timeZone={timeZone}
                 features={features}
-                names={names}
+                names={state.status === "ready" ? state.data.names : names}
                 level={3}
                 actions={actions(entry)}
               />

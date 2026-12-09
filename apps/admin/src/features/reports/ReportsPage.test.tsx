@@ -274,6 +274,21 @@ describe("Saved reports", () => {
     expect(within(mine).getByRole("button", { name: "Delete" })).toBeTruthy();
   });
 
+  it("keeps Statistics when the Saved reports fail to load and retries them", async () => {
+    let failures = 1;
+    const s = withSaved({
+      "GET /entities/x-report": () =>
+        failures-- > 0
+          ? { status: 500, body: errorBody("INTERNAL") }
+          : { body: { items: [savedReport("ent_1", { title: "Мои визиты", report: visitsByLocation })] } },
+    });
+    await openPage(s, paid);
+    expect(within(card("Customers")).getByText("42")).toBeTruthy();
+    await userEvent.click(within(section()).getByRole("button", { name: "Retry" }));
+    expect(await within(section()).findByRole("region", { name: "Мои визиты" })).toBeTruthy();
+    expect(within(card("Customers")).getByText("42")).toBeTruthy();
+  });
+
   it("invites to build the first report", async () => {
     await openPage(server(), paid);
     expect(within(section()).getByText(/No saved reports yet/)).toBeTruthy();

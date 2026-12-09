@@ -14,7 +14,6 @@ import { useLoad } from "../../shared/useLoad.ts";
 import { reportsMessages } from "./messages.ts";
 import { loadNames, nameKindsOf } from "./names.ts";
 import { ReportCard } from "./ReportCard.tsx";
-import { isBroken, loadSavedReports } from "./saved-reports.ts";
 import { SavedReports } from "./SavedReports.tsx";
 import { reportTimeZone } from "./time-zone.ts";
 import "./reports.css";
@@ -28,15 +27,12 @@ export function ReportsPage() {
   const features = session.status === "signed-in" ? session.business.plan.features : noFeatures;
   const builder = features.includes(reportsBuilder);
   const load = useCallback(async () => {
-    const [locations, saved] = await Promise.all([listAll<Location>(sdk, "location").then((r) => r.items), loadSavedReports(sdk)]);
+    const locations = (await listAll<Location>(sdk, "location")).items;
     // Names only for the cards that run: a locked card sends nothing.
-    const open = [
-      ...reportDefinitions.filter((d) => !d.requiresFeature || features.includes(d.requiresFeature)),
-      ...(builder ? saved.flatMap((e) => (isBroken(e) ? [] : [e.definition])) : []),
-    ];
+    const open = reportDefinitions.filter((d) => !d.requiresFeature || features.includes(d.requiresFeature));
     const names = await loadNames(sdk, nameKindsOf(open.map((d) => d.view.x)), { location: locations });
-    return { timeZone: reportTimeZone(locations), names, saved };
-  }, [sdk, features, builder]);
+    return { timeZone: reportTimeZone(locations), names, locations };
+  }, [sdk, features]);
   const { state, reload } = useLoad(load, "reports");
 
   return (
@@ -54,7 +50,7 @@ export function ReportsPage() {
               <ReportCard key={definition.id} definition={definition} timeZone={state.data.timeZone} features={features} names={state.data.names} />
             ))}
           </div>
-          <SavedReports entries={state.data.saved} timeZone={state.data.timeZone} features={features} names={state.data.names} />
+          <SavedReports timeZone={state.data.timeZone} features={features} names={state.data.names} locations={state.data.locations} />
         </>
       ) : null}
     </Stack>
