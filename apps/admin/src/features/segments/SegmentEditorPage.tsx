@@ -10,6 +10,7 @@ import { errorCode } from "../../shared/errors.ts";
 import { broadcastSegments, hasFeature } from "../../shared/plan.ts";
 import type { Segment } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
+import { PlanLink } from "../../shared/PlanLock.tsx";
 import { segmentsMessages } from "./messages.ts";
 import { defaultDays, fromQuery, maxDays, presets, toQuery, type Preset } from "./presets.ts";
 import { SegmentRule } from "./SegmentRule.tsx";
@@ -128,7 +129,11 @@ function SegmentEditor({ segment }: { segment: Segment | undefined }) {
           {!custom && preset !== "all" ? (
             <NumberField label={t("editor.days")} value={days} onChange={setDays} integer hint={t("editor.daysHint")} error={tried ? daysError : undefined} />
           ) : null}
-          {!custom && preset !== "all" && !paid ? <Notice tone="warning">{t("editor.lockedNotice")}</Notice> : null}
+          {!custom && preset !== "all" && !paid ? (
+            <Notice tone="warning">
+              {t("editor.lockedNotice")} <PlanLink />
+            </Notice>
+          ) : null}
           <p className="ncf-muted">{t("editor.readyOnly")}</p>
           {inUse ? <Notice tone="warning">{t("editor.inUse")}</Notice> : error ? <ErrorNotice error={error} /> : null}
           {saved ? <Notice tone="success">{t("editor.saved")}</Notice> : null}

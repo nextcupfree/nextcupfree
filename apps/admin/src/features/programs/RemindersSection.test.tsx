@@ -96,6 +96,16 @@ describe("RemindersSection", () => {
     expect(screen.getByLabelText("“We miss you” after, days").getAttribute("aria-invalid")).toBe("true");
   });
 
+  it("is read-only when locked", () => {
+    renderWithProviders(
+      <RemindersSection value={{ ...remindersForm(undefined), winBack: { on: true, afterDays: 30 } }} onChange={() => {}} locked />,
+    );
+    for (const name of ["One stamp left", "Reward is waiting", "We miss you"]) {
+      expect((screen.getByRole("switch", { name }) as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect((screen.getByLabelText("“We miss you” after, days") as HTMLInputElement).disabled).toBe(true);
+  });
+
   it("is in Russian for a Russian Owner", () => {
     renderWithProviders(<Echo initial={{ ...remindersForm(undefined), almostThere: { on: true, afterDays: 7 } }} />, { locale: "ru" });
     expect(screen.getByRole("switch", { name: "Осталась 1 отметка" })).toBeTruthy();

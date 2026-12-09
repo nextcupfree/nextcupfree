@@ -4,6 +4,7 @@ export const broadcastsMessages = defineMessages({
   ru: {
     "broadcasts.title": "Рассылки",
     "broadcasts.new": "Новая рассылка",
+    "broadcasts.locked": "Рассылки — на платном тарифе и в пробном периоде. Черновики можно сохранять.",
     "broadcasts.segments": "Сегменты",
     "broadcasts.reload": "Обновить",
     "broadcasts.empty": "Рассылок пока нет. Напишите гостям о новом меню или акции.",
@@ -47,6 +48,7 @@ export const broadcastsMessages = defineMessages({
     "cancel.text": "Клиенты, которые её ещё не получили, уже не получат. Лимит тарифа за них не тратится.",
     "delete.title": "Удалить черновик?",
     "delete.text": "Черновик пропадёт без следа.",
+    "refused.broadcasts": "🔒 Не входит в ваш тариф: рассылки.",
     "refused.segments": "🔒 Не входит в ваш тариф: рассылка по сегменту с условиями.",
     "refused.scheduled": "🔒 Не входит в ваш тариф: отложенная отправка.",
     "refused.quotaYear": {
@@ -66,6 +68,7 @@ export const broadcastsMessages = defineMessages({
   en: {
     "broadcasts.title": "Broadcasts",
     "broadcasts.new": "New broadcast",
+    "broadcasts.locked": "Broadcasts are on the paid plan and in the Trial. Drafts can still be saved.",
     "broadcasts.segments": "Segments",
     "broadcasts.reload": "Reload",
     "broadcasts.empty": "No broadcasts yet. Tell your guests about a new menu or an offer.",
@@ -109,6 +112,7 @@ export const broadcastsMessages = defineMessages({
     "cancel.text": "Customers who have not got it yet will not get it. It does not count against their plan limit.",
     "delete.title": "Delete the draft?",
     "delete.text": "The draft is gone for good.",
+    "refused.broadcasts": "🔒 Not on your plan: broadcasts.",
     "refused.segments": "🔒 Not on your plan: sending to segments with conditions.",
     "refused.scheduled": "🔒 Not on your plan: scheduled sending.",
     "refused.quotaYear": {

@@ -2,7 +2,8 @@ import { resolveMechanic } from "@nextcupfree/mechanics";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { docsProgram, errorBody, fakeServer, location, ownerSession, renderApp, type Handler } from "../../test-utils.tsx";
+import type { Session } from "../../shared/types.ts";
+import { docsProgram, errorBody, fakeServer, location, ownerSession, renderApp, sessionWithFeatures, type Handler } from "../../test-utils.tsx";
 
 const stamps = resolveMechanic("stamps");
 const locations = [location(), location({ id: "loc_2", name: "Мира, 5" })];
@@ -15,8 +16,11 @@ function programServer(extra: Record<string, Handler> = {}) {
   });
 }
 
-async function openNew(server: ReturnType<typeof programServer>) {
-  const view = renderApp({ route: "/programs/new", session: ownerSession(), server });
+/** An Owner whose plan has Reminders. */
+const withReminders = sessionWithFeatures(["reminders"]);
+
+async function openNew(server: ReturnType<typeof programServer>, session: Session = ownerSession()) {
+  const view = renderApp({ route: "/programs/new", session, server });
   await screen.findByRole("form", { name: "New program" });
   return view;
 }
@@ -108,7 +112,8 @@ describe("ProgramEditorPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Saved.")).toBeTruthy();
     const body = server.find("PATCH /entities/program/prg_1")[0]?.body as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(["active", "assetPack", "counters", "locationIds", "mechanic", "reminders", "rewards"]);
+    // The free plan has no Reminders: the rules are not sent.
+    expect(Object.keys(body).sort()).toEqual(["active", "assetPack", "counters", "locationIds", "mechanic", "rewards"]);
     expect(body["counters"]).toMatchObject({ visits: { maxPerDay: 1 } });
     expect(body["rewards"]).toContainEqual({ id: "visit-gift", counter: "visits", cost: 10 });
     expect(body["locationIds"]).toEqual(["loc_1"]);
@@ -167,9 +172,27 @@ describe("ProgramEditorPage", () => {
   });
 
   describe("reminders", () => {
+    it("keeps the rules read-only without the plan feature reminders", async () => {
+      const program = docsProgram({ reminders: { winBack: { afterDays: 60 } } });
+      const server = programServer({
+        "GET /entities/program/prg_1": () => ({ body: program }),
+        "PATCH /entities/program/prg_1": ({ body }) => ({ body: { ...program, ...(body as object) } }),
+      });
+      renderApp({ route: "/programs/prg_1", session: ownerSession(), server });
+      await screen.findByRole("form", { name: "Program" });
+      expect(screen.getByText(/Reminders are on the paid plan and in the Trial/)).toBeTruthy();
+      for (const link of screen.getAllByRole("link", { name: "About the plan" })) expect(link.getAttribute("href")).toBe("/plan");
+      expect((screen.getByRole("switch", { name: "We miss you" }) as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByLabelText("“We miss you” after, days") as HTMLInputElement).disabled).toBe(true);
+      await setRewardTitle("Капучино");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findByText("Saved.")).toBeTruthy();
+      expect(server.find("PATCH /entities/program/prg_1")[0]?.body).not.toHaveProperty("reminders");
+    });
+
     it("creates a Program with every Reminder off and sends no rules", async () => {
       const server = programServer({ "POST /entities/program": () => created, "GET /entities/program/prg_9": () => ({ body: docsProgram({ id: "prg_9" }) }) });
-      await openNew(server);
+      await openNew(server, withReminders);
       expect(screen.getByRole("switch", { name: "One stamp left" }).getAttribute("aria-checked")).toBe("false");
       expect(screen.getByRole("switch", { name: "Reward is waiting" }).getAttribute("aria-checked")).toBe("false");
       expect(screen.getByRole("switch", { name: "We miss you" }).getAttribute("aria-checked")).toBe("false");
@@ -181,7 +204,7 @@ describe("ProgramEditorPage", () => {
 
     it("creates a Program with the Reminders turned on", async () => {
       const server = programServer({ "POST /entities/program": () => created, "GET /entities/program/prg_9": () => ({ body: docsProgram({ id: "prg_9" }) }) });
-      await openNew(server);
+      await openNew(server, withReminders);
       await setRewardTitle("Кофе");
       await userEvent.click(screen.getByRole("switch", { name: "We miss you" }));
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -195,7 +218,7 @@ describe("ProgramEditorPage", () => {
         "GET /entities/program/prg_1": () => ({ body: program }),
         "PATCH /entities/program/prg_1": ({ body }) => ({ body: { ...program, ...(body as object) } }),
       });
-      renderApp({ route: "/programs/prg_1", session: ownerSession(), server });
+      renderApp({ route: "/programs/prg_1", session: withReminders, server });
       await screen.findByRole("form", { name: "Program" });
       expect((screen.getByLabelText("“One stamp left” after, days") as HTMLInputElement).value).toBe("5");
       const days = screen.getByLabelText("“We miss you” after, days");
@@ -216,7 +239,7 @@ describe("ProgramEditorPage", () => {
 
     it("blocks saving days out of range", async () => {
       const server = programServer({ "POST /entities/program": () => created });
-      await openNew(server);
+      await openNew(server, withReminders);
       await setRewardTitle("Кофе");
       await userEvent.click(screen.getByRole("switch", { name: "We miss you" }));
       const days = screen.getByLabelText("“We miss you” after, days");
@@ -230,7 +253,7 @@ describe("ProgramEditorPage", () => {
 
     it("marks the days the server refused", async () => {
       const server = programServer({ "POST /entities/program": () => ({ status: 400, body: errorBody("VALIDATION_FAILED", { field: "reminders.winBack.afterDays" }) }) });
-      await openNew(server);
+      await openNew(server, withReminders);
       await setRewardTitle("Кофе");
       await userEvent.click(screen.getByRole("switch", { name: "We miss you" }));
       await userEvent.click(screen.getByRole("button", { name: "Save" }));

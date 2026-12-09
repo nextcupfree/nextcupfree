@@ -48,6 +48,7 @@ export const routes: RouteObject[] = [
               { path: "reports", lazy: async () => ({ Component: (await import("../features/reports/index.ts")).ReportsPage }) },
               { path: "reports/builder", lazy: async () => ({ Component: (await import("../features/reports/index.ts")).ReportBuilderPage }) },
               { path: "reports/builder/:reportId", lazy: async () => ({ Component: (await import("../features/reports/index.ts")).ReportBuilderPage }) },
+              { path: "plan", lazy: async () => ({ Component: (await import("../features/plan/index.ts")).PlanPage }) },
               { path: "segments", lazy: async () => ({ Component: (await import("../features/segments/index.ts")).SegmentsPage }) },
               { path: "segments/new", lazy: async () => ({ Component: (await import("../features/segments/index.ts")).SegmentEditorPage }) },
               { path: "segments/:segmentId", lazy: async () => ({ Component: (await import("../features/segments/index.ts")).SegmentEditorPage }) },

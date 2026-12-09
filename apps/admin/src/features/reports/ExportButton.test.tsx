@@ -42,6 +42,7 @@ describe("ExportButton", () => {
     const button = screen.getByRole("button", { name: /Export rows \(CSV\)/ });
     expect(button.textContent).toContain("🔒");
     expect(screen.getByText("Export is available on a paid plan")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "About the plan" }).getAttribute("href")).toBe("/plan");
     await userEvent.click(button);
     expect(s.find("POST /query")).toHaveLength(0);
     expect(s.find("POST /export")).toHaveLength(0);

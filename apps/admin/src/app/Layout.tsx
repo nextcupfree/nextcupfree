@@ -2,6 +2,7 @@ import { LanguageSwitcher, useT } from "@nextcupfree/ui";
 import { NavLink, Outlet } from "react-router";
 import { appMessages } from "./messages.ts";
 import { useSession } from "./session.tsx";
+import { TrialBanner } from "./TrialBanner.tsx";
 import { UpdateBanner } from "./UpdateBanner.tsx";
 import "./app.css";
 
@@ -14,6 +15,7 @@ const navItems: NavItem[] = [
   { to: "/staff", label: "nav.staff", ownerOnly: true },
   { to: "/broadcasts", label: "nav.broadcasts", ownerOnly: true },
   { to: "/reports", label: "nav.reports", ownerOnly: true },
+  { to: "/plan", label: "nav.plan", ownerOnly: true },
   { to: "/operations", label: "nav.operations" },
   { to: "/account", label: "nav.account" },
 ];
@@ -43,6 +45,7 @@ export function Layout() {
       ) : null}
       <div className="ncf-admin__banners">
         <UpdateBanner />
+        {owner ? <TrialBanner trial={signedIn.business.trial} /> : null}
       </div>
       <main className="ncf-admin__main">
         <Outlet />

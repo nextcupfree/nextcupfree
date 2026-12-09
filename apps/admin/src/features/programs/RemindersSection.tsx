@@ -7,10 +7,12 @@ export type RemindersSectionProps = {
   onChange: (value: ReminderForm) => void;
   /** A rule whose days the server refused on the last save. */
   refused?: ReminderKind | undefined;
+  /** The plan has no Reminders: the rules are shown but not edited. */
+  locked?: boolean;
 };
 
 /** Reminder rules of a program: a switch and the days per kind. */
-export function RemindersSection({ value, onChange, refused }: RemindersSectionProps) {
+export function RemindersSection({ value, onChange, refused, locked = false }: RemindersSectionProps) {
   const t = useT(programsMessages);
   const errors = reminderErrors(value);
   const set = (kind: ReminderKind, rule: Partial<ReminderForm[ReminderKind]>) => onChange({ ...value, [kind]: { ...value[kind], ...rule } });
@@ -25,12 +27,13 @@ export function RemindersSection({ value, onChange, refused }: RemindersSectionP
           const invalid = errors[kind] === true || refused === kind;
           return (
             <Stack gap={2} key={kind}>
-              <Switch label={t(`reminders.${kind}`)} hint={t(`reminders.${kind}.hint`)} checked={rule.on} onChange={(on) => set(kind, { on })} />
+              <Switch label={t(`reminders.${kind}`)} hint={t(`reminders.${kind}.hint`)} checked={rule.on} disabled={locked} onChange={(on) => set(kind, { on })} />
               {rule.on ? (
                 <NumberField
                   label={t(`reminders.${kind}.days`)}
                   value={rule.afterDays}
                   onChange={(afterDays) => set(kind, { afterDays })}
+                  disabled={locked}
                   error={invalid ? t("reminders.range", { min, max }) : undefined}
                 />
               ) : null}

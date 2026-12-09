@@ -2,8 +2,11 @@ import { Button, Card, Spinner, Stack, useFormatters, useT } from "@nextcupfree/
 import { useCallback } from "react";
 import { Link } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
+import { useSignedIn } from "../../app/session.tsx";
 import { listAll } from "../../shared/entities.ts";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
+import { broadcastsFeature, hasFeature } from "../../shared/plan.ts";
+import { PlanLock } from "../../shared/PlanLock.tsx";
 import type { Broadcast } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
 import { broadcastsMessages } from "./messages.ts";
@@ -15,12 +18,14 @@ export function BroadcastsPage() {
   const t = useT(broadcastsMessages);
   const { formatDate } = useFormatters();
   const sdk = useSdk();
+  const { business } = useSignedIn();
   const load = useCallback(async () => (await listAll<Broadcast>(sdk, "broadcast")).items.reverse(), [sdk]);
   const { state, reload } = useLoad(load, "broadcasts");
 
   if (state.status === "loading") return <Spinner />;
   if (state.status === "error") return <ErrorNotice error={state.error} onRetry={reload} />;
   const broadcasts = state.data;
+  const locked = !hasFeature(business, broadcastsFeature);
 
   return (
     <Stack gap={3}>
@@ -31,11 +36,16 @@ export function BroadcastsPage() {
           <Button variant="secondary" onClick={reload}>
             {t("broadcasts.reload")}
           </Button>
-          <Link className="ncf-button ncf-button--primary ncf-button-link" to="/broadcasts/new">
-            {t("broadcasts.new")}
-          </Link>
+          {locked ? (
+            <Button disabled>{`${t("broadcasts.new")} 🔒`}</Button>
+          ) : (
+            <Link className="ncf-button ncf-button--primary ncf-button-link" to="/broadcasts/new">
+              {t("broadcasts.new")}
+            </Link>
+          )}
         </Stack>
       </Stack>
+      {locked ? <PlanLock>{t("broadcasts.locked")}</PlanLock> : null}
       {broadcasts.length === 0 ? <p className="ncf-muted">{t("broadcasts.empty")}</p> : null}
       <ul className="ncf-list">
         {broadcasts.map((b) => (
