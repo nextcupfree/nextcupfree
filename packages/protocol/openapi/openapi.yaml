@@ -193,11 +193,20 @@ paths:
       operationId: accrualCreate
       summary: Accrue units of a counter to a Customer
       description: |
-        Staff only. Checks the program counter limits in this order:
-        `maxPerOperation`, `carryOver` (when false, the balance may not exceed
-        the largest reward cost of the counter), `cooldownMinutes`, `maxPerDay`
-        (rolling 24 hours); the first violation is reported. Creates an
-        Operation of kind `accrual`. When `registerId` is given, the register
+        Staff only. The body carries exactly one of `amount` (units) and
+        `receiptAmount` (kopecks); both or neither → `VALIDATION_FAILED`
+        (`details.field: "amount"`). With `receiptAmount` the counter must
+        have `earn` (else `VALIDATION_FAILED`, `field: "receiptAmount"`,
+        `reason: "noEarnRule"`) and the server computes the units as
+        `floor(receiptAmount × earn.basisPoints / 1000000)`; 0 units →
+        `VALIDATION_FAILED`, `field: "receiptAmount"`, `reason: "tooSmall"`.
+        A balance past its `expiresAt` expires first (Operation `expiry`),
+        then the accrual starts from 0. Checks the program counter limits on
+        the units in this order: `maxPerOperation`, `carryOver` (when false,
+        the balance may not exceed the largest reward cost of the counter),
+        `cooldownMinutes`, `maxPerDay` (rolling 24 hours); the first
+        violation is reported. Creates an Operation of kind `accrual` (with
+        `receiptAmount` when given). When `registerId` is given, the register
         stream receives `accrual.created`.
       security:
         - staffSession: []
@@ -935,9 +944,20 @@ paths:
     post:
       tags: [commands]
       operationId: redemptionRequest
-      summary: Request a Redemption of a Reward
+      summary: Request a Redemption of a Reward or a Points discount
       description: |
-        Cashier or Owner. Checks the balance against the reward cost
+        Cashier or Owner. Two forms (see `RedemptionRequestInput`): a Reward
+        (`rewardId`) or a Points discount (`counter`, `amount`,
+        `receiptAmount`); both forms or neither → `VALIDATION_FAILED`
+        (`details.field: "rewardId"`). A Points discount is checked in this
+        order: the program is active; the counter exists
+        (`field: "counter"`); it has `spend` (`field: "counter"`,
+        `reason: "noSpendRule"`); a balance past its `expiresAt` expires
+        first; `amount ≤ floor(receiptAmount × spend.maxPercent / 10000)`
+        (`field: "amount"`, `reason: "overMaxPercent"`, `details.allowed`);
+        then the balance and push-ready checks below with `cost = amount`
+        (1 point = 1 ruble).
+        Checks the balance against the reward cost
         (`INSUFFICIENT_BALANCE`) and that the Customer is push-ready
         (`PUSH_REQUIRED`, ADR-0002). Creates a Redemption `pending` for 5
         minutes and sends a Service notification with a one-time
@@ -1063,7 +1083,8 @@ paths:
       description: |
         Owner only. Creates an Operation of kind `adjustment` with
         `reason`. Program limits and `carryOver` are not applied; the
-        balance may not become negative (`INSUFFICIENT_BALANCE`).
+        balance may not become negative (`INSUFFICIENT_BALANCE`). A balance
+        past its `expiresAt` expires first.
       security:
         - staffSession: []
       parameters:
@@ -1648,9 +1669,11 @@ paths:
       description: |
         Called by the notification click handler with the `confirmToken` of
         the notification payload (ADR-0002): the device cookie alone is not
-        enough. Creates the `redemption` Operation (−cost); register and guest
-        receive `redemption.confirmed`. Expired or cancelled redemptions →
-        `VALIDATION_FAILED`; the balance is re-checked (`INSUFFICIENT_BALANCE`).
+        enough. Creates the `redemption` Operation (−cost, with
+        `receiptAmount` for a Points discount); register and guest receive
+        `redemption.confirmed`. Expired or cancelled redemptions →
+        `VALIDATION_FAILED`; a balance past its `expiresAt` expires first, then
+        the balance is re-checked (`INSUFFICIENT_BALANCE`).
       security:
         - guestDevice: []
       parameters:
@@ -1969,12 +1992,15 @@ paths:
           [bool], `lastSeenAt` [time], `createdAt` [time],
           `attrs.<scope>.<path>`.
         - `operations`: `id`, `kind` [text], `customerId` [id], `programId`
-          [id], `counter` [text], `amount` [number], `staffId` [id],
+          [id], `counter` [text], `amount` [number], `receiptAmount`
+          [number, kopecks, `null` when absent], `staffId` [id],
           `registerId` [id], `locationId` [id], `createdAt` [time].
         - `scans`: `id`, `customerId` [id], `registerId` [id], `locationId`
           [id], `createdAt` [time of the Scan].
-        - `redemptions`: `id`, `customerId`, `programId` [id], `rewardId`,
-          `counter`, `status` [text], `cost` [number], `staffId`,
+        - `redemptions`: `id`, `customerId`, `programId` [id], `kind`
+          [text: `reward`, `discount`], `rewardId` [`null` for a discount],
+          `counter`, `status` [text], `cost`, `receiptAmount` [number],
+          `staffId`,
           `registerId`, `locationId` [id], `requestedAt`, `expiresAt`,
           `confirmedAt`, `createdAt` (= `requestedAt`) [time].
 
@@ -1985,7 +2011,8 @@ paths:
         - `notifications` (Service notifications, Broadcast notifications and
           Reminders sent to Customers of the business): `id`, `kind` [text:
           `redemption.confirm`, `broadcast`, `reminder.almostThere`,
-          `reminder.rewardWaiting`, `reminder.winBack`], `customerId`,
+          `reminder.rewardWaiting`, `reminder.winBack`,
+          `reminder.expiring`], `customerId`,
           `broadcastId` [id], `createdAt` [time].
         - `entities:x-<kind>`: `id`, `createdAt`, `updatedAt` [time],
           `attrs.<scope>.<path>`.
@@ -2553,7 +2580,52 @@ components:
             Whether units may accrue beyond the largest reward cost of this
             counter. When false, such an accrual fails with `LIMIT_EXCEEDED`
             (`limit: carryOver`, `allowed`: units still accepted); it is never
-            truncated.
+            truncated. `earn` and `spend` need `carryOver: true`
+            (`VALIDATION_FAILED`, `details.field: "counters.<counter>.carryOver"`).
+        earn:
+          $ref: "#/components/schemas/CounterEarn"
+        spend:
+          $ref: "#/components/schemas/CounterSpend"
+        expireAfterDays:
+          type: integer
+          minimum: 7
+          maximum: 730
+          description: |
+            Expiry: the whole balance expires after this many days without a
+            change of the balance (any Operation). `expiresAt` = time of the
+            latest balance change + days × 24 h, only while the balance is
+            above 0 (`Customer.balanceExpiresAt`). At `expiresAt` the server
+            writes an Operation of kind `expiry` (`amount` = −balance, no
+            staff, `createdAt` = `expiresAt`): lazily in every command on this
+            balance and by a background sweep within a minute, so a read may
+            show the old balance for up to a minute after `expiresAt`. Absent
+            means the balance never expires.
+    CounterEarn:
+      type: object
+      additionalProperties: false
+      required: [basisPoints]
+      description: |
+        Cashback: accrual by receipt amount. Units =
+        `floor(receiptAmount × basisPoints / 1000000)`; `receiptAmount` is in
+        kopecks, so 500 basis points (5 %) of 500 ₽ give 25 units.
+      properties:
+        basisPoints:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          description: Hundredths of a percent of the receipt amount (500 = 5 %).
+    CounterSpend:
+      type: object
+      additionalProperties: false
+      required: [maxPercent]
+      description: |
+        Points discount: the Customer may pay part of a receipt with units of
+        this counter, 1 unit = 1 ruble, at most `maxPercent` of the receipt.
+      properties:
+        maxPercent:
+          type: integer
+          minimum: 1
+          maximum: 100
     Reward:
       type: object
       required: [id, counter, cost]
@@ -2609,7 +2681,14 @@ components:
           is the last change of that balance;
         - `winBack`: the occasion time is the Customer's latest Scan
           (`lastSeenAt`); with several active Programs the smallest
-          `afterDays` applies, one `winBack` per Customer and occasion.
+          `afterDays` applies, one `winBack` per Customer and occasion;
+        - `expiring`: for every counter with `expireAfterDays` and balance
+          above 0, the occasion time is the last change of that balance; it
+          is due `beforeDays` days before `expiresAt` and stays fresh until
+          `expiresAt` (not 30 days). Saving `expiring` needs a counter with
+          `expireAfterDays` (else `VALIDATION_FAILED`,
+          `details.field: "reminders.expiring"`) and `beforeDays` below the
+          smallest `expireAfterDays` (`field: "reminders.expiring.beforeDays"`).
 
         An occasion is due `afterDays` days after its time and stays fresh
         for 30 more days; stale occasions never send. One Reminder per
@@ -2660,6 +2739,16 @@ components:
               type: integer
               minimum: 7
               maximum: 365
+        expiring:
+          type: object
+          additionalProperties: false
+          required: [beforeDays]
+          description: '"Your balance expires soon": days before `expiresAt` of a balance.'
+          properties:
+            beforeDays:
+              type: integer
+              minimum: 1
+              maximum: 30
     Program:
       allOf:
         - $ref: "#/components/schemas/ProgramConfig"
@@ -2717,10 +2806,23 @@ components:
           type: boolean
         balances:
           $ref: "#/components/schemas/Balances"
+        balanceExpiresAt:
+          $ref: "#/components/schemas/BalanceExpiries"
         lastSeenAt:
           $ref: "#/components/schemas/Timestamp"
         attrs:
           $ref: "#/components/schemas/Attrs"
+    BalanceExpiries:
+      type: object
+      description: |
+        `{ [programId]: { [counter]: Timestamp } }`: when each balance
+        expires (see `CounterConfig.expireAfterDays`). Only counters with
+        `expireAfterDays` and a balance above 0 appear; absent or empty when
+        nothing expires.
+      additionalProperties:
+        type: object
+        additionalProperties:
+          $ref: "#/components/schemas/Timestamp"
     Scan:
       type: object
       required: [id, registerId, customerId, marker, scannedAt]
@@ -2775,7 +2877,8 @@ components:
             $ref: "#/components/schemas/Program"
     AccrualCreateInput:
       type: object
-      required: [customerId, programId, counter, amount]
+      required: [customerId, programId, counter]
+      description: Exactly one of `amount` and `receiptAmount`.
       properties:
         customerId:
           $ref: "#/components/schemas/Id"
@@ -2787,8 +2890,16 @@ components:
         amount:
           type: integer
           minimum: 1
+          description: Units to accrue.
+        receiptAmount:
+          $ref: "#/components/schemas/ReceiptAmount"
         registerId:
           $ref: "#/components/schemas/Id"
+    ReceiptAmount:
+      type: integer
+      minimum: 1
+      maximum: 100000000
+      description: Receipt amount in kopecks (up to 1 000 000 ₽), typed by the Cashier.
     Operation:
       type: object
       required: [id, customerId, programId, counter, kind, amount, createdAt]
@@ -2803,12 +2914,14 @@ components:
           type: string
         kind:
           type: string
-          enum: [accrual, welcome, redemption, adjustment, import]
+          enum: [accrual, welcome, redemption, adjustment, import, expiry]
           description: |
             `welcome` operations are created by the server and have no `staffId`
             (ADR-0009). `import` operations are created when a guest takes a
             Card import; their `staffId` is the Owner who created it, and they
-            have no `registerId`.
+            have no `registerId`. `expiry` operations are created by the
+            server when a balance expires (`CounterConfig.expireAfterDays`):
+            negative `amount`, no `staffId`, no `registerId`.
 
         amount:
           type: integer
@@ -2819,6 +2932,12 @@ components:
         reason:
           type: string
           description: Reason of a manual adjustment; present only on kind `adjustment`.
+        receiptAmount:
+          allOf:
+            - $ref: "#/components/schemas/ReceiptAmount"
+          description: |
+            Present on an `accrual` made from a receipt amount and on the
+            `redemption` of a Points discount.
         createdAt:
           $ref: "#/components/schemas/Timestamp"
     AccrualResult:
@@ -3816,9 +3935,13 @@ components:
     RedemptionStatus:
       type: string
       enum: [pending, confirmed, cancelled, expired]
+    RedemptionKind:
+      type: string
+      enum: [reward, discount]
+      description: "`reward`: a Reward of the program; `discount`: a Points discount on a receipt."
     Redemption:
       type: object
-      required: [id, customerId, programId, rewardId, counter, cost, status, requestedAt, expiresAt]
+      required: [id, customerId, programId, kind, counter, cost, status, requestedAt, expiresAt]
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -3826,13 +3949,21 @@ components:
           $ref: "#/components/schemas/Id"
         programId:
           $ref: "#/components/schemas/Id"
+        kind:
+          $ref: "#/components/schemas/RedemptionKind"
         rewardId:
           type: string
+          description: Present only on kind `reward`.
         counter:
           type: string
         cost:
           type: integer
           minimum: 1
+          description: Units written off (for a discount also the discount in rubles).
+        receiptAmount:
+          allOf:
+            - $ref: "#/components/schemas/ReceiptAmount"
+          description: Present only on kind `discount`.
         status:
           $ref: "#/components/schemas/RedemptionStatus"
         staffId:
@@ -3850,8 +3981,14 @@ components:
           $ref: "#/components/schemas/Timestamp"
     RedemptionRequestInput:
       type: object
-      required: [customerId, programId, rewardId]
+      required: [customerId, programId]
       additionalProperties: false
+      description: |
+        Two forms: a Reward `{ customerId, programId, rewardId, registerId? }`
+        or a Points discount `{ customerId, programId, counter, amount,
+        receiptAmount, registerId? }`. Mixing them, or a Points discount
+        without all three of its fields → `VALIDATION_FAILED`
+        (`details.field: "rewardId"`).
       properties:
         customerId:
           $ref: "#/components/schemas/Id"
@@ -3861,6 +3998,15 @@ components:
           type: string
           minLength: 1
           maxLength: 64
+        counter:
+          type: string
+          minLength: 1
+        amount:
+          type: integer
+          minimum: 1
+          description: Points to write off (= the discount in rubles).
+        receiptAmount:
+          $ref: "#/components/schemas/ReceiptAmount"
         registerId:
           $ref: "#/components/schemas/Id"
     RedemptionRef:
@@ -4060,7 +4206,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [redemption.confirm, broadcast, reminder.almostThere, reminder.rewardWaiting, reminder.winBack]
+          enum: [redemption.confirm, broadcast, reminder.almostThere, reminder.rewardWaiting, reminder.winBack, reminder.expiring]
         title:
           type: string
         body:
