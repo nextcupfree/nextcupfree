@@ -65,6 +65,28 @@ describe("OperationsPage", () => {
     expect(options).toContain("Card import");
   });
 
+  it("shows expiries and the bill of a receipt accrual", async () => {
+    const server = logServer({
+      "GET /entities/operation": () => ({
+        body: {
+          items: [
+            operation({ id: "op_exp", createdAt: "2026-12-08T10:00:00Z", kind: "expiry", amount: -40, staffId: undefined, registerId: undefined } as never),
+            operation({ id: "op_bill", createdAt: "2026-12-08T09:00:00Z", amount: 25, receiptAmount: 50000 } as never),
+          ],
+        },
+      }),
+    });
+    renderApp({ route: "/operations", session: ownerSession(), server });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const [expiry, bill] = rows();
+    expect(within(expiry!).getByText("Expiry")).toBeTruthy();
+    expect(within(expiry!).getByText("-40")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Bill" })).toBeTruthy();
+    expect(within(bill!).getByText("500 ₽")).toBeTruthy();
+    const options = Array.from((screen.getByLabelText("Kind") as HTMLSelectElement).options).map((o) => o.textContent);
+    expect(options).toContain("Expiry");
+  });
+
   it("stops at 1000 rows and says so", async () => {
     let page = 0;
     const server = logServer({

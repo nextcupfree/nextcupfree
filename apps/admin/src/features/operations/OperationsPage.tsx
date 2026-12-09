@@ -1,9 +1,10 @@
-import { Field, Notice, Spinner, Stack, useFormatters, useT } from "@nextcupfree/ui";
+import { Field, Notice, Spinner, Stack, useFormatters, useLocale, useT } from "@nextcupfree/ui";
 import { useCallback, useState } from "react";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useIsOwner, useSignedIn } from "../../app/session.tsx";
 import { listAll } from "../../shared/entities.ts";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
+import { formatRubles } from "../../shared/money.ts";
 import { programLabel } from "../../shared/programs.ts";
 import type { Operation, ProgramEntity } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
@@ -68,6 +69,7 @@ function Select({ label, value, onChange, options }: { label: string; value: str
 function OperationTable({ log }: { log: OperationLog }) {
   const t = useT(operationsMessages);
   const { formatDate, formatNumber } = useFormatters();
+  const { locale } = useLocale();
   const { staff: me } = useSignedIn();
   if (log.operations.length === 0) return <p className="ncf-muted">{t("ops.empty")}</p>;
 
@@ -88,6 +90,7 @@ function OperationTable({ log }: { log: OperationLog }) {
               <th scope="col">{t("col.time")}</th>
               <th scope="col">{t("col.kind")}</th>
               <th scope="col">{t("col.amount")}</th>
+              <th scope="col">{t("col.receipt")}</th>
               <th scope="col">{t("col.customer")}</th>
               <th scope="col">{t("col.register")}</th>
               <th scope="col">{t("col.staff")}</th>
@@ -102,6 +105,7 @@ function OperationTable({ log }: { log: OperationLog }) {
                 </td>
                 <td>{t(`kind.${operation.kind}`)}</td>
                 <td className="ncf-ops__amount">{signed(operation.amount)}</td>
+                <td className="ncf-ops__amount">{operation.receiptAmount !== undefined ? formatRubles(operation.receiptAmount, locale) : ""}</td>
                 <td>{log.markers[operation.customerId] ?? "—"}</td>
                 <td>{operation.registerId ? (log.registers[operation.registerId] ?? "—") : "—"}</td>
                 <td>{staffName(operation)}</td>

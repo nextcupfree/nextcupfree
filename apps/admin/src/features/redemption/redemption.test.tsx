@@ -24,7 +24,7 @@ async function openPanel(server: ReturnType<typeof panelServer>) {
 describe("Customer panel: redemption", () => {
   it("shows how many stamps are missing and no button", async () => {
     await openPanel(panelServer(customer({ balances: { prg_1: { stamps: 4 } }, pushReady: true })));
-    expect(screen.getByText("Бесплатный кофе: 2 more stamps needed")).toBeTruthy();
+    expect(screen.getByText("Бесплатный кофе: 2 stamps to go")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Redeem/ })).toBeNull();
   });
 
@@ -90,7 +90,7 @@ describe("Customer panel: redemption", () => {
     });
     await openPanel(server);
     expect(await screen.findByText("✅ Confirmed — hand over “Бесплатный кофе”.")).toBeTruthy();
-    expect(screen.getByText("Бесплатный кофе: 6 more stamps needed")).toBeTruthy();
+    expect(screen.getByText("Бесплатный кофе: 6 stamps to go")).toBeTruthy();
   });
 
   it.each([

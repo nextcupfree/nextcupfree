@@ -6,7 +6,7 @@ import type { CustomerEntity, Operation, QueryFilter, Register, StaffMember } fr
 
 export const periods = ["-1d", "-7d", "-30d"] as const;
 export type Period = (typeof periods)[number];
-export const kinds = ["accrual", "welcome", "redemption", "adjustment", "import"] as const;
+export const kinds = ["accrual", "welcome", "redemption", "adjustment", "import", "expiry"] as const;
 export type Kind = (typeof kinds)[number];
 
 export type OperationFilters = { period: Period; kind: Kind | ""; programId: string };

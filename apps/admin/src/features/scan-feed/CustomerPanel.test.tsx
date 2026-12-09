@@ -39,7 +39,7 @@ describe("Customer panel: accrual", () => {
     [{ limit: "maxPerOperation", allowed: 3 }, "At most 3 at a time."],
     [{ limit: "carryOver", allowed: 2 }, "The card is full: 2 more allowed."],
     [{ limit: "carryOver", allowed: 0 }, "The card is full — redeem the reward."],
-    [{ limit: "cooldownMinutes", allowed: 0, retryAfterSeconds: 3601 }, "Next stamp in 61 min."],
+    [{ limit: "cooldownMinutes", allowed: 0, retryAfterSeconds: 3601 }, "Next accrual in 61 min."],
     [{ limit: "maxPerDay", allowed: 1 }, "Daily limit: 1 more allowed."],
     [{ limit: "maxPerDay", allowed: 0, retryAfterSeconds: 100 }, "The daily limit is reached."],
   ])("explains LIMIT_EXCEEDED %o", async (details, text) => {

@@ -151,6 +151,19 @@ export function docsProgram(overrides: Partial<ProgramEntity> = {}): ProgramEnti
   };
 }
 
+/** A points Program: 5 % cashback, up to 30 % of the bill in points, «Капучино» for 150, expiry after 90 days. */
+export function pointsProgram(overrides: Partial<ProgramEntity> = {}): ProgramEntity {
+  return {
+    id: "prg_1",
+    active: true,
+    mechanic: "points",
+    counters: { points: { carryOver: true, earn: { basisPoints: 500 }, spend: { maxPercent: 30 }, expireAfterDays: 90 } },
+    rewards: [{ id: "reward-1", counter: "points", cost: 150, attrs: { public: { title: "Капучино" } } }],
+    createdAt,
+    ...overrides,
+  };
+}
+
 export function customer(overrides: Partial<Customer> = {}): Customer {
   return { id: "cus_1", marker: "🦊 47", pushReady: false, balances: { prg_1: { stamps: 3 } }, lastSeenAt: "2026-12-08T10:00:00Z", ...overrides };
 }

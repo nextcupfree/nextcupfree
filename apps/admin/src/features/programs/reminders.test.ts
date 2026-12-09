@@ -5,18 +5,27 @@ describe("reminders form", () => {
   it("starts with every rule off and the default days", () => {
     const form = remindersForm(undefined);
     expect(form).toEqual({
-      almostThere: { on: false, afterDays: 7 },
-      rewardWaiting: { on: false, afterDays: 3 },
-      winBack: { on: false, afterDays: 30 },
+      almostThere: { on: false, days: 7 },
+      rewardWaiting: { on: false, days: 3 },
+      winBack: { on: false, days: 30 },
+      expiring: { on: false, days: 3 },
     });
     expect(toReminders(form)).toEqual({});
   });
 
   it("reads the rules of a program and writes only the ones that are on", () => {
-    const form = remindersForm({ almostThere: { afterDays: 5 }, winBack: { afterDays: 60 } });
-    expect(form.almostThere).toEqual({ on: true, afterDays: 5 });
-    expect(form.rewardWaiting).toEqual({ on: false, afterDays: 3 });
-    expect(toReminders(form)).toEqual({ almostThere: { afterDays: 5 }, winBack: { afterDays: 60 } });
+    const form = remindersForm({ almostThere: { afterDays: 5 }, winBack: { afterDays: 60 }, expiring: { beforeDays: 7 } });
+    expect(form.almostThere).toEqual({ on: true, days: 5 });
+    expect(form.rewardWaiting).toEqual({ on: false, days: 3 });
+    expect(form.expiring).toEqual({ on: true, days: 7 });
+    expect(toReminders(form)).toEqual({ almostThere: { afterDays: 5 }, winBack: { afterDays: 60 }, expiring: { beforeDays: 7 } });
+  });
+
+  it("writes only the rules of the given kinds", () => {
+    const form = remindersForm({ almostThere: { afterDays: 5 }, expiring: { beforeDays: 7 } });
+    expect(toReminders(form, ["rewardWaiting", "winBack"])).toEqual({});
+    expect(toReminders(form, ["almostThere"])).toEqual({ almostThere: { afterDays: 5 } });
+    expect(reminderErrors({ ...form, expiring: { on: true, days: 0 } }, ["almostThere"])).toEqual({});
   });
 
   it.each([
@@ -29,19 +38,23 @@ describe("reminders form", () => {
     ["winBack", 366, true],
     ["winBack", undefined, true],
     ["winBack", 7.5, true],
-  ] as const)("checks %s = %s", (kind, afterDays, invalid) => {
-    const form = { ...remindersForm(undefined), [kind]: { on: true, afterDays } };
+    ["expiring", 0, true],
+    ["expiring", 30, false],
+    ["expiring", 31, true],
+  ] as const)("checks %s = %s", (kind, days, invalid) => {
+    const form = { ...remindersForm(undefined), [kind]: { on: true, days } };
     expect(reminderErrors(form)[kind] === true).toBe(invalid);
   });
 
   it("ignores the days of a rule that is off", () => {
-    const form = { ...remindersForm(undefined), winBack: { on: false, afterDays: undefined } };
+    const form = { ...remindersForm(undefined), winBack: { on: false, days: undefined } };
     expect(reminderErrors(form)).toEqual({});
   });
 
   it("maps a refused field to its rule", () => {
     expect(reminderField("reminders.winBack.afterDays")).toBe("winBack");
     expect(reminderField("reminders.almostThere")).toBe("almostThere");
+    expect(reminderField("reminders.expiring.beforeDays")).toBe("expiring");
     expect(reminderField("reminders.birthday")).toBeUndefined();
     expect(reminderField("rewards.0.cost")).toBeUndefined();
   });

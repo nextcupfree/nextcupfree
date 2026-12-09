@@ -49,7 +49,7 @@ export type ViewProps = {
   /** Resolved Asset pack; when omitted the view resolves `program.assetPack` (unknown → default pack). */
   assetPack?: AssetPack;
   /** When balances expire: `customer.balanceExpiresAt[programId]` (counter → timestamp). */
-  balanceExpiresAt?: Readonly<Record<string, string>>;
+  balanceExpiresAt?: Readonly<Record<string, string>> | undefined;
 };
 
 /** Reminder rules of a Program (`Reminders` keys of the protocol). */

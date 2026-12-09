@@ -1,4 +1,5 @@
-import { Button, Notice, Stack, useT } from "@nextcupfree/ui";
+import { formatUnits } from "@nextcupfree/mechanics";
+import { Button, Notice, Stack, useLocale, useT } from "@nextcupfree/ui";
 import { useState } from "react";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
@@ -23,6 +24,7 @@ export type AccrualButtonsProps = {
 /** "+1 … +N" (N = the Program's `maxPerOperation`, capped at 5) for the selected Customer. */
 export function AccrualButtons({ customer, program, registerId, onAccrued }: AccrualButtonsProps) {
   const t = useT(accrualMessages);
+  const { locale } = useLocale();
   const sdk = useSdk();
   const keys = useIdempotencyKeys();
   const counter = mainCounter(program);
@@ -63,7 +65,7 @@ export function AccrualButtons({ customer, program, registerId, onAccrued }: Acc
           </Button>
         ))}
       </Stack>
-      {done !== null ? <Notice tone="success">{t("accrual.done", { count: done })}</Notice> : null}
+      {done !== null ? <Notice tone="success">{t("accrual.done", { units: formatUnits(locale, program, done) })}</Notice> : null}
       {failed && limit ? <Notice tone="warning">{t(limit.key, limit.params)}</Notice> : null}
       {failed && !limit ? <ErrorNotice error={failed.error} onRetry={() => void accrue(failed.amount)} /> : null}
     </Stack>

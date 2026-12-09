@@ -1,5 +1,5 @@
-import { Card, Spinner, Stack, useT } from "@nextcupfree/ui";
-import { useCallback } from "react";
+import { Button, Card, Spinner, Stack, useT } from "@nextcupfree/ui";
+import { useCallback, useState } from "react";
 import { Link } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useSignedIn } from "../../app/session.tsx";
@@ -19,6 +19,7 @@ export function ProgramsPage() {
   const { business } = useSignedIn();
   const load = useCallback(async () => (await listAll<ProgramEntity>(sdk, "program")).items, [sdk]);
   const { state, reload } = useLoad(load, "programs");
+  const [picking, setPicking] = useState(false);
 
   if (state.status === "loading") return <Spinner />;
   if (state.status === "error") return <ErrorNotice error={state.error} onRetry={reload} />;
@@ -30,10 +31,27 @@ export function ProgramsPage() {
     <Stack gap={3}>
       <Stack direction="row" justify="between" align="center" wrap gap={2}>
         <h1>{t("programs.title")}</h1>
-        <Link className="ncf-button ncf-button--primary ncf-button-link" to="/programs/new">
+        <Button aria-expanded={picking} onClick={() => setPicking(!picking)}>
           {t("programs.new")}
-        </Link>
+        </Button>
       </Stack>
+      {picking ? (
+        <Card>
+          <Stack gap={2}>
+            <h2>{t("programs.pick")}</h2>
+            <ul className="ncf-list">
+              {(["stamps", "points"] as const).map((mechanic) => (
+                <li key={mechanic}>
+                  <Link className="ncf-row-link ncf-program-row" to={`/programs/new?mechanic=${mechanic}`}>
+                    <span>{t(`programs.pick.${mechanic}`)}</span>
+                    <span className="ncf-muted">{t(`programs.pick.${mechanic}Hint`)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Stack>
+        </Card>
+      ) : null}
       {locked !== undefined ? <p className="ncf-muted">{t("programs.locked", { limit: locked })}</p> : null}
       {programs.length === 0 ? <p className="ncf-muted">{t("programs.empty")}</p> : null}
       <ul className="ncf-list">
