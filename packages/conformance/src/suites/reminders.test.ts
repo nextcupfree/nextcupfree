@@ -197,9 +197,11 @@ describe("reminders", () => {
 
     it("ignores occasions older than afterDays + 30 days", (ctx) =>
       skipIfNotImplemented(ctx, async () => {
+        // Staff sessions do not outlive the jump: the rule is set first, and the scanner
+        // only sees the clock before and after it.
+        await setReminders({ almostThere: { afterDays: 7 } });
         const { customerId } = await readyGuest("g1", 5);
         await advance(38 * day);
-        await setReminders({ almostThere: { afterDays: 7 } });
         expect(await remindersAfterDispatch(customerId)).toEqual([]);
       }));
 
