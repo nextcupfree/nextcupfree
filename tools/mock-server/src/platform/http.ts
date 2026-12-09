@@ -10,6 +10,8 @@ export type Ctx = {
   params: Record<string, string>;
   query: Record<string, unknown>;
   body: unknown;
+  /** Raw body of an operation with non-JSON request content (image upload), read up to the limit + 1 byte. */
+  raw?: { contentType: string | undefined; bytes: Uint8Array };
   cookies: Record<string, string>;
   requestId: string;
   /** Request `Origin` header, if any. */
@@ -24,6 +26,8 @@ export type Reply = {
   body?: unknown;
   /** Raw text body (with `contentType`). */
   text?: string;
+  /** Binary body (with `contentType`), e.g. an image. */
+  bytes?: Uint8Array;
   contentType?: string;
   headers?: Record<string, string>;
   cookies?: string[];

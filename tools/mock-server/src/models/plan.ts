@@ -12,6 +12,7 @@ export function freePlan(): S["Plan"] {
       "broadcasts.perCustomerPerYear": 1,
       "broadcasts.perCustomerPerWeek": 2,
       "attrs.maxBytes": 4096,
+      "images.max": 20,
     },
   };
 }
@@ -19,6 +20,9 @@ export function freePlan(): S["Plan"] {
 export function quotaOf(plan: S["Plan"], quota: string): number | undefined {
   return plan.quotas[quota];
 }
+
+/** Upload images, set a logo; the guest app shows the branding (docs/protocol.md, «Картинки и брендинг»). */
+export const brandingFeature = "branding";
 
 export function hasFeature(plan: S["Plan"], feature: string): boolean {
   return plan.features.includes(feature);

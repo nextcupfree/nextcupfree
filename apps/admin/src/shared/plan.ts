@@ -9,6 +9,8 @@ export const broadcastScheduled = "broadcasts.scheduled";
 export const reportsBuilder = "reports.builder";
 /** `POST /export`: report rows as a file. */
 export const exportFeature = "export";
+/** Images, logo, brand color and custom stamp images on the guest card; no service mark there. */
+export const brandingFeature = "branding";
 
 export function hasFeature(business: Pick<Business, "plan">, feature: string): boolean {
   return business.plan.features.includes(feature);

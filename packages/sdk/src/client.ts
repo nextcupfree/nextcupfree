@@ -3,6 +3,7 @@ import { commands } from "./resources/commands.ts";
 import type { Context } from "./resources/context.ts";
 import { entities, entitySchemas } from "./resources/entities.ts";
 import { guest } from "./resources/guest.ts";
+import { images } from "./resources/images.ts";
 import { meta } from "./resources/meta.ts";
 import { registers } from "./resources/registers.ts";
 import { reports } from "./resources/reports.ts";
@@ -31,6 +32,7 @@ export function createClient(opts: ClientOptions) {
     entitySchemas: entitySchemas(ctx),
     commands: commands(ctx),
     reports: reports(ctx),
+    images: images(ctx),
     testSupport: testSupport(ctx),
   };
 }

@@ -20,6 +20,10 @@ pack.title.ru; pack.title.en;
 
 A pack with an invalid `pack.json`, an id that differs from its folder or a missing file is skipped (with a warning in development).
 
+## Custom images
+
+With the `branding` plan feature a Program may override pack slots with images the Owner uploaded (`POST /images`): `attrs.public.assetImages` holds `stampEmpty`, `stampFilled` and `reward` image ids. They are not packs and do not live here; the apps put them over the resolved pack, and a slot that fails to load falls back to the pack's image.
+
 ## Note for apps
 
 The loader uses Vite's `import.meta.glob`, so it works in Vite and Vitest. Vite inlines files smaller than 4 KB as `data:` URLs: the app's CSP must allow `img-src 'self' data:`, or the app sets `build.assetsInlineLimit: 0`.

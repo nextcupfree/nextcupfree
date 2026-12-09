@@ -41,6 +41,8 @@ export type QueryValue = string | number | boolean | undefined;
 
 export type RequestOptions = {
   body?: unknown;
+  /** Body sent as is (an image upload); its `type` becomes `Content-Type`. Not combined with `body`. */
+  rawBody?: Blob;
   query?: Record<string, QueryValue>;
   /** `text` returns the body as a string (CSV export); default parses JSON. */
   responseType?: "json" | "text";
@@ -83,8 +85,11 @@ export class Transport {
 
   async request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json", ...this.headers };
-    let body: string | undefined;
-    if (opts.body !== undefined) {
+    let body: string | Blob | undefined;
+    if (opts.rawBody !== undefined) {
+      headers["Content-Type"] = opts.rawBody.type || "application/octet-stream";
+      body = opts.rawBody;
+    } else if (opts.body !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(opts.body);
     }

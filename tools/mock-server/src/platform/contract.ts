@@ -18,7 +18,7 @@ type ParamSpec = { name: string; in: "path" | "query" | "header" | "cookie"; req
 type OperationSpec = {
   operationId: OperationId;
   parameters?: ParamSpec[];
-  requestBody?: { content?: Record<string, { schema?: SchemaObject }> };
+  requestBody?: { required?: boolean; content?: Record<string, { schema?: SchemaObject }> };
   "x-test-only"?: boolean;
   "x-read-only"?: boolean;
 };
@@ -38,6 +38,10 @@ export type Route = {
   /** Mutation that needs no Idempotency-Key handling (WebAuthn option endpoints). */
   readOnly: boolean;
   validateBody: ValidateFunction | undefined;
+  /** Whether the request body must be present (`requestBody.required`). */
+  bodyRequired: boolean;
+  /** Non-JSON media types of the body (image uploads): read as raw bytes, checked by the handler. */
+  rawTypes: string[];
   params: Array<{ name: string; in: string; required: boolean; validate: ValidateFunction }>;
 };
 
@@ -89,6 +93,7 @@ export class Contract {
           return "([^/]+)";
         });
         const bodySchema = op.requestBody?.content?.["application/json"]?.schema;
+        const rawTypes = Object.keys(op.requestBody?.content ?? {}).filter((t) => t !== "application/json");
         const params = (op.parameters ?? []).map(resolveParam).filter((p) => p.in === "path" || p.in === "query");
         this.routes.push({
           method: method.toUpperCase(),
@@ -99,6 +104,8 @@ export class Contract {
           testOnly: op["x-test-only"] === true,
           readOnly: op["x-read-only"] === true,
           validateBody: bodySchema ? this.ajv.compile(rewrite(bodySchema)) : undefined,
+          bodyRequired: op.requestBody?.required === true,
+          rawTypes,
           params: params.map((p) => ({
             name: p.name,
             in: p.in,

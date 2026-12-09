@@ -26,6 +26,15 @@ describe("InstallPanel", () => {
     await waitFor(() => expect(manifestHref()).toBe("/api/v1/manifest/tok1"));
   });
 
+  it("asks for a link branded with the business of the card", async () => {
+    const server = fakeServer({
+      "POST /guest/install-links": () => ({ body: { manifestUrl: "/api/v1/manifest/tok1", expiresAt: new Date(Date.now() + 600_000).toISOString() } }),
+    });
+    renderWithProviders(<InstallPanel businessId="bus_1" />, { server });
+    await waitFor(() => expect(manifestHref()).toBe("/api/v1/manifest/tok1"));
+    expect(server.find("POST /guest/install-links")[0]?.body).toEqual({ businessId: "bus_1" });
+  });
+
   it("requests a new link when the current one expires", async () => {
     let n = 0;
     const server = fakeServer({

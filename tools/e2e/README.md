@@ -51,8 +51,13 @@ Test data comes from the mock's test support (`/_test/*`) through `@nextcupfree/
 | `reminders.spec.ts` | the Owner turns "Reward is waiting" on; a day later the guest with a full card gets the Reminder, taps it and lands on the card; Statistics counts it |
 | `reports.spec.ts` | after a scan and an Accrual the Statistics page shows customers, subscribers, visits, Stamps, busiest days and the guest among top guests |
 | `guest-card-extras.spec.ts` | the Owner sets the promo banner and review link; the guest sees the banner, gets the review prompt after an Accrual, closes it and is not asked again |
+| `branding.spec.ts` | with the `branding` plan feature the Owner uploads a logo, sets a brand color and a custom filled-stamp image; the guest card shows them, has no service mark and the business name as the tab title. A free business keeps the service mark, the built-in pack and a locked Branding section |
 
-Not covered here: the iOS install flow and Install link (ADR-0008) and real push delivery. Check them on real devices before a release.
+Not covered here: the iOS install flow and Install link (ADR-0008) with its branded manifest, and real push delivery. Check them on real devices before a release.
+
+## Fixtures
+
+`assets/` holds small PNG files the specs upload (`logo.png` 256 × 256, `stamp-filled.png` 64 × 64).
 
 ## Failures
 

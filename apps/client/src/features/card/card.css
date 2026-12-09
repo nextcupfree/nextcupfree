@@ -11,6 +11,13 @@
   object-fit: cover;
 }
 
+.ncf-service-mark {
+  margin: 0;
+  text-align: center;
+  font-size: var(--ncf-font-size-s);
+  color: var(--ncf-color-text-muted);
+}
+
 .ncf-card-page__marker {
   display: flex;
   flex-direction: column;

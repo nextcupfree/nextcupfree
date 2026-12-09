@@ -49,7 +49,7 @@
   "client": { "nickname": "Аня" },
   "staff":  { "note": "без сахара" },
   "owner":  { "segment": "vip" },
-  "public": { "logoUrl": "...", "brandColor": "#6B3E26", "promoText": "Капучино −20% до пятницы" }
+  "public": { "brandColor": "#6B3E26", "promoText": "Капучино −20% до пятницы" }
 }
 ```
 
@@ -68,7 +68,7 @@
 
 | Вид | Ключевые поля (кроме `id`, `attrs`, `createdAt`) |
 |---|---|
-| `business` | `name`, `plan: { features: string[], quotas: {…} }` (тариф меняет только оператор сервиса) |
+| `business` | `name`, `plan: { features: string[], quotas: {…} }` (тариф меняет только оператор сервиса), `logoImageId?` (логотип, см. «Картинки и брендинг») |
 | `location` | `name`, `address`, `timezone?` (часовой пояс IANA, например `Europe/Moscow`, для тихих часов; сервер проверяет имя) |
 | `register` | `locationId`, `name`, `code` (Register code, выдаёт сервер) |
 | `staff` | `role: owner\|cashier`, `locationIds?`, `displayName` |
@@ -76,6 +76,7 @@
 | `customer` | `marker`, `pushReady`, `balances: { [programId]: { [counter]: number } }`, `lastSeenAt` |
 | `segment` | `query` (язык отчётов, набор данных `customers`) |
 | `broadcast` | `title`, `body`, `imageUrl?`, `url?`, `segmentId`, `scheduledAt?`, `status` |
+| `image` | `contentType`, `bytes`, `width`, `height`, `url` (загружается через `POST /images`, см. «Картинки и брендинг») |
 
 ### Пример программы
 
@@ -93,7 +94,7 @@
 }
 ```
 
-Сервер использует только `counters` (лимиты, `welcome`, `carryOver`), `rewards[].counter`, `rewards[].cost`, `reminders` и название награды `rewards[].attrs.public.title` в тексте напоминаний. `mechanic`, `assetPack` и `attrs` он хранит, не разбирая.
+Сервер использует только `counters` (лимиты, `welcome`, `carryOver`), `rewards[].counter`, `rewards[].cost`, `reminders` и название награды `rewards[].attrs.public.title` в тексте напоминаний. `mechanic`, `assetPack` и `attrs` он хранит, не разбирая. Гость получает программу (скан, карты гостя) с `attrs` только области `public`.
 
 ### Пользовательские сущности
 
@@ -111,8 +112,8 @@ DELETE /entities/{kind}/{id}
 ```
 
 - `filter` — JSON-массив условий языка отчётов, например `[{"field":"locationId","op":"eq","value":"loc_…"}]`; `cursor` — `nextCursor` предыдущей страницы, `limit` — до 200.
-- Создаются через CRUD только `location`, `register`, `program`, `segment`, `broadcast` (черновиком) и `x-*`. Бизнес и владелец появляются при регистрации, сотрудники — по приглашению, клиенты — при скане, операции и списания — командами. `operation` и `redemption` только читаются.
-- Удаление точки или кассы с историей переводит её в архив, программы — выключает (балансы и журнал остаются). Клиента удаляет только сам гость (`DELETE /guest`).
+- Создаются через CRUD только `location`, `register`, `program`, `segment`, `broadcast` (черновиком) и `x-*`. Бизнес и владелец появляются при регистрации, сотрудники — по приглашению, клиенты — при скане, операции и списания — командами. `operation`, `redemption` и `image` только читаются (картинки загружаются через `POST /images`). `segment`, `broadcast` и `image` видит только Owner.
+- Удаление точки или кассы с историей переводит её в архив, программы — выключает (балансы и журнал остаются). Удаление картинки, которая была логотипом, убирает логотип. Клиента удаляет только сам гость (`DELETE /guest`).
 
 Счётчики, операции, подтверждения и тариф через CRUD **не меняются**, только командами ядра.
 
@@ -197,6 +198,7 @@ DELETE /entity-schemas/{kind}
 | `broadcasts.scheduled` | отложенная рассылка (`scheduledAt`) |
 | `reports.builder` | экран конструктора отчётов в админке; сам `POST /query` доступен на любом тарифе |
 | `export` | `POST /export` |
+| `branding` | загрузка картинок и логотип; гость видит логотип, фирменный цвет и свои картинки отметок, подписи сервиса нет (см. «Картинки и брендинг») |
 
 ## API гостя
 
@@ -206,7 +208,7 @@ GET  /guest/cards                    → все Customer гостя во все�
 GET  /guest/events                   SSE
 POST /guest/push-subscriptions       { subscription, consent?: { businessId, textVersion } }
 DELETE /guest/consents/{businessId}  отписка от рассылок бизнеса
-POST /guest/install-links            → { manifestUrl, expiresAt }    (ADR-0008)
+POST /guest/install-links            { businessId? } → { manifestUrl, expiresAt }    (ADR-0008)
 GET  /manifest/{token}               манифест (application/manifest+json) с start_url=/?install=<token>
 POST /guest/claim-install            { token }
 POST /guest/redemptions/{id}/confirm { token } — вызывается из обработчика нажатия на уведомление
@@ -221,6 +223,7 @@ DELETE /guest                        удаление данных (152-ФЗ)
 ```
 
 - **Манифест.** Путь без расширения `.webmanifest`: тип задаёт заголовок `Content-Type`, а браузеру достаточно `<link rel="manifest">`.
+- **Манифест с брендом.** `businessId` — карта, с которой гость устанавливает приложение. Если у устройства есть живой клиент в этом бизнесе и у бизнеса есть функция `branding`, в манифесте название бизнеса (`name`, первые 12 символов — `short_name`) и логотип вместо иконок сервиса. Логотип ставится, только если он квадратный и не меньше 192 точек, иначе иконки остаются сервисными. Во всех остальных случаях, в том числе для чужого или неизвестного бизнеса, манифест сервисный, без ошибки. Выбор делается при создании ссылки, повтор с тем же `Idempotency-Key` его сохраняет.
 - **Повтор запроса Install link** с тем же `Idempotency-Key` возвращает ту же ссылку с тем же `expiresAt`, но токен может быть новым: сервер хранит токены только в виде хеша. Прежний токен после этого не действует, рабочая ссылка всегда одна. Если ссылка уже использована или истекла, повтор выдаёт новую ссылку.
 - **Подтверждение списания** требует `confirmToken` из уведомления (ADR-0002): одной cookie устройства недостаточно, иначе гость мог бы подтвердить списание без уведомления.
 - **Guest code** живёт 5 минут и обновляется на экране. Если у гостя ещё нет клиента в этом бизнесе, `lookup` на кассе создаёт его так же, как первый скан.
@@ -382,8 +385,7 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 
 | Ключ | Что значит |
 |---|---|
-| `brandColor` | фирменный цвет (`#RRGGBB`) |
-| `logoUrl` | логотип (`https:`) |
+| `brandColor` | фирменный цвет (`#RRGGBB`); показывается, только если `branding` (см. «Картинки и брендинг») |
 | `promoText` | Promo banner: текст до 140 символов |
 | `promoUrl` | ссылка промо-баннера (`https:`), необязательно |
 | `promoUntil` | последний день показа баннера (`ГГГГ-ММ-ДД`, по местной дате гостя), необязательно |
@@ -400,6 +402,54 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 
 Размер ограничен квотой `attrs.maxBytes`. Админка меняет отчёт одним `PATCH .../attrs` с JSON Merge Patch, где удалённые ключи равны `null`.
 
+## Картинки и брендинг
+
+### Картинки
+
+```
+POST /images             тело — сама картинка, Content-Type: image/png | image/jpeg | image/webp   (Owner)
+GET  /images/{imageId}   байты картинки, без входа
+```
+
+`POST /images` → сущность `image`:
+
+```json
+{ "id": "img_01J…", "contentType": "image/png", "bytes": 18234, "width": 512, "height": 512,
+  "url": "/api/v1/images/img_01J…", "createdAt": "2026-12-09T10:00:00Z" }
+```
+
+- **Проверки по порядку.** Сначала роль: только Owner, кассиру — `FORBIDDEN`. Затем функция тарифа `branding` (`FEATURE_NOT_IN_PLAN`, `details.feature: "branding"`). Затем квота `images.max` — сколько картинок бизнес хранит (`QUOTA_EXCEEDED`). Последним проверяется содержимое.
+- **Содержимое.** Сервер смотрит на сами байты и не пережимает их. Ошибка — `VALIDATION_FAILED`, `details.field: "image"`, `details.reason`:
+  - `empty` — пустое тело;
+  - `tooLarge` — больше 262 144 байт (256 КБ), сервер дальше не читает;
+  - `type` — не PNG, не JPEG и не WebP или не тот формат, что в `Content-Type`;
+  - `dimensions` — ширина или высота 0 или больше 1024 точек.
+- **SVG не принимается.** В нём может быть скрипт, а картинки отдаются с того же адреса, что и приложения.
+- **Отдача.** `GET /images/{imageId}` отдаёт сохранённые байты с сохранённым `Content-Type` и заголовками:
+  - `Cache-Control: public, max-age=31536000, immutable` — содержимое id никогда не меняется;
+  - `X-Content-Type-Options: nosniff`;
+  - `Content-Security-Policy: default-src 'none'; sandbox`;
+  - `Cross-Origin-Resource-Policy: same-origin`.
+  Неизвестная или удалённая картинка — `NOT_FOUND`. Картинки отдаются при любом тарифе: показывать ли их гостю, решает приложение по `branding`.
+- **Список и удаление** — через общий CRUD: `GET /entities/image`, `DELETE /entities/image/{id}` (только Owner). Создать или изменить картинку через CRUD нельзя (`FORBIDDEN`, как у других видов, которые CRUD не создаёт).
+
+### Брендинг
+
+- **Логотип** — поле ядра `business.logoImageId`. Owner ставит его через `PATCH /entities/business/{id}`. Сначала проверяется функция `branding` (`FEATURE_NOT_IN_PLAN`), затем что это картинка своего бизнеса (иначе `VALIDATION_FAILED`, `details.field: "logoImageId"`). Убрать логотип (`null`) можно на любом тарифе.
+- **Бизнес глазами гостя** (`PublicBusiness`: скан, карты гостя) содержит `branding` — есть ли функция в тарифе — и `logoImageId`, только если `branding` и логотип задан.
+- **Фирменный цвет** — `attrs.public.brandColor` бизнеса (см. «Атрибуты карты гостя»).
+- **Свои картинки отметок** — соглашение фронтенда в `attrs.public` программы, сервер его не разбирает:
+
+| Ключ `attrs.public.assetImages` | Что значит |
+|---|---|
+| `stampEmpty` | id картинки пустой отметки |
+| `stampFilled` | id картинки заполненной отметки |
+| `reward` | id картинки награды |
+
+Каждый ключ необязателен. Вместо отсутствующей или не загрузившейся картинки показывается картинка из набора `assetPack` программы; `assetPack` всегда остаётся id встроенного набора.
+
+- **Без `branding`** клиентское приложение не показывает логотип, фирменный цвет и свои картинки, а внизу карты пишет «Работает на nextcupfree» (Service mark). Картинки и настройки при этом сохраняются: если функцию вернуть, всё снова видно гостю.
+
 ## Квоты (проверяет сервер)
 
 | Квота | Бесплатно |
@@ -410,6 +460,7 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | `broadcasts.perCustomerPerYear` | 1 |
 | `broadcasts.perCustomerPerWeek` (жёсткий предел для всех тарифов) | 2 |
 | `attrs.maxBytes` | 4096 |
+| `images.max` (картинок у бизнеса, загрузка требует `branding`) | 20 |
 
 Квоты рассылок — по скользящим 365 и 7 дням. Получатель учитывается в момент постановки рассылки в очередь, отменённые рассылки не считаются. Недельный предел считает и напоминания (см. «Напоминания»), годовая квота — только рассылки.
 

@@ -28,7 +28,7 @@ export const guestHandlers: Handlers = {
     withdrawConsent(ctx.app, guestOf(ctx), ctx.params["businessId"] ?? "");
     return noContent();
   },
-  createInstallLink: (ctx) => ok(createInstallLink(ctx.app, guestOf(ctx))),
+  createInstallLink: (ctx) => ok(createInstallLink(ctx.app, guestOf(ctx), ctx.body as S["InstallLinkInput"] | undefined)),
   getInstallManifest: (ctx) => ({ status: 200, body: installManifest(ctx.app, ctx.params["token"] ?? ""), contentType: "application/manifest+json" }),
   claimInstall: (ctx) => {
     const r = claimInstall(ctx.app, maybeDevice(ctx), (ctx.body as S["TokenInput"]).token, ctx.secure);

@@ -2,15 +2,16 @@
 import type { App } from "../app.ts";
 import { isSegmentField } from "../models/broadcast.ts";
 import { isTimeZone } from "../models/zoned-time.ts";
-import { quotaOf } from "../models/plan.ts";
+import { brandingFeature, hasFeature, quotaOf } from "../models/plan.ts";
 import { validateProgramConfig } from "../models/program.ts";
-import { Failure, forbidden, invalid, notFound, quotaExceeded } from "../platform/errors.ts";
+import { Failure, featureNotInPlan, forbidden, invalid, notFound, quotaExceeded } from "../platform/errors.ts";
 import { newCode, newId } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
 import type { Attrs, BusinessRec, S, StaffRec } from "../store/store.ts";
 import { cashierSeesCustomer, type StaffCaller, worksIn } from "./access.ts";
 import { initialAttrs } from "./attrs.ts";
 import { cancelRecipients } from "./broadcasts.ts";
+import { imagesOf, removeImage } from "./images.ts";
 import * as views from "./views.ts";
 
 const log = logger("entities");
@@ -91,7 +92,24 @@ const kinds: Record<string, Kind> = {
     cashierReads: () => true,
     hasAttrs: true,
     patchSchema: "BusinessPatch",
-    update: (_app, _c, rec, patch) => set(rec, patch, ["name"]),
+    update: (app, c, rec, patch) => {
+      const logo = patch["logoImageId"];
+      if (typeof logo === "string") {
+        if (!hasFeature(c.business.plan, brandingFeature)) throw featureNotInPlan(brandingFeature);
+        if (app.store.images.get(logo)?.businessId !== c.business.id) throw invalid("logoImageId", "logoImageId must be an image of this business");
+      }
+      set(rec, patch, ["name", "logoImageId"]);
+      if (logo === null) delete (rec as BusinessRec).logoImageId;
+    },
+  },
+
+  image: {
+    all: (app, businessId) => imagesOf(app, businessId),
+    view: (app, rec, c) => views.image(app.store.images.get(rec.id) ?? (rec as never), c.viewer),
+    cashierList: false,
+    cashierReads: () => false,
+    hasAttrs: true,
+    remove: (app, _c, rec) => removeImage(app, rec.id),
   },
 
   location: {
@@ -469,6 +487,7 @@ export function attrsOf(app: App, kind: string, id: string): { attrs: Attrs; tou
     customer: app.store.customers,
     segment: app.store.segments,
     broadcast: app.store.broadcasts,
+    image: app.store.images,
   };
   const rec = maps[kind]?.get(id);
   if (!rec) throw new Failure("FORBIDDEN", `${kind} has no attrs`);
