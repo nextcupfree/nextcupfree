@@ -178,6 +178,27 @@ describe("CardImportsPage list", () => {
     });
   });
 
+  it("says honestly which rows are shown past 1000", async () => {
+    const page = (cursor: string | null) => {
+      const start = cursor ? Number(cursor) : 0;
+      const rows = Array.from({ length: 200 }, (_, i) => link(`cim_${start + i}`, { label: `Карта ${start + i}`, amount: 1 }, { claimUrl: undefined }));
+      return { items: rows, nextCursor: String(start + 200) };
+    };
+    const s = server({ "GET /entities/card-import": (call) => ({ body: page(new URLSearchParams(call.search).get("cursor")) }) });
+    await open(s);
+    expect(await screen.findByText("The first 1000 uploaded are shown. Narrow the search or the status.")).toBeTruthy();
+  });
+
+  it("searches once the Owner stops typing", async () => {
+    const s = server({ "GET /entities/card-import": () => ({ body: { items } }) });
+    await open(s);
+    await screen.findByRole("table", { name: "Card imports" });
+    const before = s.find("GET /entities/card-import").length;
+    await userEvent.type(screen.getByLabelText("Search by label"), "Карта");
+    await waitFor(() => expect(decodeURIComponent(s.find("GET /entities/card-import").at(-1)?.search ?? "")).toContain('"value":"Карта"'));
+    expect(s.find("GET /entities/card-import").length - before).toBe(1);
+  });
+
   it("issues a new link with a QR code", async () => {
     const s = server({
       "GET /entities/card-import": () => ({ body: { items } }),

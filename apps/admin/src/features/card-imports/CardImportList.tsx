@@ -1,5 +1,5 @@
 import { Button, Field, Spinner, Stack, useFormatters, useT } from "@nextcupfree/ui";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useConfirm } from "../../shared/ConfirmDialog.tsx";
 import { listAll } from "../../shared/entities.ts";
@@ -12,7 +12,10 @@ import { LinkDialog } from "./LinkDialog.tsx";
 import { cardImportsMessages } from "./messages.ts";
 
 const statuses: CardImportStatus[] = ["waiting", "claimed", "expired"];
+/** The list pages oldest first (the protocol has no sort), so past this many rows the newest stay hidden. */
 const shown = 1000;
+/** The label search waits for a pause in typing: one request instead of one per key. */
+const searchDelayMs = 300;
 
 /** Card imports of the business, newest first, with a status filter and a label search on the server. */
 export function CardImportList({ programs, version }: { programs: ProgramEntity[]; version: number }) {
@@ -22,17 +25,24 @@ export function CardImportList({ programs, version }: { programs: ProgramEntity[
   const { confirm, dialog } = useConfirm();
   const [status, setStatus] = useState<CardImportStatus | "">("");
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const [link, setLink] = useState<CardImportLink | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), searchDelayMs);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const load = useCallback(async () => {
     void version;
     const filter: QueryFilter[] = [];
     if (status) filter.push({ field: "status", op: "eq", value: status });
-    if (search.trim()) filter.push({ field: "label", op: "contains", value: search.trim() });
+    if (query) filter.push({ field: "label", op: "contains", value: query });
     const page = await listAll<CardImport>(sdk, "card-import", { ...(filter.length > 0 ? { filter } : {}), max: shown });
+    if (page.truncated && import.meta.env.DEV) console.warn("[admin] card imports list truncated", { shown, status, searching: query !== "" });
     return { items: [...page.items].reverse(), truncated: page.truncated };
-  }, [sdk, status, search, version]);
+  }, [sdk, status, query, version]);
   const { state, reload } = useLoad(load, "card imports");
   const names = new Map(programs.map((p) => [p.id, programLabel(p)]));
 
