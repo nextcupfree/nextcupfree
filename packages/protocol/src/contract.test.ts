@@ -95,6 +95,7 @@ const expected: Record<string, string> = {
   "POST /commands/trial.start": "startTrial",
   "POST /commands/cardImport.create": "cardImportCreate",
   "POST /commands/cardImport.link": "cardImportLink",
+  "POST /commands/planPayment.create": "createPlanPayment",
   // Reports
   "POST /query": "runQuery",
   "POST /export": "runExport",
@@ -106,6 +107,7 @@ const expected: Record<string, string> = {
   "POST /_test/businesses": "testCreateBusiness",
   "POST /_test/staff-sessions": "testCreateStaffSession",
   "POST /_test/clock": "testSetClock",
+  "POST /_test/plan-payments/{id}/settle": "testSettlePlanPayment",
   "GET /_test/notifications": "testListNotifications",
   "GET /_test/emails": "testListEmails",
 };
@@ -289,6 +291,27 @@ describe("representative documents", () => {
     expect(kinds).toContain("import");
     const pattern = new RegExp(String(spec.components.schemas["EntityKind"]?.["pattern"]));
     expect(pattern.test("card-import")).toBe(true);
+  });
+
+  it("validates the plan offers example against PlanOffer and knows the entity kind plan-payment", () => {
+    const validate = componentValidator("PlanOffer");
+    const { planOffers } = jsonBlockAfter("**Предложения тарифа**") as { planOffers: unknown[] };
+    expect(planOffers.length).toBeGreaterThan(0);
+    for (const offer of planOffers) expect(validate(offer), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ id: "month", days: 0, price: { amount: 1, currency: "RUB" } })).toBe(false);
+    const pattern = new RegExp(String(spec.components.schemas["EntityKind"]?.["pattern"]));
+    expect(pattern.test("plan-payment")).toBe(true);
+  });
+
+  it("requires the Paid period on a Business and only offers terms on a Plan payment", () => {
+    const business = componentValidator("Business");
+    const base = { id: "biz_1", name: "Кофейня", plan: { features: [], quotas: {} }, trial: { status: "available" }, createdAt: "2026-12-09T10:00:00Z" };
+    expect(business(base)).toBe(false);
+    expect(business({ ...base, paidPeriod: { status: "active", endsAt: "2027-01-08T10:00:00Z" } }), JSON.stringify(business.errors)).toBe(true);
+    const payment = componentValidator("PlanPayment");
+    const pending = { id: "pay_1", offerId: "month", days: 30, price: { amount: 99000, currency: "RUB" }, status: "pending", confirmationUrl: "https://pay.example/1", staffId: "stf_1", createdAt: "2026-12-09T10:00:00Z" };
+    expect(payment(pending), JSON.stringify(payment.errors)).toBe(true);
+    expect(payment({ ...pending, status: "refunded" })).toBe(false);
   });
 
   it("validates the report definition example against report-definition.schema.json", () => {
