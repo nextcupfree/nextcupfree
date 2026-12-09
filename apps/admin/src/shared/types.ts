@@ -19,4 +19,7 @@ export type Segment = Schemas["Segment"];
 export type Broadcast = Schemas["Broadcast"];
 export type BroadcastStatus = Schemas["BroadcastStatus"];
 export type StaffInvite = Schemas["StaffInvite"];
+export type CardImport = Schemas["CardImport"];
+export type CardImportLink = Schemas["CardImportLink"];
+export type CardImportStatus = Schemas["CardImportStatus"];
 export type { AccrualResult, Customer, FeedScan, Meta, Operation, Redemption, RedemptionEvent, RegisterEvent } from "@nextcupfree/sdk";
