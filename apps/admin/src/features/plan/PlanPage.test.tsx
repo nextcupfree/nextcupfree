@@ -8,6 +8,8 @@ const day = 24 * 60 * 60 * 1000;
 const paidFeatures = ["broadcasts", "broadcasts.segments", "broadcasts.scheduled", "reminders", "reports.builder", "export", "branding"];
 const trialPlan: Business["plan"] = { id: "trial", features: paidFeatures, quotas: { "broadcasts.perCustomerPerWeek": 2 } };
 
+const image = (id: string) => ({ id, contentType: "image/png", bytes: 2048, width: 192, height: 192, url: `/api/v1/images/${id}`, createdAt: "2026-12-09T10:00:00Z" });
+
 function sessionWith(patch: Partial<Business>): Session {
   return { ...ownerSession(), business: { ...business, ...patch } };
 }
@@ -16,7 +18,8 @@ function server(extra: Record<string, Handler> = {}) {
   return fakeServer({
     "GET /entities/location": () => ({ body: { items: [location()] } }),
     "GET /entities/register": () => ({ body: { items: [register(), register({ id: "reg_2", name: "Касса 2" })] } }),
-    "GET /entities/program": () => ({ body: { items: [docsProgram()] } }),
+    "GET /entities/program": () => ({ body: { items: [docsProgram(), docsProgram({ id: "prg_2", active: false })] } }),
+    "GET /entities/image": () => ({ body: { items: [image("img_1"), image("img_2")] } }),
     ...extra,
   });
 }
@@ -35,7 +38,7 @@ async function start() {
 
 describe("PlanPage", () => {
   it("shows the free plan: locked features and quota usage", async () => {
-    await open(ownerSession());
+    await open(sessionWith({ plan: { ...business.plan, quotas: { ...business.plan.quotas, "images.max": 20 } } }));
     expect(screen.getByText("Free plan")).toBeTruthy();
     expect(screen.getByText("🔒 Broadcasts")).toBeTruthy();
     expect(screen.getByText("🔒 Reminders")).toBeTruthy();
@@ -43,6 +46,7 @@ describe("PlanPage", () => {
     expect(await screen.findByText("Locations: 1 of 1")).toBeTruthy();
     expect(screen.getByText("Registers: 2 of 2")).toBeTruthy();
     expect(screen.getByText("Programs: 1 of 1")).toBeTruthy();
+    expect(screen.getByText("Images: 2 of 20")).toBeTruthy();
   });
 
   it("starts the Trial after a confirmation and reloads the session", async () => {
@@ -56,6 +60,7 @@ describe("PlanPage", () => {
     await waitFor(() => expect(s.find("GET /auth/session").length).toBeGreaterThan(0));
     expect(screen.getByText("✓ Broadcasts")).toBeTruthy();
     expect(screen.getByText("Locations: 1 (no limit)")).toBeTruthy();
+    expect(screen.getByText("Images: 2 (no limit)")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Start the 14-day Trial" })).toBeNull();
   });
 

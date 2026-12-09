@@ -16,10 +16,12 @@ import { planMessages } from "./messages.ts";
 import "./plan.css";
 
 const paidFeatures = [broadcastsFeature, broadcastSegments, broadcastScheduled, remindersFeature, reportsBuilder, exportFeature, brandingFeature] as const;
-const quotas: { key: QuotaKey; kind: string }[] = [
+// `counts` mirrors the server's quota check: only active Programs count against `programs.max`.
+const quotas: { key: QuotaKey; kind: string; counts?: (item: { active?: boolean }) => boolean }[] = [
   { key: "locations.max", kind: "location" },
   { key: "registers.max", kind: "register" },
-  { key: "programs.max", kind: "program" },
+  { key: "programs.max", kind: "program", counts: (p) => p.active === true },
+  { key: "images.max", kind: "image" },
 ];
 
 type Usage = Record<QuotaKey, number>;
@@ -30,7 +32,12 @@ export function PlanPage() {
   const sdk = useSdk();
   const { business } = useSignedIn();
   const load = useCallback(async (): Promise<Usage> => {
-    const counts = await Promise.all(quotas.map(async (q) => (await listAll(sdk, q.kind)).items.length));
+    const counts = await Promise.all(
+      quotas.map(async (q) => {
+        const { items } = await listAll<{ active?: boolean }>(sdk, q.kind);
+        return q.counts ? items.filter(q.counts).length : items.length;
+      }),
+    );
     return Object.fromEntries(quotas.map((q, i) => [q.key, counts[i] ?? 0])) as Usage;
   }, [sdk]);
   const { state, reload } = useLoad(load, "plan usage");
