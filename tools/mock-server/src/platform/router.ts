@@ -1,6 +1,8 @@
 // HTTP entry point: matches a contract route, checks Origin, validates input,
 // applies Idempotency-Key and renders protocol errors.
+import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { maxImageBytes } from "../models/image.ts";
 import type { App } from "../app.ts";
 import { invalidFrom, type OperationId } from "./contract.ts";
 import { deviceCookie, parseCookies, staffCookie } from "./cookies.ts";
@@ -57,10 +59,13 @@ export function createRouter(app: App, handlers: Handlers, extra?: Extra) {
       }
 
       const mutation = req.method !== "GET";
-      const body = mutation ? await readJson(req) : undefined;
+      const rawRoute = mutation && route.rawTypes.length > 0;
+      // A raw body is read only to one byte over the limit; the handler names the problem in protocol order.
+      const raw = rawRoute ? { contentType: header(req, "content-type"), bytes: await readRaw(req, maxImageBytes) } : undefined;
+      const body = mutation && !rawRoute ? await readJson(req) : undefined;
       if (route.validateBody && !kindBodies.has(route.operationId)) {
-        if (body === undefined) throw invalid("body", "request body is required");
-        if (!route.validateBody(body)) throw invalidFrom(route.validateBody.errors?.[0]);
+        if (body === undefined && route.bodyRequired) throw invalid("body", "request body is required");
+        if (body !== undefined && !route.validateBody(body)) throw invalidFrom(route.validateBody.errors?.[0]);
       }
 
       const ctx: Ctx = {
@@ -70,6 +75,7 @@ export function createRouter(app: App, handlers: Handlers, extra?: Extra) {
         params: matched.params,
         query,
         body,
+        ...(raw ? { raw } : {}),
         cookies,
         requestId,
         origin: req.headers.origin,
@@ -86,7 +92,8 @@ export function createRouter(app: App, handlers: Handlers, extra?: Extra) {
         if (key.length < 8 || key.length > 128) throw invalid("Idempotency-Key", "Idempotency-Key must be 8–128 characters");
         const who = cookies[staffCookie] ?? cookies[deviceCookie] ?? "anonymous";
         scope = `${route.operationId}\u0000${who}\u0000${key}`;
-        hash = requestHash({ params: matched.params, body });
+        const rawHash = raw && { contentType: raw.contentType, sha256: createHash("sha256").update(raw.bytes).digest("hex") };
+        hash = requestHash({ params: matched.params, body: rawHash ?? body });
         const stored = app.idempotency.lookup(scope, hash, app.clock.now());
         if (stored) {
           send(res, stored);
@@ -139,6 +146,25 @@ function elapsed(started: number): number {
   return Math.round((performance.now() - started) * 10) / 10;
 }
 
+/**
+ * Keeps at most `limit + 1` bytes of a body and discards the rest while reading it to the end,
+ * so the connection stays usable for the error response.
+ */
+export function readRaw(req: NodeJS.ReadableStream, limit: number): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (chunk: Buffer) => {
+      const take = Math.min(chunk.length, limit + 1 - size);
+      if (take <= 0) return;
+      chunks.push(chunk.subarray(0, take));
+      size += take;
+    });
+    req.on("end", () => resolve(new Uint8Array(Buffer.concat(chunks))));
+    req.on("error", reject);
+  });
+}
+
 async function readJson(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -160,7 +186,12 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 export function send(res: ServerResponse, reply: Reply): void {
   for (const [k, v] of Object.entries(reply.headers ?? {})) res.setHeader(k, v);
   if (reply.cookies?.length) res.setHeader("Set-Cookie", reply.cookies);
-  res.setHeader("Cache-Control", "no-store");
+  if (reply.headers?.["Cache-Control"] === undefined) res.setHeader("Cache-Control", "no-store");
+  if (reply.bytes !== undefined) {
+    res.writeHead(reply.status, { "Content-Type": reply.contentType ?? "application/octet-stream", "Content-Length": String(reply.bytes.length) });
+    res.end(reply.bytes);
+    return;
+  }
   if (reply.text !== undefined) {
     res.writeHead(reply.status, { "Content-Type": reply.contentType ?? "text/plain; charset=utf-8" });
     res.end(reply.text);

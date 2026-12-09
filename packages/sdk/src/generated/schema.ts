@@ -1733,9 +1733,10 @@ export interface components {
         /** @description Body of `POST /entities/{kind}`; the shape follows `kind`. */
         EntityInput: components["schemas"]["LocationInput"] | components["schemas"]["RegisterInput"] | components["schemas"]["ProgramInput"] | components["schemas"]["SegmentInput"] | components["schemas"]["BroadcastInput"] | components["schemas"]["CustomEntityInput"];
         /**
-         * @description `logoImageId`: an image of the same business (otherwise
-         *     `VALIDATION_FAILED`, `details.field: "logoImageId"`); setting it needs
-         *     the plan feature `branding`, `null` clears it on any plan.
+         * @description `logoImageId`: setting it needs the plan feature `branding`
+         *     (`FEATURE_NOT_IN_PLAN`, checked first), then an image of the same
+         *     business (otherwise `VALIDATION_FAILED`, `details.field:
+         *     "logoImageId"`); `null` clears it on any plan.
          */
         BusinessPatch: {
             name?: string;

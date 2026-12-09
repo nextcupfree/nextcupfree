@@ -18,7 +18,17 @@ export type PasskeyRec = {
   createdAt: number;
 };
 
-export type BusinessRec = { id: string; name: string; plan: S["Plan"]; attrs: Attrs; createdAt: number };
+export type BusinessRec = { id: string; name: string; plan: S["Plan"]; logoImageId?: string; attrs: Attrs; createdAt: number };
+export type ImageRec = {
+  id: string;
+  businessId: string;
+  contentType: "image/png" | "image/jpeg" | "image/webp";
+  bytes: Uint8Array;
+  width: number;
+  height: number;
+  attrs: Attrs;
+  createdAt: number;
+};
 export type LocationRec = {
   id: string;
   businessId: string;
@@ -205,6 +215,7 @@ export class Store {
   /** By `${customerId}:${programId}:${counter}:${kind}:${occasionAt}` (one Reminder per occasion). */
   reminders = new Map<string, ReminderRec>();
   custom = new Map<string, CustomRec>();
+  images = new Map<string, ImageRec>();
   /** By `${businessId}:${kind}`. */
   entitySchemas = new Map<string, EntitySchemaRec>();
   tokens = new Map<string, TokenRec>();

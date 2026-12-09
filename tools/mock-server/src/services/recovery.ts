@@ -8,7 +8,8 @@ import type { DeviceRec, GuestRec, S } from "../store/store.ts";
 import { type GuestCaller } from "./access.ts";
 import { normalizeEmail, sendEmail } from "./auth.ts";
 import { consumeToken, issueToken, peekToken } from "./tokens.ts";
-import { cards } from "./views.ts";
+import { cards, imageUrl } from "./views.ts";
+import { brandingFeature, hasFeature } from "../models/plan.ts";
 
 const log = logger("recovery");
 const installTtlMs = 3600 * 1000;
@@ -77,25 +78,53 @@ export function attachDevice(app: App, current: DeviceRec | undefined, target: G
   return setCookie(deviceCookie, device.token, secure);
 }
 
-export function createInstallLink(app: App, caller: GuestCaller): S["InstallLink"] {
-  const token = issueToken(app, "install", installTtlMs, { guestId: caller.guest.id });
+/** Smallest side of a logo used as the app icon (Android installability needs 192 px). */
+const minIconSide = 192;
+
+/**
+ * Name and icon of the business for the manifest: only for a live Customer of the guest there and a
+ * plan with branding; the logo only when square and at least 192 px. Fixed when the link is created.
+ */
+function installBranding(app: App, caller: GuestCaller, businessId: string | undefined): Record<string, string | undefined> {
+  if (businessId === undefined) return {};
+  const business = app.store.businesses.get(businessId);
+  if (!business || !app.store.customerOf(caller.guest.id, business.id) || !hasFeature(business.plan, brandingFeature)) {
+    log.debug("install link not branded", { businessId, known: business !== undefined });
+    return {};
+  }
+  const logo = business.logoImageId ? app.store.images.get(business.logoImageId) : undefined;
+  const icon = logo && logo.width === logo.height && logo.width >= minIconSide ? logo : undefined;
+  log.debug("install link branded", { businessId, icon: icon !== undefined });
+  return {
+    brandName: business.name,
+    brandIconId: icon?.id,
+    brandIconSizes: icon && `${icon.width}x${icon.height}`,
+    brandIconType: icon?.contentType,
+  };
+}
+
+export function createInstallLink(app: App, caller: GuestCaller, input?: S["InstallLinkInput"]): S["InstallLink"] {
+  const token = issueToken(app, "install", installTtlMs, { guestId: caller.guest.id, ...installBranding(app, caller, input?.businessId) });
   log.info("install link created", { guestId: caller.guest.id });
   return { manifestUrl: `/api/v1/manifest/${token.token}`, expiresAt: new Date(token.expiresAt).toISOString() };
 }
 
 export function installManifest(app: App, token: string): Record<string, unknown> {
-  if (!peekToken(app, token, ["install"])) throw notFound("install link");
+  const rec = peekToken(app, token, ["install"]);
+  if (!rec) throw notFound("install link");
+  const brand = rec.data["brandName"];
+  const iconId = rec.data["brandIconId"];
   return {
     // Stable app id: start_url differs per install, the app must not.
     id: "/",
-    name: "nextcupfree",
-    short_name: "nextcupfree",
+    name: brand ?? "nextcupfree",
+    short_name: brand === undefined ? "nextcupfree" : [...brand].slice(0, 12).join(""),
     start_url: `/?install=${token}`,
     scope: "/",
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#6B3E26",
-    icons: [],
+    icons: iconId === undefined ? [] : [{ src: imageUrl(iconId), sizes: rec.data["brandIconSizes"], type: rec.data["brandIconType"] }],
   };
 }
 

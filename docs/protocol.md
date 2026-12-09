@@ -431,11 +431,11 @@ GET  /images/{imageId}   байты картинки, без входа
   - `Content-Security-Policy: default-src 'none'; sandbox`;
   - `Cross-Origin-Resource-Policy: same-origin`.
   Неизвестная или удалённая картинка — `NOT_FOUND`. Картинки отдаются при любом тарифе: показывать ли их гостю, решает приложение по `branding`.
-- **Список и удаление** — через общий CRUD: `GET /entities/image`, `DELETE /entities/image/{id}` (только Owner). Создать или изменить картинку через CRUD нельзя (`VALIDATION_FAILED`).
+- **Список и удаление** — через общий CRUD: `GET /entities/image`, `DELETE /entities/image/{id}` (только Owner). Создать или изменить картинку через CRUD нельзя (`FORBIDDEN`, как у других видов, которые CRUD не создаёт).
 
 ### Брендинг
 
-- **Логотип** — поле ядра `business.logoImageId`. Owner ставит его через `PATCH /entities/business/{id}` картинкой своего бизнеса, иначе `VALIDATION_FAILED`, `details.field: "logoImageId"`. Чтобы поставить логотип, нужна функция `branding`; убрать (`null`) можно на любом тарифе.
+- **Логотип** — поле ядра `business.logoImageId`. Owner ставит его через `PATCH /entities/business/{id}`. Сначала проверяется функция `branding` (`FEATURE_NOT_IN_PLAN`), затем что это картинка своего бизнеса (иначе `VALIDATION_FAILED`, `details.field: "logoImageId"`). Убрать логотип (`null`) можно на любом тарифе.
 - **Бизнес глазами гостя** (`PublicBusiness`: скан, карты гостя) содержит `branding` — есть ли функция в тарифе — и `logoImageId`, только если `branding` и логотип задан.
 - **Фирменный цвет** — `attrs.public.brandColor` бизнеса (см. «Атрибуты карты гостя»).
 - **Свои картинки отметок** — соглашение фронтенда в `attrs.public` программы, сервер его не разбирает:

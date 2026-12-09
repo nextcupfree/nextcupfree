@@ -1,12 +1,14 @@
 // Protocol shapes of stored records, filtered for the viewer.
 import type { App } from "../app.ts";
 import { visibleAttrs, type Viewer } from "../models/attrs.ts";
+import { brandingFeature, hasFeature } from "../models/plan.ts";
 import type {
   Attrs,
   BroadcastRec,
   BusinessRec,
   CustomRec,
   CustomerRec,
+  ImageRec,
   LocationRec,
   OperationRec,
   ProgramRec,
@@ -71,12 +73,28 @@ export function staffCustomer(app: App, c: CustomerRec, viewer: Viewer = "cashie
   );
 }
 
+/** The business as the guest sees it: the logo only when the plan has branding. */
 export function publicBusiness(b: BusinessRec): S["PublicBusiness"] {
-  return withAttrs({ id: b.id, name: b.name }, b.attrs, "guest");
+  const branding = hasFeature(b.plan, brandingFeature);
+  return withAttrs(optional({ id: b.id, name: b.name, branding }, { logoImageId: branding ? b.logoImageId : undefined }), b.attrs, "guest");
 }
 
 export function business(b: BusinessRec, viewer: Viewer): S["Business"] {
-  return withAttrs({ id: b.id, name: b.name, plan: structuredClone(b.plan), createdAt: iso(b.createdAt) }, b.attrs, viewer);
+  return withAttrs(
+    optional({ id: b.id, name: b.name, plan: structuredClone(b.plan), createdAt: iso(b.createdAt) }, { logoImageId: b.logoImageId }),
+    b.attrs,
+    viewer,
+  );
+}
+
+export const imageUrl = (id: string) => `/api/v1/images/${id}`;
+
+export function image(i: ImageRec, viewer: Viewer): S["Image"] {
+  return withAttrs(
+    { id: i.id, contentType: i.contentType, bytes: i.bytes.length, width: i.width, height: i.height, url: imageUrl(i.id), createdAt: iso(i.createdAt) },
+    i.attrs,
+    viewer,
+  );
 }
 
 export function program(p: ProgramRec, viewer: Viewer): S["Program"] {
