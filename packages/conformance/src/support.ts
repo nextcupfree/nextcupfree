@@ -1,6 +1,6 @@
 // Shared helpers: per-actor cookie jars and a seeded world.
 import { type Client, createClient, ProtocolError, Transport } from "@nextcupfree/sdk";
-import type { Broadcast, BroadcastStatus, CardImportLink, GuestEvent, ProgramConfig, Query, RegisterEvent, Schemas, TestBusiness, TestBusinessInput } from "@nextcupfree/sdk";
+import type { Broadcast, BroadcastStatus, CardImportLink, GuestEvent, Operation, ProgramConfig, Query, RegisterEvent, Schemas, TestBusiness, TestBusinessInput } from "@nextcupfree/sdk";
 
 /** A `kind` of NotificationPayload. */
 export type NotificationKind = Schemas["NotificationPayload"]["kind"];
@@ -68,6 +68,47 @@ export function exampleProgram(overrides: Partial<ProgramConfig["counters"][stri
     counters: { stamps: { maxPerOperation: 3, maxPerDay: 5, cooldownMinutes: 0, ...overrides } },
     rewards: [{ id: "free-coffee", counter: "stamps", cost: 6, attrs: { public: { title: "Бесплатный кофе" } } }],
   };
+}
+
+/**
+ * The points program example from docs/protocol.md: cashback 5 %, discount
+ * up to 30 % of a receipt, a showcase reward for 150 points. `counter`
+ * replaces options of the `points` counter (e.g. `expireAfterDays`).
+ */
+export function pointsProgram(counter: Partial<ProgramConfig["counters"][string]> = {}): ProgramConfig {
+  return {
+    mechanic: "points",
+    counters: { points: { carryOver: true, earn: { basisPoints: 500 }, spend: { maxPercent: 30 }, ...counter } },
+    rewards: [{ id: "reward-1", counter: "points", cost: 150, attrs: { public: { title: "Капучино" } } }],
+  };
+}
+
+/** A balance of a Customer as the Owner reads it. */
+export async function balanceOf(owner: Actor, customerId: string, programId: string, counter: string): Promise<number | undefined> {
+  const c = (await owner.client.entities.get("customer", customerId)) as { balances: Record<string, Record<string, number>> };
+  return c.balances[programId]?.[counter];
+}
+
+/** When a balance expires (`Customer.balanceExpiresAt`), as the Owner reads it. */
+export async function expiresAtOf(owner: Actor, customerId: string, programId: string, counter: string): Promise<string | undefined> {
+  const c = (await owner.client.entities.get("customer", customerId)) as { balanceExpiresAt?: Record<string, Record<string, string>> };
+  return c.balanceExpiresAt?.[programId]?.[counter];
+}
+
+/** Waits until a balance reaches `expected` (expiry runs in the background within seconds in test builds). */
+export async function waitForBalance(owner: Actor, customerId: string, programId: string, counter: string, expected: number, timeoutMs = 6000) {
+  const deadline = performance.now() + timeoutMs;
+  for (;;) {
+    const balance = (await balanceOf(owner, customerId, programId, counter)) ?? 0;
+    if (balance === expected) return;
+    if (performance.now() > deadline) throw new Error(`${customerId}: balance ${balance} after ${timeoutMs} ms, expected ${expected}`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
+/** Operations of a Customer, as the Owner lists them. */
+export async function operationsOf(owner: Actor, customerId: string) {
+  return (await owner.client.entities.list("operation", { filter: [{ field: "customerId", op: "eq", value: customerId }] })).items as Operation[];
 }
 
 export const admin = new Actor("admin");

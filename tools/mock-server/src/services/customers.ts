@@ -18,9 +18,12 @@ function feedMarkers(app: App, registerId: string): Set<string> {
   return out;
 }
 
-/** Records an operation and updates the Customer's balance; returns the new balance. */
-export function applyOperation(app: App, op: Omit<OperationRec, "id" | "createdAt">): { op: OperationRec; balance: number } {
-  const rec: OperationRec = { ...op, id: newId("op"), createdAt: app.clock.now() };
+/**
+ * Records an operation and updates the Customer's balance; returns the new balance.
+ * `at` backdates it (an expiry happens at `expiresAt`, not when the server notices it).
+ */
+export function applyOperation(app: App, op: Omit<OperationRec, "id" | "createdAt">, at = app.clock.now()): { op: OperationRec; balance: number } {
+  const rec: OperationRec = { ...op, id: newId("op"), createdAt: at };
   const customer = app.store.customers.get(op.customerId);
   if (!customer) throw new Error(`operation for unknown customer ${op.customerId}`);
   const perProgram = (customer.balances[op.programId] ??= {});

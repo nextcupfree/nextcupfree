@@ -21,14 +21,14 @@ import {
 
 const day = 86400;
 const hour = 3600;
-const reminderKinds = ["reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack"] as const satisfies readonly NotificationKind[];
+const reminderKinds = ["reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack", "reminder.expiring"] as const satisfies readonly NotificationKind[];
 
 /** Stamps program without accrual limits in the way: rewards cost 6 (and 10 when asked). */
-function program(rewards: number[] = [6]): ProgramConfig {
+function program(rewards: number[] = [6], expireAfterDays?: number): ProgramConfig {
   return {
     mechanic: "stamps",
     assetPack: "coffee-classic",
-    counters: { stamps: { maxPerOperation: 10, cooldownMinutes: 0 } },
+    counters: { stamps: { maxPerOperation: 10, cooldownMinutes: 0, ...(expireAfterDays ? { expireAfterDays } : {}) } },
     rewards: rewards.map((cost) => ({ id: `reward-${cost}`, counter: "stamps", cost, attrs: { public: { title: `Награда ${cost}` } } })),
   };
 }
@@ -59,8 +59,9 @@ async function remindersAfterDispatch(customerId: string) {
 describe("reminders", () => {
   let w: World;
   // Reminders need the plan feature `reminders` (and `broadcasts` for the shared weekly limit).
-  const setup = async (rewards: number[] = [6], opts: WorldOptions = {}) => {
-    w = await world(program(rewards), { planA: { ...opts.planA, features: ["reminders", "broadcasts", ...(opts.planA?.features ?? [])] } });
+  const setup = async (rewards: number[] = [6], opts: WorldOptions & { expireAfterDays?: number; plain?: boolean } = {}) => {
+    const features = opts.plain ? [] : ["reminders", "broadcasts", ...(opts.planA?.features ?? [])];
+    w = await world(program(rewards, opts.expireAfterDays), { planA: { ...opts.planA, features } });
     await advanceToLocal(12, 0);
   };
   beforeEach(async () => {
@@ -235,6 +236,63 @@ describe("reminders", () => {
         await guest.client.guest.deleteData();
         await advance(2 * day);
         expect(await remindersAfterDispatch(customerId)).toEqual([]);
+      }));
+  });
+
+  describe("expiring", () => {
+    it.for([
+      { name: "without an expiring counter", expireAfterDays: undefined, reminders: { expiring: { beforeDays: 3 } }, field: "reminders.expiring" },
+      { name: "beforeDays not below expireAfterDays", expireAfterDays: 7, reminders: { expiring: { beforeDays: 7 } }, field: "reminders.expiring.beforeDays" },
+      { name: "beforeDays 0", expireAfterDays: 30, reminders: { expiring: { beforeDays: 0 } }, field: "reminders.expiring.beforeDays" },
+      { name: "beforeDays 31", expireAfterDays: 60, reminders: { expiring: { beforeDays: 31 } }, field: "reminders.expiring.beforeDays" },
+    ])("refuses $name", async ({ expireAfterDays, reminders, field }, ctx) => {
+      await setup([6], expireAfterDays ? { expireAfterDays } : {});
+      const err = await refusal(ctx, () => setReminders(reminders as Reminders));
+      expect(err).toMatchObject({ code: "VALIDATION_FAILED", details: { field } });
+    });
+
+    it("sends expiring once, beforeDays before the balance expires", (ctx) =>
+      skipIfNotImplemented(ctx, async () => {
+        await setup([6], { expireAfterDays: 30 });
+        await setReminders({ expiring: { beforeDays: 3 } });
+        const { customerId } = await readyGuest("g1", 2);
+        await advance(27 * day - hour);
+        expect(await remindersAfterDispatch(customerId)).toEqual([]);
+        await advance(hour);
+        const [n] = await waitForReminders(customerId);
+        expect(n?.payload).toMatchObject({ kind: "reminder.expiring", businessId: w.a.businessId });
+        expect(n?.payload.body).toContain("2");
+        await advance(day);
+        expect(await remindersAfterDispatch(customerId)).toHaveLength(1);
+      }));
+
+    it("starts a new occasion when the balance changes", (ctx) =>
+      skipIfNotImplemented(ctx, async () => {
+        await setup([6], { expireAfterDays: 30 });
+        await setReminders({ expiring: { beforeDays: 3 } });
+        const { customerId } = await readyGuest("g1", 2);
+        await advance(20 * day);
+        await adjust(customerId, 1);
+        await advance(7 * day);
+        expect(await remindersAfterDispatch(customerId)).toEqual([]);
+        await advance(20 * day);
+        expect((await waitForReminders(customerId))[0]?.payload).toMatchObject({ kind: "reminder.expiring" });
+      }));
+
+    it("sends nothing without the plan feature or after the balance expired", (ctx) =>
+      skipIfNotImplemented(ctx, async () => {
+        await setup([6], { expireAfterDays: 30, plain: true });
+        await setReminders({ expiring: { beforeDays: 3 } });
+        const free = await readyGuest("free", 2);
+        await advance(28 * day);
+        expect(await remindersAfterDispatch(free.customerId)).toEqual([]);
+
+        await setup([6], { expireAfterDays: 30 });
+        await setReminders({ expiring: { beforeDays: 3 } });
+        const late = await readyGuest("late", 2);
+        // The whole window passes in one jump: the occasion is stale at expiry.
+        await advance(31 * day);
+        expect(await remindersAfterDispatch(late.customerId)).toEqual([]);
       }));
   });
 

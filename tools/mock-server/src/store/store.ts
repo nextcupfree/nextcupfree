@@ -115,7 +115,7 @@ export type ScanRec = {
   scannedAt: number;
   createdAt: number;
 };
-export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import";
+export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry";
 export type OperationRec = {
   id: string;
   businessId: string;
@@ -127,6 +127,8 @@ export type OperationRec = {
   staffId?: string;
   registerId?: string;
   reason?: string;
+  /** Kopecks of the receipt: an accrual from a receipt, the redemption of a Points discount. */
+  receiptAmount?: number;
   createdAt: number;
 };
 /** A Card import; only the hash of its Claim link token is kept. */
@@ -167,9 +169,13 @@ export type RedemptionRec = {
   businessId: string;
   customerId: string;
   programId: string;
-  rewardId: string;
+  kind: S["RedemptionKind"];
+  /** Only for kind `reward`. */
+  rewardId?: string;
   counter: string;
   cost: number;
+  /** Only for kind `discount`: kopecks of the receipt. */
+  receiptAmount?: number;
   status: RedemptionStatus;
   staffId?: string;
   registerId?: string;

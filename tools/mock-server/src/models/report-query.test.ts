@@ -11,7 +11,7 @@ describe("datasetFields", () => {
     expect(datasetFields("operations")?.fields).toMatchObject({ amount: "number", kind: "text", customerId: "id" });
     expect(datasetFields("operations")?.attrs).toBe(false);
     expect(Object.keys(datasetFields("scans")?.fields ?? {})).toEqual(["id", "customerId", "registerId", "locationId", "createdAt"]);
-    expect(Object.keys(datasetFields("operations")?.fields ?? {})).toEqual(["id", "kind", "customerId", "programId", "counter", "amount", "staffId", "registerId", "locationId", "createdAt"]);
+    expect(Object.keys(datasetFields("operations")?.fields ?? {})).toEqual(["id", "kind", "customerId", "programId", "counter", "amount", "receiptAmount", "staffId", "registerId", "locationId", "createdAt"]);
     expect(datasetFields("redemptions")?.fields).toMatchObject({ registerId: "id", locationId: "id" });
     expect(datasetFields("notifications")?.fields).not.toHaveProperty("locationId");
     expect(datasetFields("customers")?.fields).not.toHaveProperty("locationId");

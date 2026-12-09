@@ -2,6 +2,7 @@
 import type { App } from "../app.ts";
 import { visibleAttrs, type Viewer } from "../models/attrs.ts";
 import { statusOf } from "../models/card-import.ts";
+import { expiresAt } from "../models/expiry.ts";
 import { brandingFeature, effectivePlan, hasFeature, paidPeriodOf, trialOf } from "../models/plan.ts";
 import type {
   Attrs,
@@ -50,10 +51,25 @@ function balances(c: CustomerRec): S["Balances"] {
   return structuredClone(c.balances);
 }
 
+/** `balanceExpiresAt` of a Customer: only counters with `expireAfterDays` and a balance above 0. */
+function balanceExpiries(app: App, c: CustomerRec): { balanceExpiresAt?: S["BalanceExpiries"] } {
+  const out: S["BalanceExpiries"] = {};
+  for (const [programId, counters] of Object.entries(c.balances)) {
+    const program = app.store.programs.get(programId);
+    if (!program) continue;
+    for (const [counter, balance] of Object.entries(counters)) {
+      const config = program.counters[counter];
+      const at = config && expiresAt(config, balance, c.balanceChangedAt[programId]?.[counter]);
+      if (at !== undefined) (out[programId] ??= {})[counter] = iso(at);
+    }
+  }
+  return Object.keys(out).length ? { balanceExpiresAt: out } : {};
+}
+
 /** Customer as the guest sees it. */
 export function guestCustomer(app: App, c: CustomerRec): S["Customer"] {
   return withAttrs(
-    { id: c.id, marker: c.marker, pushReady: isPushReady(app, c), balances: balances(c), lastSeenAt: iso(c.lastSeenAt) },
+    { id: c.id, marker: c.marker, pushReady: isPushReady(app, c), balances: balances(c), ...balanceExpiries(app, c), lastSeenAt: iso(c.lastSeenAt) },
     c.attrs,
     "guest",
   );
@@ -67,6 +83,7 @@ export function staffCustomer(app: App, c: CustomerRec, viewer: Viewer = "cashie
       marker: c.marker,
       pushReady: isPushReady(app, c),
       balances: balances(c),
+      ...balanceExpiries(app, c),
       lastSeenAt: iso(c.lastSeenAt),
       marketingConsent: c.consent !== undefined,
       createdAt: iso(c.createdAt),
@@ -150,7 +167,7 @@ export function staffMember(s: StaffRec, viewer: Viewer, self: boolean): S["Staf
 export function operation(o: OperationRec): S["Operation"] {
   return optional(
     { id: o.id, customerId: o.customerId, programId: o.programId, counter: o.counter, kind: o.kind, amount: o.amount, createdAt: iso(o.createdAt) },
-    { staffId: o.staffId, registerId: o.registerId, reason: o.reason },
+    { staffId: o.staffId, registerId: o.registerId, reason: o.reason, receiptAmount: o.receiptAmount },
   );
 }
 
@@ -181,14 +198,21 @@ export function redemption(r: RedemptionRec): S["Redemption"] {
       id: r.id,
       customerId: r.customerId,
       programId: r.programId,
-      rewardId: r.rewardId,
+      kind: r.kind,
       counter: r.counter,
       cost: r.cost,
       status: r.status,
       requestedAt: iso(r.requestedAt),
       expiresAt: iso(r.expiresAt),
     },
-    { staffId: r.staffId, registerId: r.registerId, operationId: r.operationId, confirmedAt: r.confirmedAt && iso(r.confirmedAt) },
+    {
+      rewardId: r.rewardId,
+      receiptAmount: r.receiptAmount,
+      staffId: r.staffId,
+      registerId: r.registerId,
+      operationId: r.operationId,
+      confirmedAt: r.confirmedAt && iso(r.confirmedAt),
+    },
   );
 }
 

@@ -10,6 +10,7 @@ import { logger } from "../platform/log.ts";
 import type { CardImportRec, DeviceRec, S } from "../store/store.ts";
 import type { StaffCaller } from "./access.ts";
 import { applyOperation, createClaimCustomer } from "./customers.ts";
+import { expireBalanceIfDue } from "./expiry.ts";
 import { newGuestDevice } from "./scan.ts";
 import { cardImport, cards } from "./views.ts";
 
@@ -132,6 +133,7 @@ export function claimCardImport(app: App, current: DeviceRec | undefined, token:
   }
   const existing = app.store.customerOf(device.guestId, rec.businessId);
   const customer = existing ?? createClaimCustomer(app, device.guestId, rec.businessId);
+  expireBalanceIfDue(app, customer, rec.programId, rec.counter);
   applyOperation(app, { businessId: rec.businessId, customerId: customer.id, programId: rec.programId, counter: rec.counter, kind: "import", amount: rec.amount, staffId: rec.createdBy });
   rec.claimedAt = now;
   rec.customerId = customer.id;

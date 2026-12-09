@@ -7,9 +7,11 @@ import type { Ctx } from "../platform/http.ts";
 import { newId, newToken } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
 import { recordNotification } from "../push/outbox.ts";
-import type { RedemptionRec, S } from "../store/store.ts";
+import { allowedDiscount } from "../models/points.ts";
+import type { CustomerRec, ProgramRec, RedemptionRec, S } from "../store/store.ts";
 import { customerFor, type GuestCaller, maybeGuest, maybeStaff, programFor, registerFor, type StaffCaller } from "./access.ts";
 import { applyOperation, balanceOf, publishToGuest, publishToRegisters } from "./customers.ts";
+import { expireBalanceIfDue } from "./expiry.ts";
 import { guestCustomer, hasPushSubscription, isPushReady, operation, redemption as view, staffCustomer } from "./views.ts";
 
 const log = logger("redemption");
@@ -48,14 +50,24 @@ export function startSweeper(app: App): () => void {
   return () => clearInterval(timer);
 }
 
-function notify(app: App, r: RedemptionRec): void {
-  const program = app.store.programs.get(r.programId);
-  const reward = program?.rewards.find((x) => x.id === r.rewardId);
+/** Rubles of a kopeck amount: "800" or "500,99". */
+function rubles(kopecks: number): string {
+  return kopecks % 100 === 0 ? String(kopecks / 100) : (kopecks / 100).toFixed(2).replace(".", ",");
+}
+
+/** The notification body: the reward title, or the discount on the receipt. */
+function bodyOf(app: App, r: RedemptionRec): string {
+  if (r.kind === "discount") return `Скидка ${r.cost} ₽ баллами на чек ${rubles(r.receiptAmount ?? 0)} ₽`;
+  const reward = app.store.programs.get(r.programId)?.rewards.find((x) => x.id === r.rewardId);
   const title = reward?.attrs?.public?.["title"];
+  return typeof title === "string" ? title : (r.rewardId ?? "");
+}
+
+function notify(app: App, r: RedemptionRec): void {
   recordNotification(app, r.customerId, {
     kind: "redemption.confirm",
     title: "Подтвердите списание",
-    body: typeof title === "string" ? title : r.rewardId,
+    body: bodyOf(app, r),
     url: `/redemptions/${r.id}`,
     businessId: r.businessId,
     redemptionId: r.id,
@@ -63,17 +75,44 @@ function notify(app: App, r: RedemptionRec): void {
   }, { businessId: r.businessId });
 }
 
+type Wanted = { kind: "reward"; rewardId: string; counter: string; cost: number } | { kind: "discount"; counter: string; cost: number; receiptAmount: number };
+
+/** The form of a request: a Reward or a Points discount, checked in protocol order up to the balance. */
+function wantedOf(app: App, customer: CustomerRec, program: ProgramRec, input: S["RedemptionRequestInput"]): Wanted {
+  const discountFields = [input.counter, input.amount, input.receiptAmount].filter((v) => v !== undefined).length;
+  const isReward = input.rewardId !== undefined && discountFields === 0;
+  const isDiscount = input.rewardId === undefined && discountFields === 3;
+  if (!isReward && !isDiscount) throw invalid("rewardId", "give either rewardId or counter, amount and receiptAmount");
+  if (isReward) {
+    const reward = program.rewards.find((r) => r.id === input.rewardId);
+    if (!reward) throw invalid("rewardId", `program has no reward ${input.rewardId}`);
+    if (!program.active) throw invalid("programId", "program is not active");
+    expireBalanceIfDue(app, customer, program.id, reward.counter);
+    return { kind: "reward", rewardId: reward.id, counter: reward.counter, cost: reward.cost };
+  }
+  const counter = input.counter ?? "";
+  const amount = input.amount ?? 0;
+  const receiptAmount = input.receiptAmount ?? 0;
+  if (!program.active) throw invalid("programId", "program is not active");
+  const config = program.counters[counter];
+  if (!config) throw invalid("counter", `program has no counter ${counter}`);
+  if (!config.spend) throw invalid("counter", `counter ${counter} has no spend rule`, { reason: "noSpendRule" });
+  expireBalanceIfDue(app, customer, program.id, counter);
+  const allowed = allowedDiscount(receiptAmount, config.spend.maxPercent);
+  if (amount > allowed) throw invalid("amount", "the discount is above the share of the receipt", { reason: "overMaxPercent", allowed });
+  return { kind: "discount", counter, cost: amount, receiptAmount };
+}
+
 export function request(app: App, caller: StaffCaller, input: S["RedemptionRequestInput"]): S["RedemptionResult"] {
   const businessId = caller.business.id;
   const customer = customerFor(app, businessId, input.customerId);
   const program = programFor(app, businessId, input.programId);
   const register = input.registerId === undefined ? undefined : registerFor(app, caller, input.registerId);
-  const reward = program.rewards.find((r) => r.id === input.rewardId);
-  if (!reward) throw invalid("rewardId", `program has no reward ${input.rewardId}`);
-  if (!program.active) throw invalid("programId", "program is not active");
+  const wanted = wantedOf(app, customer, program, input);
+  log.debug("redemption checks", { customerId: customer.id, kind: wanted.kind, counter: wanted.counter, cost: wanted.cost });
 
-  const balance = balanceOf(customer, program.id, reward.counter);
-  if (balance < reward.cost) throw new Failure("INSUFFICIENT_BALANCE", "balance is below the reward cost", { balance, cost: reward.cost });
+  const balance = balanceOf(customer, program.id, wanted.counter);
+  if (balance < wanted.cost) throw new Failure("INSUFFICIENT_BALANCE", "balance is below the cost", { balance, cost: wanted.cost });
   if (!isPushReady(app, customer)) throw new Failure("PUSH_REQUIRED", "the customer is not push-ready");
 
   for (const prev of app.store.redemptions.values()) {
@@ -90,9 +129,10 @@ export function request(app: App, caller: StaffCaller, input: S["RedemptionReque
     businessId,
     customerId: customer.id,
     programId: program.id,
-    rewardId: reward.id,
-    counter: reward.counter,
-    cost: reward.cost,
+    kind: wanted.kind,
+    ...(wanted.kind === "reward" ? { rewardId: wanted.rewardId } : { receiptAmount: wanted.receiptAmount }),
+    counter: wanted.counter,
+    cost: wanted.cost,
     status: "pending",
     staffId: caller.staff.id,
     ...(register ? { registerId: register.id } : {}),
@@ -101,7 +141,7 @@ export function request(app: App, caller: StaffCaller, input: S["RedemptionReque
     confirmToken: newToken(24),
   };
   app.store.redemptions.set(r.id, r);
-  log.info("requested", { id: r.id, customerId: customer.id, rewardId: reward.id });
+  log.info("requested", { id: r.id, customerId: customer.id, kind: r.kind, rewardId: r.rewardId, cost: r.cost });
   notify(app, r);
   emit(app, r, "redemption.requested");
   return { redemption: view(r) };
@@ -148,6 +188,7 @@ export function confirm(app: App, caller: GuestCaller, redemptionId: string, tok
     log.warn("wrong confirm token", { id: r.id });
     throw forbidden("wrong confirmation token");
   }
+  expireBalanceIfDue(app, customer, r.programId, r.counter);
   const balance = balanceOf(customer, r.programId, r.counter);
   if (balance < r.cost) throw new Failure("INSUFFICIENT_BALANCE", "balance is below the reward cost", { balance, cost: r.cost });
   const applied = applyOperation(app, {
@@ -159,6 +200,7 @@ export function confirm(app: App, caller: GuestCaller, redemptionId: string, tok
     amount: -r.cost,
     ...(r.staffId ? { staffId: r.staffId } : {}),
     ...(r.registerId ? { registerId: r.registerId } : {}),
+    ...(r.receiptAmount !== undefined ? { receiptAmount: r.receiptAmount } : {}),
   });
   r.operationId = applied.op.id;
   r.confirmedAt = app.clock.now();
@@ -171,6 +213,7 @@ export function adjust(app: App, caller: StaffCaller, input: S["OperationAdjustI
   const customer = customerFor(app, caller.business.id, input.customerId);
   const program = programFor(app, caller.business.id, input.programId);
   if (!program.counters[input.counter]) throw invalid("counter", `program has no counter ${input.counter}`);
+  expireBalanceIfDue(app, customer, program.id, input.counter);
   const balance = balanceOf(customer, program.id, input.counter);
   if (balance + input.amount < 0) throw new Failure("INSUFFICIENT_BALANCE", "the balance cannot become negative", { balance });
   const applied = applyOperation(app, {

@@ -5,7 +5,7 @@ import { isDue, redemptionTtlMs } from "./redemption.ts";
 describe("isDue", () => {
   const t0 = Date.parse("2026-12-07T12:00:00Z");
   const r = (status: RedemptionRec["status"]): RedemptionRec => ({
-    id: "rdm_1", businessId: "b", customerId: "c", programId: "p", rewardId: "r", counter: "stamps", cost: 6,
+    id: "rdm_1", businessId: "b", customerId: "c", programId: "p", kind: "reward", rewardId: "r", counter: "stamps", cost: 6,
     status, requestedAt: t0, expiresAt: t0 + redemptionTtlMs,
   });
 
