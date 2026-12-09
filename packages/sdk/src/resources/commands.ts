@@ -36,5 +36,11 @@ export function commands({ t }: Context) {
     cardImportCreate: (input: Body<"cardImportCreate">, o?: CommandOptions): Promise<Ok<"cardImportCreate">> => run("cardImport.create", input, o),
     /** Owner issues a new 90-day Claim link for a Card import; the earlier link stops working. */
     cardImportLink: (input: Body<"cardImportLink">, o?: CommandOptions): Promise<Ok<"cardImportLink">> => run("cardImport.link", input, o),
+    /**
+     * Owner starts a Plan payment for a Plan offer of `/meta`; the response is
+     * `pending` with `confirmationUrl`, the payment page of the provider.
+     */
+    createPlanPayment: (input: Body<"createPlanPayment">, o?: CommandOptions): Promise<Ok<"createPlanPayment">> =>
+      run("planPayment.create", input, o),
   };
 }

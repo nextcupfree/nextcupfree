@@ -9,6 +9,7 @@ const business = {
   name: "Кофейня",
   plan: { id: "trial", features: ["broadcasts", "reminders"], quotas: {} },
   trial: { status: "active", endsAt: "2026-12-23T12:00:00Z" },
+  paidPeriod: { status: "none" },
   createdAt: "2026-12-01T00:00:00Z",
 };
 
@@ -95,5 +96,49 @@ describe("guest.claimCardImport", () => {
     const c = createClient({ baseUrl: base, fetch: f.fetch });
     const err = await c.guest.claimCardImport({ token: "t".repeat(16) }).catch((e: unknown) => e);
     expect(err).toMatchObject({ code: "VALIDATION_FAILED", details });
+  });
+});
+
+const planPayment = {
+  id: "pay_1",
+  offerId: "month",
+  days: 30,
+  price: { amount: 99000, currency: "RUB" },
+  status: "pending",
+  confirmationUrl: "https://pay.example/checkout/1",
+  staffId: "stf_1",
+  createdAt: "2026-12-09T10:00:00Z",
+};
+
+describe("commands.createPlanPayment", () => {
+  it("posts the offer with the given key and returns the pending Plan payment", async () => {
+    const f = fakeFetch([json(200, planPayment)]);
+    const c = createClient({ baseUrl: base, fetch: f.fetch });
+    const out = await c.commands.createPlanPayment({ offerId: "month" }, { idempotencyKey: "key-4" });
+    expect(f.calls[0]?.url).toBe(`${base}/commands/planPayment.create`);
+    expect(JSON.parse(String(f.calls[0]?.init.body))).toEqual({ offerId: "month" });
+    expect(header(f.calls[0], "Idempotency-Key")).toBe("key-4");
+    expect(out.status).toBe("pending");
+    expect(out.confirmationUrl).toBe("https://pay.example/checkout/1");
+  });
+
+  it("keeps the reason of a refused payment", async () => {
+    const details = { field: "plan", reason: "tooFarAhead", limit: 365 };
+    const f = fakeFetch([json(400, { error: { code: "VALIDATION_FAILED", message: "x", details } })]);
+    const c = createClient({ baseUrl: base, fetch: f.fetch });
+    const err = await c.commands.createPlanPayment({ offerId: "year" }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ProtocolError);
+    expect(err).toMatchObject({ code: "VALIDATION_FAILED", details });
+  });
+});
+
+describe("testSupport.settlePlanPayment", () => {
+  it("posts the provider outcome of a Plan payment", async () => {
+    const f = fakeFetch([json(200, { ...planPayment, status: "succeeded", paidFrom: "2026-12-09T10:00:00Z", paidUntil: "2027-01-08T10:00:00Z" })]);
+    const c = createClient({ baseUrl: base, fetch: f.fetch });
+    const out = await c.testSupport.settlePlanPayment("pay_1", "succeeded");
+    expect(f.calls[0]?.url).toBe(`${base}/_test/plan-payments/pay_1/settle`);
+    expect(JSON.parse(String(f.calls[0]?.init.body))).toEqual({ result: "succeeded" });
+    expect(out.paidUntil).toBe("2027-01-08T10:00:00Z");
   });
 });

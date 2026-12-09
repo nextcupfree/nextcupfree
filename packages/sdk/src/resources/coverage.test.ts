@@ -155,6 +155,10 @@ const rows: Row[] = [
     operationId: "cardImportLink", call: (c) => c.commands.cardImportLink({ cardImportId: "cim_1" }),
     method: "POST", path: "/commands/cardImport.link", body: { cardImportId: "cim_1" },
   },
+  {
+    operationId: "createPlanPayment", call: (c) => c.commands.createPlanPayment({ offerId: "month" }),
+    method: "POST", path: "/commands/planPayment.create", body: { offerId: "month" },
+  },
   // Reports
   {
     operationId: "runQuery", call: (c) => c.reports.query({ dataset: "operations", measures: ["count"] }),
@@ -173,6 +177,10 @@ const rows: Row[] = [
     method: "POST", path: "/_test/staff-sessions", body: { businessId: "biz_1", role: "owner" },
   },
   { operationId: "testSetClock", call: (c) => c.testSupport.setClock(60), method: "POST", path: "/_test/clock", body: { offsetSeconds: 60 } },
+  {
+    operationId: "testSettlePlanPayment", call: (c) => c.testSupport.settlePlanPayment("pay_1", "canceled"),
+    method: "POST", path: "/_test/plan-payments/pay_1/settle", body: { result: "canceled" },
+  },
   { operationId: "testListNotifications", call: (c) => c.testSupport.notifications({ customerId: "cus_1" }), method: "GET", path: "/_test/notifications?customerId=cus_1" },
   { operationId: "testListEmails", call: (c) => c.testSupport.emails({ to: "a@b.ru" }), method: "GET", path: "/_test/emails?to=a%40b.ru" },
 ];
