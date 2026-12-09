@@ -5,7 +5,7 @@ import { RouterProvider } from "react-router/dom";
 import { describe, expect, it } from "vitest";
 import { AppProviders } from "../../app/App.tsx";
 import { routes } from "../../app/router.tsx";
-import { card, cardsState, errorBody, fakeServer, renderApp } from "../../test-utils.tsx";
+import { card, cardsState, customer, errorBody, fakeServer, pointsProgram, renderApp } from "../../test-utils.tsx";
 import type { Redemption } from "../../shared/types.ts";
 
 const redemption: Redemption = {
@@ -48,6 +48,19 @@ describe("ConfirmPage", () => {
     const server = fakeServer({ "POST /guest/redemptions/rdm_2/confirm": () => ({ status, body: errorBody(code) }) });
     renderApp({ route: `/redemptions/rdm_2?confirmToken=tok-${code}`, server, cards: cardsState([card()]) });
     expect(await screen.findByText("The link has expired or was already used.")).toBeTruthy();
+  });
+
+  it("confirms a points discount", async () => {
+    const { rewardId: _reward, ...rest } = redemption;
+    const discount: Redemption = { ...rest, kind: "discount", counter: "points", cost: 240, receiptAmount: 49990 };
+    const points = card({ customer: customer({ balances: { prg_1: { points: 500 } } }), programs: [pointsProgram] });
+    const server = fakeServer({
+      "POST /guest/redemptions/rdm_1/confirm": () => ({ body: { redemption: discount } }),
+      "GET /guest/cards": () => ({ body: { cards: [points] } }),
+    });
+    renderApp({ route: "/redemptions/rdm_1?confirmToken=tok-discount", server, cards: cardsState([points]), locale: "ru" });
+    const text = await screen.findByText(/Скидка подтверждена/);
+    expect(text.textContent?.replace(/\s/g, " ")).toBe("Скидка подтверждена: 240 ₽ баллами на чек 499,90 ₽. Покажите экран кассиру.");
   });
 
   it("shows an insufficient balance", async () => {

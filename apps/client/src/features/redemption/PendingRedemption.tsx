@@ -1,12 +1,12 @@
 import { ProtocolError } from "@nextcupfree/sdk";
-import { Button, Notice, Stack, useT } from "@nextcupfree/ui";
+import { Button, Notice, Stack, useLocale, useT } from "@nextcupfree/ui";
 import { useEffect, useState } from "react";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useCards, useCardsActions } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import type { GuestCard } from "../../shared/types.ts";
 import { redemptionMessages } from "./messages.ts";
-import { formatRemaining, rewardTitle } from "./reward.ts";
+import { formatRemaining, redemptionTexts } from "./reward.ts";
 
 /** Pause between two "Send again" taps. */
 export const resendCooldownMs = 15_000;
@@ -16,6 +16,7 @@ export const endedNoticeMs = 8_000;
 /** Banner on the card while a Redemption waits for the guest's tap on the notification. */
 export function PendingRedemption({ card }: { card: GuestCard }) {
   const t = useT(redemptionMessages);
+  const { locale } = useLocale();
   const sdk = useSdk();
   const { cards, redemptions } = useCards();
   const { dispatch } = useCardsActions();
@@ -42,14 +43,14 @@ export function PendingRedemption({ card }: { card: GuestCard }) {
   }, [endedKey]);
 
   if (!redemption || dismissed === `${redemption.id}:${redemption.status}`) return null;
-  const reward = rewardTitle(Object.values(cards), redemption) ?? t("redemption.rewardFallback");
+  const texts = redemptionTexts(t, locale, Object.values(cards), redemption);
   const dismiss = () => setDismissed(`${redemption.id}:${redemption.status}`);
 
   if (redemption.status === "confirmed") {
     return (
       <Notice tone="success">
         <Stack direction="row" gap={2} justify="between" align="center">
-          <span>{t("redemption.confirmed", { reward })}</span>
+          <span>{texts.confirmed}</span>
           <Button variant="ghost" onClick={dismiss}>
             {t("redemption.dismiss")}
           </Button>
@@ -86,7 +87,7 @@ export function PendingRedemption({ card }: { card: GuestCard }) {
   };
 
   return (
-    <Notice tone="warning" title={t("redemption.pending", { cost: redemption.cost, reward })}>
+    <Notice tone="warning" title={texts.pending}>
       <Stack gap={2} align="start">
         <span>{t("redemption.timeLeft", { time: formatRemaining(remaining) })}</span>
         <Stack direction="row" gap={2} align="center" wrap>

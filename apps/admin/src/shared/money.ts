@@ -1,6 +1,8 @@
 // Rubles typed by the Cashier ↔ kopecks of the protocol (`receiptAmount`).
 import type { Locale } from "@nextcupfree/ui";
 
+export { formatRubles } from "@nextcupfree/mechanics";
+
 /** The protocol's largest `receiptAmount`: 1 000 000 ₽. */
 export const maxReceiptAmount = 100_000_000;
 
@@ -10,13 +12,6 @@ export function parseRubles(text: string): number | undefined {
   if (!match) return undefined;
   const kopecks = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
   return kopecks >= 1 && kopecks <= maxReceiptAmount ? kopecks : undefined;
-}
-
-/** Kopecks → «499,90 ₽» / «500 ₽» in the UI language. */
-export function formatRubles(kopecks: number, locale: Locale): string {
-  const fraction = kopecks % 100 === 0 ? 0 : 2;
-  const number = new Intl.NumberFormat(locale, { minimumFractionDigits: fraction, maximumFractionDigits: fraction }).format(kopecks / 100);
-  return `${number} ₽`;
 }
 
 /** Kopecks → the text for a rubles field: «560», «499,9» (Russian comma) or «499.9». */

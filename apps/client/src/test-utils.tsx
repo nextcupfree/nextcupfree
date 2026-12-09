@@ -71,6 +71,15 @@ export const docsProgram: Program = {
   rewards: [{ id: "free-coffee", counter: "stamps", cost: 6, attrs: { public: { title: "Бесплатный кофе" } } }],
 };
 
+/** A points Program: 5 % cashback, up to 30 % of the bill in points, «Капучино» for 150, expiry after 90 days. */
+export const pointsProgram: Program = {
+  id: "prg_1",
+  active: true,
+  mechanic: "points",
+  counters: { points: { carryOver: true, earn: { basisPoints: 500 }, spend: { maxPercent: 30 }, expireAfterDays: 90 } },
+  rewards: [{ id: "reward-1", counter: "points", cost: 150, attrs: { public: { title: "Капучино" } } }],
+};
+
 export const business: PublicBusiness = { id: "bus_1", name: "Кофейня A", branding: false };
 
 export function customer(overrides: Partial<Customer> = {}): Customer {

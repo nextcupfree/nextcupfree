@@ -36,4 +36,5 @@ export type {
   RewardLike,
   ViewProps,
 } from "./types.ts";
+export { formatRubles } from "./money.ts";
 export { formatUnits } from "./units.ts";
