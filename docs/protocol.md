@@ -94,7 +94,7 @@
 }
 ```
 
-Сервер использует только `counters` (лимиты, `welcome`, `carryOver`), `rewards[].counter`, `rewards[].cost`, `reminders` и название награды `rewards[].attrs.public.title` в тексте напоминаний. `mechanic`, `assetPack` и `attrs` он хранит, не разбирая.
+Сервер использует только `counters` (лимиты, `welcome`, `carryOver`), `rewards[].counter`, `rewards[].cost`, `reminders` и название награды `rewards[].attrs.public.title` в тексте напоминаний. `mechanic`, `assetPack` и `attrs` он хранит, не разбирая. Гость получает программу (скан, карты гостя) с `attrs` только области `public`.
 
 ### Пользовательские сущности
 

@@ -99,9 +99,13 @@ export function image(i: ImageRec, viewer: Viewer): S["Image"] {
 
 export function program(p: ProgramRec, viewer: Viewer): S["Program"] {
   const rewards = p.rewards.map((r) => withAttrs({ id: r.id, counter: r.counter, cost: r.cost }, r.attrs ?? {}, viewer));
-  return optional(
-    { id: p.id, mechanic: p.mechanic, counters: structuredClone(p.counters), rewards, active: p.active },
-    { assetPack: p.assetPack, locationIds: p.locationIds && [...p.locationIds] },
+  return withAttrs(
+    optional(
+      { id: p.id, mechanic: p.mechanic, counters: structuredClone(p.counters), rewards, active: p.active },
+      { assetPack: p.assetPack, locationIds: p.locationIds && [...p.locationIds] },
+    ),
+    p.attrs,
+    viewer,
   );
 }
 

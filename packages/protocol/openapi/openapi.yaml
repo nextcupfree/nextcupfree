@@ -2381,6 +2381,12 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/Id"
+            attrs:
+              description: |
+                Attrs of the program; a guest receives only the `public`
+                scope (e.g. `assetImages`, docs/protocol.md «Брендинг»).
+              allOf:
+                - $ref: "#/components/schemas/Attrs"
     PublicBusiness:
       type: object
       required: [id, name, branding]
@@ -2741,8 +2747,6 @@ components:
         - type: object
           required: [createdAt]
           properties:
-            attrs:
-              $ref: "#/components/schemas/Attrs"
             createdAt:
               $ref: "#/components/schemas/Timestamp"
     CustomerEntity:

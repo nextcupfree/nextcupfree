@@ -224,6 +224,25 @@ describe("guest view of branding", () => {
     }));
 });
 
+describe("program attrs for the guest", () => {
+  it("carry the public scope only, where custom stamp images live", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const w = await branded();
+      const before = await w.guest.client.guest.scan({ registerCode: loc(w.a, 0).registerCode });
+      const programId = before.programs[0]?.id ?? "";
+      const assetImages = { stampFilled: "img_any" };
+      await w.ownerA.client.entities.patchAttrs("program", programId, { scope: "public", patch: { assetImages } });
+      await w.ownerA.client.entities.patchAttrs("program", programId, { scope: "owner", patch: { note: "secret" } });
+      const scanned = await w.guest.client.guest.scan({ registerCode: loc(w.a, 0).registerCode });
+      expect(scanned.programs[0]?.attrs).toEqual({ public: { assetImages } });
+      const card = (await w.guest.client.guest.cards()).cards.find((c) => c.business.id === w.a.businessId);
+      expect(card?.programs[0]?.attrs).toEqual({ public: { assetImages } });
+      // staff still see every scope they may read
+      const entity = (await w.ownerA.client.entities.get("program", programId)) as { attrs?: unknown };
+      expect(entity.attrs).toMatchObject({ public: { assetImages }, owner: { note: "secret" } });
+    }));
+});
+
 describe("branded Install link manifest", () => {
   const longName = "Кофейня на Садовой улице";
 

@@ -1414,6 +1414,11 @@ export interface components {
             id: components["schemas"]["Id"];
             active: boolean;
             locationIds?: components["schemas"]["Id"][];
+            /**
+             * @description Attrs of the program; a guest receives only the `public`
+             *     scope (e.g. `assetImages`, docs/protocol.md «Брендинг»).
+             */
+            attrs?: components["schemas"]["Attrs"];
         };
         PublicBusiness: {
             id: components["schemas"]["Id"];
@@ -1619,7 +1624,6 @@ export interface components {
             createdAt: components["schemas"]["Timestamp"];
         };
         ProgramEntity: components["schemas"]["Program"] & {
-            attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
         };
         /** @description Customer as staff see it. */

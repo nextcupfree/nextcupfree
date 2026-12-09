@@ -232,6 +232,13 @@ describe("representative documents", () => {
     expect(validate({ id: "biz_1", name: "Кофейня", branding: true, logoImageId: "img_1" }), JSON.stringify(validate.errors)).toBe(true);
   });
 
+  it("gives a program its attrs, so a guest can read the public scope", () => {
+    const validate = componentValidator("Program");
+    const program = { id: "prg_1", active: true, mechanic: "stamps", counters: { stamps: {} }, rewards: [] };
+    expect(validate({ ...program, attrs: { public: { assetImages: { stampFilled: "img_1" } } } }), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ ...program, attrs: { public: "x" } })).toBe(false);
+  });
+
   it("uploads images as raw PNG, JPEG or WebP bodies", () => {
     const upload = operations.find((o) => o.key === "POST /images")?.op;
     expect(Object.keys(upload?.requestBody?.content ?? {}).sort()).toEqual(["image/jpeg", "image/png", "image/webp"]);
