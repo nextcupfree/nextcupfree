@@ -44,6 +44,7 @@ export function createTestBusiness(app: App, input: S["TestBusinessInput"]): S["
     ...(config.assetPack !== undefined ? { assetPack: config.assetPack } : {}),
     counters: structuredClone(config.counters),
     rewards: structuredClone(config.rewards),
+    ...(config.reminders !== undefined ? { reminders: structuredClone(config.reminders) } : {}),
     active: true,
     attrs: {},
     createdAt: now,

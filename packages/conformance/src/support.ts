@@ -1,6 +1,9 @@
 // Shared helpers: per-actor cookie jars and a seeded world.
 import { type Client, createClient, ProtocolError, Transport } from "@nextcupfree/sdk";
-import type { Broadcast, BroadcastStatus, GuestEvent, ProgramConfig, Query, RegisterEvent, TestBusiness, TestBusinessInput } from "@nextcupfree/sdk";
+import type { Broadcast, BroadcastStatus, GuestEvent, ProgramConfig, Query, RegisterEvent, Schemas, TestBusiness, TestBusinessInput } from "@nextcupfree/sdk";
+
+/** A `kind` of NotificationPayload. */
+export type NotificationKind = Schemas["NotificationPayload"]["kind"];
 
 export const serverUrl = (() => {
   const url = process.env.SERVER_URL;
@@ -248,13 +251,13 @@ export async function makePushReady(guest: Actor, businessId: string) {
 }
 
 /** Notifications of one kind the server would have sent to a Customer, newest first. */
-export async function notificationsOf(customerId: string, kind: "broadcast" | "redemption.confirm" = "broadcast") {
+export async function notificationsOf(customerId: string, kind: NotificationKind = "broadcast") {
   const { items } = await admin.client.testSupport.notifications({ customerId });
   return items.filter((n) => n.payload.kind === kind);
 }
 
 /** Waits until a Customer has `count` notifications of a kind (broadcasts are dispatched in the background). */
-export async function waitForNotifications(customerId: string, count = 1, kind: "broadcast" | "redemption.confirm" = "broadcast", timeoutMs = 5000) {
+export async function waitForNotifications(customerId: string, count = 1, kind: NotificationKind = "broadcast", timeoutMs = 5000) {
   const deadline = performance.now() + timeoutMs;
   for (;;) {
     const items = await notificationsOf(customerId, kind);
@@ -265,7 +268,7 @@ export async function waitForNotifications(customerId: string, count = 1, kind: 
 }
 
 /** Gives the background dispatch time to run, then returns the notifications of a kind. */
-export async function notificationsAfterDispatch(customerId: string, kind: "broadcast" | "redemption.confirm" = "broadcast") {
+export async function notificationsAfterDispatch(customerId: string, kind: NotificationKind = "broadcast") {
   await new Promise((r) => setTimeout(r, 2500));
   return notificationsOf(customerId, kind);
 }

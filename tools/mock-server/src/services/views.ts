@@ -87,8 +87,11 @@ export function program(p: ProgramRec, viewer: Viewer): S["Program"] {
   );
 }
 
+/** Program as staff see it; `reminders` only for the Owner. */
 export function programEntity(p: ProgramRec, viewer: Viewer): S["ProgramEntity"] {
-  return withAttrs({ ...program(p, viewer), createdAt: iso(p.createdAt) }, p.attrs, viewer);
+  const entity: S["ProgramEntity"] = { ...program(p, viewer), createdAt: iso(p.createdAt) };
+  if (viewer === "owner" && p.reminders !== undefined) entity.reminders = structuredClone(p.reminders);
+  return withAttrs(entity, p.attrs, viewer);
 }
 
 export function location(l: LocationRec, viewer: Viewer): S["Location"] {

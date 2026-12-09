@@ -45,7 +45,12 @@ export function mergeGuests(app: App, sourceId: string, targetId: string): void 
     }
     for (const [programId, counters] of Object.entries(c.balances)) {
       const into = (t.balances[programId] ??= {});
-      for (const [counter, value] of Object.entries(counters)) into[counter] = (into[counter] ?? 0) + value;
+      const changed = (t.balanceChangedAt[programId] ??= {});
+      for (const [counter, value] of Object.entries(counters)) {
+        into[counter] = (into[counter] ?? 0) + value;
+        // The merge changes the balance: a Reminder occasion starts again, as on the server.
+        changed[counter] = app.clock.now();
+      }
     }
     if (!t.consent && c.consent) t.consent = c.consent;
     t.lastSeenAt = Math.max(t.lastSeenAt, c.lastSeenAt);

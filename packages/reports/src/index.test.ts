@@ -18,6 +18,20 @@ describe("report definitions", () => {
     expect(reportDefinitions.map((d) => d.id)).toEqual(layout);
   });
 
+  it("counts the Reminders sent in the last 30 days after the subscribers", () => {
+    const d = allDefinitions.find((x) => x.id === "reminders-sent");
+    expect(d?.query).toEqual({
+      dataset: "notifications",
+      measures: ["count"],
+      filters: [
+        { field: "kind", op: "in", value: ["reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack"] },
+        { field: "createdAt", op: "gte", value: "-30d" },
+      ],
+    });
+    expect(d?.view).toEqual({ type: "number", y: "count" });
+    expect(layout.indexOf("reminders-sent")).toBe(layout.indexOf("subscribers") + 1);
+  });
+
   it("gives every ratio a denominator and leaves the time zone to the app", () => {
     for (const d of allDefinitions) {
       if (d.view.type === "ratio") expect(d.denominator, d.id).toBeDefined();

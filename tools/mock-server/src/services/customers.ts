@@ -26,6 +26,7 @@ export function applyOperation(app: App, op: Omit<OperationRec, "id" | "createdA
   const perProgram = (customer.balances[op.programId] ??= {});
   const balance = (perProgram[op.counter] ?? 0) + op.amount;
   perProgram[op.counter] = balance;
+  (customer.balanceChangedAt[op.programId] ??= {})[op.counter] = rec.createdAt;
   app.store.operations.set(rec.id, rec);
   log.info("operation", { id: rec.id, kind: rec.kind, customerId: rec.customerId, counter: rec.counter, amount: rec.amount, balance });
   return { op: rec, balance };
@@ -49,6 +50,7 @@ export function createCustomer(app: App, guestId: string, business: BusinessRec,
     marker: pickMarker(feedMarkers(app, register.id)),
     attrs: {},
     balances: {},
+    balanceChangedAt: {},
     createdAt: now,
     lastSeenAt: now,
   };

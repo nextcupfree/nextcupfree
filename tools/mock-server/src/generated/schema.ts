@@ -650,7 +650,8 @@ export interface paths {
          *     those over `broadcasts.perCustomerPerYear` (rolling 365 days) or the
          *     hard limit `broadcasts.perCustomerPerWeek` (rolling 7 days, all
          *     plans). Quotas count recipients of non-cancelled broadcasts at queue
-         *     time. No Push-ready Customer in the segment → `VALIDATION_FAILED`
+         *     time; the weekly limit also counts Reminders queued in those 7 days
+         *     (see `Reminders`). No Push-ready Customer in the segment → `VALIDATION_FAILED`
          *     (`details.field: segmentId`); all of them over a quota →
          *     `QUOTA_EXCEEDED` (`details.quota`, `details.limit`).
          *
@@ -1074,10 +1075,11 @@ export interface paths {
          *       `counter`, `status` [text], `cost` [number], `staffId`,
          *       `registerId` [id], `requestedAt`, `expiresAt`, `confirmedAt`,
          *       `createdAt` (= `requestedAt`) [time].
-         *     - `notifications` (Service notifications and Broadcast notifications
-         *       sent to Customers of the business): `id`, `kind` [text:
-         *       `redemption.confirm`, `broadcast`], `customerId`, `broadcastId`
-         *       [id], `createdAt` [time].
+         *     - `notifications` (Service notifications, Broadcast notifications and
+         *       Reminders sent to Customers of the business): `id`, `kind` [text:
+         *       `redemption.confirm`, `broadcast`, `reminder.almostThere`,
+         *       `reminder.rewardWaiting`, `reminder.winBack`], `customerId`,
+         *       `broadcastId` [id], `createdAt` [time].
          *     - `entities:x-<kind>`: `id`, `createdAt`, `updatedAt` [time],
          *       `attrs.<scope>.<path>`.
          *
@@ -1144,7 +1146,8 @@ export interface paths {
          * Notifications the server would have sent (test builds only)
          * @description Simulated Web Push; nothing is delivered in test builds. Newest first.
          *     A broadcast notification appears when its recipient is due (quiet
-         *     hours, `scheduledAt`), i.e. after the matching `/_test/clock` move.
+         *     hours, `scheduledAt`), i.e. after the matching `/_test/clock` move; a
+         *     Reminder appears when it is delivered (due occasion, quiet hours).
          */
         get: operations["testListNotifications"];
         put?: never;
@@ -1273,6 +1276,55 @@ export interface components {
                 [key: string]: components["schemas"]["CounterConfig"];
             };
             rewards: components["schemas"]["Reward"][];
+            reminders?: components["schemas"]["Reminders"];
+        };
+        /**
+         * @description Reminders of the Program: advertising notifications the server sends
+         *     by itself. A missing kind is off; no `reminders` or `{}` turns all of
+         *     them off (the default). Owner only, free on every plan; not shown to
+         *     guests and Cashiers.
+         *
+         *     Occasions, for alive Customers of an active Program:
+         *     - for every counter with rewards and balance `b > 0`: `b` ≥ the
+         *       cheapest reward cost → `rewardWaiting`; otherwise, if the next
+         *       reward cost above `b` is `b + 1` → `almostThere`. The occasion time
+         *       is the last change of that balance;
+         *     - `winBack`: the occasion time is the Customer's latest Scan
+         *       (`lastSeenAt`); with several active Programs the smallest
+         *       `afterDays` applies, one `winBack` per Customer and occasion.
+         *
+         *     An occasion is due `afterDays` days after its time and stays fresh
+         *     for 30 more days; stale occasions never send. One Reminder per
+         *     occasion: a new balance change or a new Scan starts a new one. A due
+         *     occasion is queued only if the Customer is Push-ready (Marketing
+         *     consent of this business and a Push subscription), got no other
+         *     Reminder of this business in the last 24 hours and is below
+         *     `broadcasts.perCustomerPerWeek`, which counts Broadcast recipients
+         *     and Reminders queued in the rolling 7 days; otherwise it waits and is
+         *     tried again while fresh. Reminders never count toward
+         *     `broadcasts.perCustomerPerYear`.
+         *
+         *     Delivery follows the Broadcast rules: a time inside quiet hours
+         *     (22:00–09:00 local, the Location of the latest Scan, `Europe/Moscow`
+         *     without one) moves to the next 09:00. At the delivery time the server
+         *     checks again (Customer alive and Push-ready, Program active with this
+         *     rule, the occasion unchanged) and otherwise skips the Reminder. The
+         *     notification kind is `reminder.<kind>`; the server writes the text in
+         *     the Owner's language.
+         */
+        Reminders: {
+            /** @description "One Stamp left": days without a balance change before the Reminder. */
+            almostThere?: {
+                afterDays: number;
+            };
+            /** @description "Reward is waiting": days the balance covers a reward without a change. */
+            rewardWaiting?: {
+                afterDays: number;
+            };
+            /** @description "We miss you": days since the latest Scan. */
+            winBack?: {
+                afterDays: number;
+            };
         };
         Program: components["schemas"]["ProgramConfig"] & {
             id: components["schemas"]["Id"];
@@ -1419,6 +1471,10 @@ export interface components {
              */
             features: string[];
             /**
+             * @description Numeric limits checked by the server. `broadcasts.perCustomerPerWeek`
+             *     (hard limit on every plan) counts Broadcast recipients and Reminders
+             *     queued in the rolling 7 days; `broadcasts.perCustomerPerYear` counts
+             *     Broadcast recipients only.
              * @example {
              *       "locations.max": 1,
              *       "registers.max": 2
@@ -1599,6 +1655,7 @@ export interface components {
                 [key: string]: components["schemas"]["CounterConfig"];
             };
             rewards?: components["schemas"]["Reward"][];
+            reminders?: components["schemas"]["Reminders"];
             active?: boolean;
             locationIds?: components["schemas"]["Id"][];
         };
@@ -1822,7 +1879,7 @@ export interface components {
         /** @description Data of a Web Push message (encrypted by the server, read by the service worker). */
         NotificationPayload: {
             /** @enum {string} */
-            kind: "redemption.confirm" | "broadcast";
+            kind: "redemption.confirm" | "broadcast" | "reminder.almostThere" | "reminder.rewardWaiting" | "reminder.winBack";
             title: string;
             body: string;
             url?: string;

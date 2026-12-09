@@ -15,6 +15,7 @@ import { createRouter } from "./platform/router.ts";
 import { handlers } from "./routes/index.ts";
 import { startDispatcher } from "./services/broadcasts.ts";
 import { startSweeper } from "./services/redemption.ts";
+import { startReminders } from "./services/reminders.ts";
 import { Store } from "./store/store.ts";
 
 const log = logger("app");
@@ -86,6 +87,7 @@ export async function start(config: Config): Promise<Running> {
   app.listening((server.address() as AddressInfo).port);
   const stopSweeper = startSweeper(app);
   const stopDispatcher = startDispatcher(app);
+  const stopReminders = startReminders(app);
   return {
     app,
     server,
@@ -93,6 +95,7 @@ export async function start(config: Config): Promise<Running> {
     close: async () => {
       stopSweeper();
       stopDispatcher();
+      stopReminders();
       app.hub.reset();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));

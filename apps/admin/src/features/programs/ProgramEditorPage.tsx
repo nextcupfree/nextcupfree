@@ -13,6 +13,8 @@ import { mainCounter } from "../../shared/programs.ts";
 import type { Location, ProgramEntity } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
 import { programsMessages } from "./messages.ts";
+import { reminderErrors, reminderField, remindersForm, toReminders, type ReminderKind } from "./reminders.ts";
+import { RemindersSection } from "./RemindersSection.tsx";
 import "./programs.css";
 
 type EditorData = { program: ProgramEntity | undefined; locations: Location[] };
@@ -51,6 +53,7 @@ function ProgramEditor({ program, locations }: EditorData) {
   const [config, setConfig] = useState(() => (program ? m.fromProgramConfig(program) : m.defaultConfig));
   const [active, setActive] = useState(program?.active ?? true);
   const [scope, setScope] = useState<string[] | undefined>(program?.locationIds);
+  const [reminders, setReminders] = useState(() => remindersForm(program?.reminders));
   const [current, setCurrent] = useState(program);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -58,7 +61,7 @@ function ProgramEditor({ program, locations }: EditorData) {
   const [tried, setTried] = useState(false);
 
   // A VALIDATION_FAILED field of the last save, shown until that part of the form changes.
-  const [serverField, setServerField] = useState<{ config?: string; locations?: true } | null>(null);
+  const [serverField, setServerField] = useState<{ config?: string; locations?: true; reminder?: ReminderKind } | null>(null);
   const editConfig = (next: typeof config) => {
     setConfig(next);
     if (serverField?.config) setServerField(null);
@@ -67,10 +70,14 @@ function ProgramEditor({ program, locations }: EditorData) {
     setScope(next);
     if (serverField?.locations) setServerField(null);
   };
+  const editReminders = (next: typeof reminders) => {
+    setReminders(next);
+    if (serverField?.reminder) setServerField(null);
+  };
 
   const errors = m.validateConfig(config);
   const shownErrors: ConfigErrors = serverField?.config && !errors[serverField.config] ? { ...errors, [serverField.config]: "error.server" } : errors;
-  const invalid = Object.keys(errors).length > 0 || (scope !== undefined && scope.length === 0);
+  const invalid = Object.keys(errors).length > 0 || (scope !== undefined && scope.length === 0) || Object.keys(reminderErrors(reminders)).length > 0;
   const preview = m.toProgramConfig(config);
   const previewCounter = mainCounter(preview) ?? "stamps";
 
@@ -79,6 +86,8 @@ function ProgramEditor({ program, locations }: EditorData) {
     const path = protocolCode(cause) === "VALIDATION_FAILED" ? detailString(cause, "field") : undefined;
     if (!path) return null;
     if (path === "locationIds" || path.startsWith("locationIds.")) return { locations: true as const };
+    const reminder = reminderField(path);
+    if (reminder) return { reminder };
     const field = submitted ? m.protocolField(path, submitted) : undefined;
     return field ? { config: field } : null;
   };
@@ -107,13 +116,23 @@ function ProgramEditor({ program, locations }: EditorData) {
     if (invalid) return;
     if (!current) {
       const program = m.toProgramConfig(config);
-      const created = await run("save", () => sdk.entities.create("program", { ...program, active, ...scopeBody(scope) }), program);
+      const rules = toReminders(reminders);
+      const body = { ...program, ...(Object.keys(rules).length > 0 ? { reminders: rules } : {}), active, ...scopeBody(scope) };
+      const created = await run("save", () => sdk.entities.create("program", body), program);
       if (created) void navigate(`/programs/${encodeURIComponent(created.id)}`, { replace: true, state: { saved: true } satisfies EditorNavigationState });
       return;
     }
     const program = m.toProgramConfig(config, current);
     const { mechanic, assetPack, counters, rewards } = program;
-    const patch = { mechanic, ...(assetPack !== undefined ? { assetPack } : {}), counters, rewards, active, ...scopePatch(scope, current.locationIds, locations) };
+    const patch = {
+      mechanic,
+      ...(assetPack !== undefined ? { assetPack } : {}),
+      counters,
+      rewards,
+      reminders: toReminders(reminders),
+      active,
+      ...scopePatch(scope, current.locationIds, locations),
+    };
     const updated = await run("save", () => sdk.entities.update("program", current.id, patch), program);
     if (!updated) return;
     const next = updated as ProgramEntity;
@@ -146,6 +165,7 @@ function ProgramEditor({ program, locations }: EditorData) {
               onChange={editScope}
               error={serverField?.locations ? t("editor.locationsInvalid") : undefined}
             />
+            <RemindersSection value={reminders} onChange={editReminders} refused={serverField?.reminder} />
             <Switch label={t("editor.active")} hint={t("editor.activeHint")} checked={active} onChange={setActive} />
             {tried && invalid ? <Notice tone="warning">{t("editor.invalid")}</Notice> : null}
             {quotaLimit !== undefined ? <Notice tone="warning">{t("editor.quota", { limit: quotaLimit })}</Notice> : error ? <ErrorNotice error={error} /> : null}

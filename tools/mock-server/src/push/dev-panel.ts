@@ -13,7 +13,9 @@ const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
  * a broadcast without a link opens the card of its business (as the guest app's service worker does).
  */
 export function tapUrl(guestAppUrl: string, payload: { kind?: string; url?: string; confirmToken?: string; businessId?: string }): string {
-  const fallback = payload.kind === "broadcast" && payload.businessId ? `/cards/${encodeURIComponent(payload.businessId)}` : "/";
+  // A Broadcast without a link and a Reminder open the card of their business, like the service worker.
+  const toCard = payload.kind === "broadcast" || payload.kind?.startsWith("reminder.") === true;
+  const fallback = toCard && payload.businessId ? `/cards/${encodeURIComponent(payload.businessId)}` : "/";
   const url = new URL(payload.url ?? fallback, `${guestAppUrl}/`);
   if (payload.confirmToken) url.searchParams.set("confirmToken", payload.confirmToken);
   return url.toString();

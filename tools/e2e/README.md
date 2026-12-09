@@ -48,6 +48,7 @@ Test data comes from the mock's test support (`/_test/*`) through `@nextcupfree/
 | `guest-code.spec.ts` | Guest code entered by hand; unknown code |
 | `card-recovery.spec.ts` | link a recovery email, restore the card on a new device |
 | `broadcast.spec.ts` | the Owner writes and sends a broadcast to all customers at noon Moscow time; the guest taps it and lands on the card |
+| `reminders.spec.ts` | the Owner turns "Reward is waiting" on; a day later the guest with a full card gets the Reminder, taps it and lands on the card; Statistics counts it |
 | `reports.spec.ts` | after a scan and an Accrual the Statistics page shows customers, subscribers, visits, Stamps, busiest days and the guest among top guests |
 | `guest-card-extras.spec.ts` | the Owner sets the promo banner and review link; the guest sees the banner, gets the review prompt after an Accrual, closes it and is not asked again |
 

@@ -57,6 +57,7 @@ export type ProgramRec = {
   assetPack?: string;
   counters: Record<string, S["CounterConfig"]>;
   rewards: S["Reward"][];
+  reminders?: S["Reminders"];
   active: boolean;
   locationIds?: string[];
   attrs: Attrs;
@@ -74,6 +75,8 @@ export type CustomerRec = {
   consent?: { textVersion: string; at: number };
   /** `{ [programId]: { [counter]: balance } }`; only counters with operations. */
   balances: Record<string, Record<string, number>>;
+  /** `{ [programId]: { [counter]: time of the last balance change } }` (Reminder occasions). */
+  balanceChangedAt: Record<string, Record<string, number>>;
   createdAt: number;
   lastSeenAt: number;
 };
@@ -148,6 +151,20 @@ export type BroadcastRecipientRec = {
   dueAt: number;
   state: RecipientState;
 };
+/** A Reminder found for an occasion; counted against the weekly limit unless skipped. */
+export type ReminderRec = {
+  id: string;
+  businessId: string;
+  customerId: string;
+  programId: string;
+  /** Empty for `winBack`. */
+  counter: string;
+  kind: `reminder.${keyof S["Reminders"]}`;
+  occasionAt: number;
+  queuedAt: number;
+  dueAt: number;
+  state: "pending" | "dispatched" | "skipped";
+};
 export type CustomRec = { id: string; businessId: string; kind: string; attrs: Attrs; createdAt: number; updatedAt: number };
 export type EntitySchemaRec = { businessId: string; kind: string; scopes: Partial<Record<Scope, Record<string, unknown>>>; updatedAt: number };
 export type SessionRec = { token: string; staffId: string; createdAt: number };
@@ -185,6 +202,8 @@ export class Store {
   broadcasts = new Map<string, BroadcastRec>();
   /** By `${broadcastId}:${customerId}`. */
   broadcastRecipients = new Map<string, BroadcastRecipientRec>();
+  /** By `${customerId}:${programId}:${counter}:${kind}:${occasionAt}` (one Reminder per occasion). */
+  reminders = new Map<string, ReminderRec>();
   custom = new Map<string, CustomRec>();
   /** By `${businessId}:${kind}`. */
   entitySchemas = new Map<string, EntitySchemaRec>();

@@ -1,0 +1,17 @@
+{
+  "id": "reminders-sent",
+  "title": { "ru": "Напоминания за 30 дней", "en": "Reminders in 30 days" },
+  "description": {
+    "ru": "Сколько напоминаний сервер отправил гостям: «Осталась 1 отметка», «Награда ждёт», «Скучаем по вам»",
+    "en": "How many Reminders the server sent to guests: “One stamp left”, “Reward is waiting”, “We miss you”"
+  },
+  "query": {
+    "dataset": "notifications",
+    "measures": ["count"],
+    "filters": [
+      { "field": "kind", "op": "in", "value": ["reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack"] },
+      { "field": "createdAt", "op": "gte", "value": "-30d" }
+    ]
+  },
+  "view": { "type": "number", "y": "count" }
+}
