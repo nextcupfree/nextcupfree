@@ -13,6 +13,7 @@ const read = (p: string) => readFileSync(root(p), "utf8");
 type Schema = Record<string, unknown>;
 type Operation = {
   operationId?: string;
+  requestBody?: { required?: boolean; content?: Record<string, { schema?: Schema }> };
   tags?: string[];
   parameters?: { $ref?: string; name?: string; in?: string }[];
   responses?: Record<string, { $ref?: string; content?: Record<string, { schema?: Schema }> }>;
@@ -93,6 +94,9 @@ const expected: Record<string, string> = {
   // Reports
   "POST /query": "runQuery",
   "POST /export": "runExport",
+  // Images
+  "POST /images": "uploadImage",
+  "GET /images/{imageId}": "getImage",
   // Test-support extension
   "POST /_test/reset": "testReset",
   "POST /_test/businesses": "testCreateBusiness",
@@ -214,6 +218,39 @@ describe("representative documents", () => {
     const validate = componentValidator("ExportInput");
     const input = jsonBlockAfter("### Выгрузка");
     expect(validate(input), JSON.stringify(validate.errors)).toBe(true);
+  });
+
+  it("validates the image example of docs/protocol.md against Image", () => {
+    const validate = componentValidator("Image");
+    const image = jsonBlockAfter("### Картинки");
+    expect(validate(image), JSON.stringify(validate.errors)).toBe(true);
+  });
+
+  it("requires the branding flag in the guest view of a business", () => {
+    const validate = componentValidator("PublicBusiness");
+    expect(validate({ id: "biz_1", name: "Кофейня" })).toBe(false);
+    expect(validate({ id: "biz_1", name: "Кофейня", branding: true, logoImageId: "img_1" }), JSON.stringify(validate.errors)).toBe(true);
+  });
+
+  it("uploads images as raw PNG, JPEG or WebP bodies", () => {
+    const upload = operations.find((o) => o.key === "POST /images")?.op;
+    expect(Object.keys(upload?.requestBody?.content ?? {}).sort()).toEqual(["image/jpeg", "image/png", "image/webp"]);
+    const get = operations.find((o) => o.key === "GET /images/{imageId}")?.op;
+    expect(Object.keys(get?.responses?.["200"]?.content ?? {}).sort()).toEqual(["image/jpeg", "image/png", "image/webp"]);
+  });
+
+  it("lets the logo be cleared with null", () => {
+    const validate = componentValidator("BusinessPatch");
+    expect(validate({ logoImageId: null }), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ logoImageId: "img_1" }), JSON.stringify(validate.errors)).toBe(true);
+  });
+
+  it("takes an optional business for an Install link", () => {
+    const op = operations.find((o) => o.key === "POST /guest/install-links")?.op;
+    expect(op?.requestBody?.required ?? false).toBe(false);
+    const validate = componentValidator("InstallLinkInput");
+    expect(validate({ businessId: "biz_1" }), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ other: 1 })).toBe(false);
   });
 
   it("validates the report definition example against report-definition.schema.json", () => {

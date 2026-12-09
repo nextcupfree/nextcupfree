@@ -38,6 +38,8 @@ tags:
     description: Core commands that change counters, redemptions, staff and broadcasts.
   - name: reports
     description: Report query language and export (Owner).
+  - name: images
+    description: Images of a business (logo, custom images), uploaded by the Owner and served to everyone.
   - name: test-support
     description: Test builds only. Never available in production.
 paths:
@@ -325,8 +327,9 @@ paths:
       description: |
         Staff only, own business. Read rights follow the role: Cashier sees
         registers and customers of their locations, programs, locations;
-        Owner sees everything. `operation` and `redemption` are read-only
-        kinds. Attrs are returned only in scopes the caller may read.
+        Owner sees everything (`segment`, `broadcast` and `image` are
+        Owner-only). `operation`, `redemption` and `image` are read-only
+        kinds (images are created with `POST /images`). Attrs are returned only in scopes the caller may read.
       security:
         - staffSession: []
       parameters:
@@ -460,7 +463,8 @@ paths:
         history they are deleted, otherwise archived), `program` (deactivated;
         balances and the operation log are kept), `segment`, `broadcast` in
         `draft`, `staff` (a Cashier; the Owner cannot delete themselves) and
-        `x-*`. Customers are deleted only by the guest (`DELETE /guest`).
+        `x-*`, `image` (a logo that uses it is cleared). Customers are deleted
+        only by the guest (`DELETE /guest`).
       security:
         - staffSession: []
       parameters:
@@ -1263,6 +1267,21 @@ paths:
         - guestDevice: []
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        description: |
+          `businessId`: the card the guest installs from. When the device has
+          a live Customer there and the business has the plan feature
+          `branding`, the manifest carries the business name (`name`; the
+          first 12 characters as `short_name`) and its logo as the icon (only
+          a square logo of at least 192 px; otherwise the service icons).
+          Otherwise, also for an unknown or foreign business, it is the
+          service manifest. The choice is made when the link is created and a
+          replay keeps it.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstallLinkInput"
       responses:
         "200":
           description: Manifest URL to put into `<link rel="manifest">` before the guest installs the app.
@@ -1810,6 +1829,109 @@ paths:
           $ref: "#/components/responses/ForbiddenOrNotInPlan"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /images:
+    post:
+      tags: [images]
+      operationId: uploadImage
+      summary: Upload an image of the business
+      description: |
+        Owner only (a Cashier gets `FORBIDDEN`), then plan feature `branding`
+        (`FEATURE_NOT_IN_PLAN`, `details.feature: "branding"`), then quota
+        `images.max` (stored images of the business; `QUOTA_EXCEEDED`), then
+        the content. The body is the image itself; `Content-Type` names its
+        format. The server checks the bytes, never re-encodes them and refuses
+        with `VALIDATION_FAILED`, `details.field: "image"` and
+        `details.reason`:
+
+        - `empty`: no bytes;
+        - `tooLarge`: more than 262144 bytes (the server stops reading there);
+        - `type`: the bytes are not PNG, JPEG or WebP, or not the declared format;
+        - `dimensions`: width or height is 0 or more than 1024 pixels.
+
+        The image becomes an entity of kind `image` (listed and deleted
+        through `/entities/image`).
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The stored image.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Image"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrNotInPlan"
+        "422":
+          $ref: "#/components/responses/QuotaExceeded"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /images/{imageId}:
+    get:
+      tags: [images]
+      operationId: getImage
+      summary: The bytes of an image
+      description: |
+        Public: images are shown to guests, like `attrs.public`. Served
+        whatever the plan of the business; frontends decide from
+        `PublicBusiness.branding` whether to show them. The content of an id
+        never changes.
+      security: []
+      parameters:
+        - name: imageId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: |
+            The stored bytes with the stored `Content-Type`,
+            `Cache-Control: public, max-age=31536000, immutable`,
+            `X-Content-Type-Options: nosniff`,
+            `Content-Security-Policy: default-src 'none'; sandbox` and
+            `Cross-Origin-Resource-Policy: same-origin`.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /_test/notifications:
     get:
       tags: [test-support]
@@ -2261,12 +2383,19 @@ components:
                 $ref: "#/components/schemas/Id"
     PublicBusiness:
       type: object
-      required: [id, name]
+      required: [id, name, branding]
       properties:
         id:
           $ref: "#/components/schemas/Id"
         name:
           type: string
+        branding:
+          type: boolean
+          description: |
+            The plan has the feature `branding`. Without it the guest app
+            shows neither the logo nor the brand color nor custom images.
+        logoImageId:
+          $ref: "#/components/schemas/Id"
         attrs:
           $ref: "#/components/schemas/Attrs"
     Balances:
@@ -2495,7 +2624,7 @@ components:
           type: integer
     EntityKind:
       type: string
-      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|x-[a-z][a-z0-9-]{0,31})$"
+      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|x-[a-z][a-z0-9-]{0,31})$"
       example: location
     Plan:
       type: object
@@ -2512,7 +2641,9 @@ components:
             segment with filters), `broadcasts.scheduled` (send with
             `scheduledAt`), `reports.builder` (report builder screen of the
             admin; `/query` itself is available on every plan), `export`
-            (`/export`).
+            (`/export`), `branding` (upload images, set the logo; the guest
+            app shows the logo, brand color and custom images and hides the
+            service mark).
           items:
             type: string
           example: [broadcasts.segments, broadcasts.scheduled]
@@ -2522,7 +2653,7 @@ components:
             Numeric limits checked by the server. `broadcasts.perCustomerPerWeek`
             (hard limit on every plan) counts Broadcast recipients and Reminders
             queued in the rolling 7 days; `broadcasts.perCustomerPerYear` counts
-            Broadcast recipients only.
+            Broadcast recipients only; `images.max` counts stored images.
           additionalProperties:
             type: integer
           example:
@@ -2538,6 +2669,8 @@ components:
           type: string
         plan:
           $ref: "#/components/schemas/Plan"
+        logoImageId:
+          $ref: "#/components/schemas/Id"
         attrs:
           $ref: "#/components/schemas/Attrs"
         createdAt:
@@ -2678,6 +2811,28 @@ components:
           $ref: "#/components/schemas/Attrs"
         createdAt:
           $ref: "#/components/schemas/Timestamp"
+    Image:
+      type: object
+      required: [id, contentType, bytes, width, height, url, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        contentType:
+          type: string
+          enum: [image/png, image/jpeg, image/webp]
+        bytes:
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+        url:
+          type: string
+          description: Same-site path `/api/v1/images/<id>`.
+        attrs:
+          $ref: "#/components/schemas/Attrs"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
     CustomEntity:
       type: object
       required: [id, attrs, createdAt]
@@ -2704,6 +2859,7 @@ components:
         - $ref: "#/components/schemas/Broadcast"
         - $ref: "#/components/schemas/Operation"
         - $ref: "#/components/schemas/Redemption"
+        - $ref: "#/components/schemas/Image"
         - $ref: "#/components/schemas/CustomEntity"
     EntityPage:
       type: object
@@ -2826,11 +2982,18 @@ components:
     BusinessPatch:
       type: object
       additionalProperties: false
+      description: |
+        `logoImageId`: an image of the same business (otherwise
+        `VALIDATION_FAILED`, `details.field: "logoImageId"`); setting it needs
+        the plan feature `branding`, `null` clears it on any plan.
       properties:
         name:
           type: string
           minLength: 1
           maxLength: 120
+        logoImageId:
+          type: string
+          nullable: true
     LocationPatch:
       type: object
       additionalProperties: false
@@ -3298,6 +3461,12 @@ components:
           minLength: 1
           maxLength: 64
           description: Version of the consent text shown to the guest; the server stores it with the time.
+    InstallLinkInput:
+      type: object
+      additionalProperties: false
+      properties:
+        businessId:
+          $ref: "#/components/schemas/Id"
     InstallLink:
       type: object
       required: [manifestUrl, expiresAt]
