@@ -1,0 +1,13 @@
+{
+  "id": "guests-by-location",
+  "title": { "ru": "Гости по точкам", "en": "Guests by location" },
+  "description": { "ru": "Разные гости в каждой точке за 30 дней", "en": "Distinct guests at each location, last 30 days" },
+  "query": {
+    "dataset": "scans",
+    "measures": ["countDistinct:customerId"],
+    "dimensions": ["locationId"],
+    "filters": [{ "field": "createdAt", "op": "gte", "value": "-30d" }]
+  },
+  "view": { "type": "bar", "x": "locationId", "y": "countDistinct:customerId" },
+  "requiresFeature": "reports.builder"
+}

@@ -5,6 +5,10 @@ import type { Business } from "./types.ts";
 export const broadcastSegments = "broadcasts.segments";
 /** Broadcasts may have a `scheduledAt`. */
 export const broadcastScheduled = "broadcasts.scheduled";
+/** The report builder, Saved reports and the paid breakdowns of Statistics. */
+export const reportsBuilder = "reports.builder";
+/** `POST /export`: report rows as a file. */
+export const exportFeature = "export";
 
 export function hasFeature(business: Pick<Business, "plan">, feature: string): boolean {
   return business.plan.features.includes(feature);

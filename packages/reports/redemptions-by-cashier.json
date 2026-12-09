@@ -1,0 +1,16 @@
+{
+  "id": "redemptions-by-cashier",
+  "title": { "ru": "Награды по кассирам", "en": "Rewards by cashier" },
+  "description": { "ru": "Подтверждённые списания за 30 дней", "en": "Confirmed redemptions, last 30 days" },
+  "query": {
+    "dataset": "redemptions",
+    "measures": ["count"],
+    "dimensions": ["staffId"],
+    "filters": [
+      { "field": "status", "op": "eq", "value": "confirmed" },
+      { "field": "createdAt", "op": "gte", "value": "-30d" }
+    ]
+  },
+  "view": { "type": "bar", "x": "staffId", "y": "count" },
+  "requiresFeature": "reports.builder"
+}

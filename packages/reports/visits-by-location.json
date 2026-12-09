@@ -1,0 +1,13 @@
+{
+  "id": "visits-by-location",
+  "title": { "ru": "Визиты по точкам", "en": "Visits by location" },
+  "description": { "ru": "Сканы карт в каждой точке за 30 дней", "en": "Card scans at each location, last 30 days" },
+  "query": {
+    "dataset": "scans",
+    "measures": ["count"],
+    "dimensions": ["locationId"],
+    "filters": [{ "field": "createdAt", "op": "gte", "value": "-30d" }]
+  },
+  "view": { "type": "bar", "x": "locationId", "y": "count" },
+  "requiresFeature": "reports.builder"
+}

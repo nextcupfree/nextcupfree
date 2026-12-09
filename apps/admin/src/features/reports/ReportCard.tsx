@@ -9,6 +9,7 @@ import { BarChart } from "./charts/BarChart.tsx";
 import { DataTable } from "./charts/DataTable.tsx";
 import { LineChart } from "./charts/LineChart.tsx";
 import { reportsMessages } from "./messages.ts";
+import { categoryLabel, nameKindOf, type Names } from "./names.ts";
 import { NumberTile, RatioTile } from "./NumberTile.tsx";
 import { runReport, type ReportData } from "./run-report.ts";
 import { TopGuests } from "./TopGuests.tsx";
@@ -17,9 +18,13 @@ export type ReportCardProps = {
   definition: ReportDefinition;
   timeZone: string;
   features: readonly string[];
+  /** Names of Location, Register, Staff and Program ids on the x axis. */
+  names?: Names;
 };
 
-export function ReportCard({ definition, timeZone, features }: ReportCardProps) {
+const noNames: Names = {};
+
+export function ReportCard({ definition, timeZone, features, names = noNames }: ReportCardProps) {
   const t = useT(reportsMessages);
   const { locale } = useLocale();
   const sdk = useSdk();
@@ -32,7 +37,7 @@ export function ReportCard({ definition, timeZone, features }: ReportCardProps) 
   else if (state.status === "error") body = <ErrorNotice error={state.error} onRetry={reload} />;
   else if (state.data.state === "locked") body = <p className="ncf-muted">🔒 {t("reports.locked")}</p>;
   else if (state.data.state === "ratio") body = <RatioTile {...state.data} />;
-  else body = <ReportBody definition={definition} data={state.data.data} timeZone={timeZone} />;
+  else body = <ReportBody definition={definition} data={state.data.data} timeZone={timeZone} names={names} />;
 
   return (
     <Card>
@@ -45,7 +50,11 @@ export function ReportCard({ definition, timeZone, features }: ReportCardProps) 
   );
 }
 
-function ReportBody({ definition, data, timeZone }: { definition: ReportDefinition; data: ReportData; timeZone: string }) {
+type ReportBodyProps = { definition: ReportDefinition; data: ReportData; timeZone: string; names: Names };
+
+const headerOfKind = { location: "reports.location", register: "reports.register", staff: "reports.cashier", program: "reports.program" } as const;
+
+export function ReportBody({ definition, data, timeZone, names }: ReportBodyProps) {
   const t = useT(reportsMessages);
   const { locale } = useLocale();
   const { formatNumber, formatDate } = useFormatters();
@@ -67,7 +76,10 @@ function ReportBody({ definition, data, timeZone }: { definition: ReportDefiniti
     return <TopGuests rows={data.rows.map((row) => ({ customerId: String(row[xAt]), visits: value(row) ?? 0 }))} />;
   }
 
+  const labels = { none: "—", noLocation: t("reports.noLocation"), noCashier: t("reports.noCashier"), deleted: t("reports.deleted") };
   const label = (v: unknown): string => {
+    const named = categoryLabel(names, xColumn?.name, v, labels);
+    if (named !== undefined) return named;
     if (xColumn?.type === "weekday") return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(Date.UTC(2024, 0, Number(v)));
     if (xColumn?.type !== "time" || typeof v !== "string") return v === null || v === undefined ? "—" : String(v);
     switch (definition.query.timeGrain) {
@@ -83,7 +95,8 @@ function ReportBody({ definition, data, timeZone }: { definition: ReportDefiniti
   };
   const values = data.rows.map((row) => value(row) ?? 0);
   const rows = data.rows.map((row) => ({ label: label(row[xAt]), value: formatNumber(value(row) ?? 0) }));
-  const xHeader = xColumn?.type === "weekday" ? t("reports.weekday") : t("reports.period");
+  const kind = nameKindOf(xColumn?.name);
+  const xHeader = kind ? t(headerOfKind[kind]) : xColumn?.type === "weekday" ? t("reports.weekday") : t("reports.period");
   const columns = [xHeader, definition.title[locale]] as const;
   return (
     <>

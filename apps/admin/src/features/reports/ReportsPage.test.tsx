@@ -8,9 +8,11 @@ import {
   fakeServer,
   filterOf,
   location,
+  owner,
   ownerSession,
   renderApp,
   renderWithProviders,
+  sessionWithFeatures,
   type Handler,
   type ServerCall,
 } from "../../test-utils.tsx";
@@ -21,6 +23,11 @@ type Body = { dataset: string; dimensions?: string[]; filters?: { field: string;
 const count = [{ name: "count", type: "number" }];
 const byTime = (name = "count") => [
   { name: "createdAt", type: "time" },
+  { name, type: "number" },
+];
+
+const byId = (field: string, name = "count") => [
+  { name: field, type: "string" },
   { name, type: "number" },
 ];
 
@@ -56,13 +63,18 @@ function answer(call: ServerCall) {
             ["cus_gone", 2],
           ],
         );
+      if (q.dimensions?.[0] === "locationId") return result(byId("locationId"), [["loc_2", 8], ["loc_1", 5], [null, 1]]);
       if (since === "-30d") return result(byTime(), [["2026-12-07T21:00:00Z", 3]]);
       return result(byTime(), [
         ["2026-12-06T21:00:00Z", 2],
         ["2026-12-13T21:00:00Z", 5],
       ]);
     case "operations":
+      if (q.dimensions?.[0] === "staffId") return result(byId("staffId", "sum:amount"), [["stf_owner", 30], ["stf_2", 12]]);
       return result(byTime("sum:amount"), []);
+    case "redemptions":
+      if (q.dimensions?.[0] === "staffId") return result(byId("staffId"), [["stf_owner", 2]]);
+      return result(byTime(), [["2026-11-30T00:00:00Z", 1]]);
     default:
       return result(byTime(), [["2026-11-30T00:00:00Z", 1]]);
   }
@@ -70,8 +82,9 @@ function answer(call: ServerCall) {
 
 function server(extra: Record<string, Handler> = {}) {
   return fakeServer({
-    "GET /entities/location": () => ({ body: { items: [location(), location({ id: "loc_2", timezone: "Europe/Moscow" })] } }),
+    "GET /entities/location": () => ({ body: { items: [location(), location({ id: "loc_2", name: "Тверская, 7", timezone: "Europe/Moscow" })] } }),
     "GET /entities/customer": () => ({ body: { items: [customerEntity(), customerEntity({ id: "cus_2", marker: "🐻 12" })] } }),
+    "GET /entities/staff": () => ({ body: { items: [owner(), owner({ id: "stf_2", role: "cashier", displayName: "Вера" })] } }),
     "POST /query": answer,
     ...extra,
   });
@@ -79,8 +92,10 @@ function server(extra: Record<string, Handler> = {}) {
 
 const card = (name: string) => screen.getByRole("region", { name });
 
-async function openPage(s = server()) {
-  const view = renderApp({ route: "/reports", session: ownerSession(), server: s });
+const paid = sessionWithFeatures(["reports.builder"]);
+
+async function openPage(s = server(), session = ownerSession()) {
+  const view = renderApp({ route: "/reports", session, server: s });
   await screen.findByRole("heading", { level: 1, name: "Statistics" });
   await waitFor(() => expect(screen.queryAllByRole("status")).toHaveLength(0));
   return view;
@@ -102,11 +117,44 @@ describe("ReportsPage", () => {
       "Stamps given",
       "Rewards redeemed",
       "Busiest days",
+      "Visits by location",
+      "Guests by location",
+      "Stamps by cashier",
+      "Rewards by cashier",
       "Top guests",
     ]);
     const queries = s.find("POST /query");
     expect(queries).toHaveLength(15);
     expect(queries.every((c) => (c.body as Body).timeZone === "Europe/Moscow")).toBe(true);
+  });
+
+  it("locks the breakdowns on the free plan and runs nothing for them", async () => {
+    const s = server();
+    await openPage(s);
+    for (const name of ["Visits by location", "Guests by location", "Stamps by cashier", "Rewards by cashier"]) {
+      expect(within(card(name)).getByText(/Available on a paid plan/)).toBeTruthy();
+    }
+    const dims = s.find("POST /query").map((c) => (c.body as Body).dimensions?.[0]);
+    expect(dims).not.toContain("locationId");
+    expect(dims).not.toContain("staffId");
+    expect(s.find("GET /entities/staff")).toHaveLength(0);
+    expect(screen.getByRole("link", { name: /Report builder/ }).textContent).toContain("🔒");
+  });
+
+  it("labels the breakdowns with Location and Staff names", async () => {
+    const s = server();
+    await openPage(s, paid);
+    const rows = (name: string) =>
+      within(within(card(name)).getByRole("table"))
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => r.textContent);
+    expect(rows("Visits by location")).toEqual(["Тверская, 7" + "8", "Ленина, 1" + "5", "No location" + "1"]);
+    expect(rows("Stamps by cashier")).toEqual(["Анна30", "Вера12"]);
+    expect(rows("Rewards by cashier")).toEqual(["Анна2"]);
+    expect(s.find("GET /entities/staff")).toHaveLength(1);
+    expect(s.find("GET /entities/location")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /Report builder/ }).textContent).not.toContain("🔒");
   });
 
   it("shows numbers and ratios", async () => {
