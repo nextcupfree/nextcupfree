@@ -31,6 +31,8 @@ export type Reply = {
   contentType?: string;
   headers?: Record<string, string>;
   cookies?: string[];
+  /** Builds the answer to an Idempotency-Key replay instead of the stored one (e.g. new one-time tokens). */
+  replay?: () => Reply;
 };
 
 /** A streaming response (SSE): the handler writes to the raw response itself. */

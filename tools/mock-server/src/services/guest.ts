@@ -8,6 +8,7 @@ import { logger } from "../platform/log.ts";
 import type { Attrs, CustomerRec, S } from "../store/store.ts";
 import { type GuestCaller, registerFor, type StaffCaller } from "./access.ts";
 import { patchScope } from "./attrs.ts";
+import { forgetClaims } from "./card-imports.ts";
 import { createCustomer, publishToGuest, publishToRegisters, recentRegisters } from "./customers.ts";
 import { issueToken, peekToken } from "./tokens.ts";
 import { cards, feedScan, guestCustomer, isPushReady, staffCustomer } from "./views.ts";
@@ -95,6 +96,7 @@ function dropCustomer(app: App, customer: CustomerRec): void {
 export function deleteGuest(app: App, caller: GuestCaller): void {
   const guestId = caller.guest.id;
   const customers = app.store.customersOfGuest(guestId);
+  forgetClaims(app, new Set(customers.map((c) => c.id)));
   for (const c of customers) dropCustomer(app, c);
   for (const d of app.store.devicesOfGuest(guestId)) app.store.devices.delete(d.token);
   app.store.guests.delete(guestId);

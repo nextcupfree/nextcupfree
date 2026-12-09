@@ -58,6 +58,7 @@ const expected: Record<string, string> = {
   "POST /guest/recovery/email": "guestRecoveryEmailRequest",
   "POST /guest/recovery/email/verify": "guestRecoveryEmailVerify",
   "DELETE /guest": "deleteGuest",
+  "POST /guest/card-imports/claim": "claimCardImport",
   // Staff sign-in
   "POST /auth/sign-up": "authSignUp",
   "POST /auth/email-link": "authEmailLink",
@@ -92,6 +93,8 @@ const expected: Record<string, string> = {
   "POST /commands/staff.invite": "staffInvite",
   "POST /commands/broadcast.send": "broadcastSend",
   "POST /commands/trial.start": "startTrial",
+  "POST /commands/cardImport.create": "cardImportCreate",
+  "POST /commands/cardImport.link": "cardImportLink",
   // Reports
   "POST /query": "runQuery",
   "POST /export": "runExport",
@@ -259,6 +262,33 @@ describe("representative documents", () => {
     const validate = componentValidator("InstallLinkInput");
     expect(validate({ businessId: "biz_1" }), JSON.stringify(validate.errors)).toBe(true);
     expect(validate({ other: 1 })).toBe(false);
+  });
+
+  it("validates the card import example of docs/protocol.md against CardImportLink", () => {
+    const validate = componentValidator("CardImportLink");
+    const example = jsonBlockAfter("## Перенос карт");
+    expect(validate(example), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ ...(example as object), status: "lost" })).toBe(false);
+  });
+
+  it("validates the card import command example against CardImportInput", () => {
+    const validate = componentValidator("CardImportInput");
+    const input = jsonBlockAfter("### Загрузка строк");
+    expect(validate(input), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ programId: "prg_1", counter: "stamps", rows: [{ amount: 1, extra: 1 }] })).toBe(false);
+  });
+
+  it("gives a claim its business and the cards of the guest", () => {
+    const validate = componentValidator("CardImportClaim");
+    expect(validate({ businessId: "biz_1", cards: [] }), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ cards: [] })).toBe(false);
+  });
+
+  it("knows the operation kind import and the entity kind card-import", () => {
+    const kinds = (spec.components.schemas["Operation"]?.["properties"] as Record<string, Schema>)["kind"]?.["enum"];
+    expect(kinds).toContain("import");
+    const pattern = new RegExp(String(spec.components.schemas["EntityKind"]?.["pattern"]));
+    expect(pattern.test("card-import")).toBe(true);
   });
 
   it("validates the report definition example against report-definition.schema.json", () => {

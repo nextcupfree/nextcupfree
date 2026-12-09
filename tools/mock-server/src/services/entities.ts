@@ -11,6 +11,7 @@ import type { Attrs, BusinessRec, S, StaffRec } from "../store/store.ts";
 import { cashierSeesCustomer, type StaffCaller, worksIn } from "./access.ts";
 import { initialAttrs } from "./attrs.ts";
 import { cancelRecipients } from "./broadcasts.ts";
+import { cardImportsOf, deleteCardImport } from "./card-imports.ts";
 import { imagesOf, removeImage } from "./images.ts";
 import * as views from "./views.ts";
 
@@ -110,6 +111,15 @@ const kinds: Record<string, Kind> = {
     cashierReads: () => false,
     hasAttrs: true,
     remove: (app, _c, rec) => removeImage(app, rec.id),
+  },
+
+  "card-import": {
+    all: (app, businessId) => cardImportsOf(app, businessId),
+    view: (app, rec) => views.cardImport(app.store.cardImports.get(rec.id) ?? (rec as never), app.clock.now()),
+    cashierList: false,
+    cashierReads: () => false,
+    hasAttrs: false,
+    remove: (app, _c, rec) => deleteCardImport(app, rec.id),
   },
 
   location: {

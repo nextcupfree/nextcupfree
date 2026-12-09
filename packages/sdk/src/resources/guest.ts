@@ -27,6 +27,9 @@ export function guest(ctx: Context) {
     /** Claim an Install link from the installed app: binds this device to the same guest. */
     claimInstall: (input: Body<"claimInstall">): Promise<Ok<"claimInstall">> =>
       t.request("POST", "/guest/claim-install", { body: input }),
+    /** Take a Card import with the token of its Claim link; returns its business and every card of the guest. */
+    claimCardImport: (input: Body<"claimCardImport">): Promise<Ok<"claimCardImport">> =>
+      t.request("POST", "/guest/card-imports/claim", { body: input }),
     /** Redemption confirmation with the one-time token from the notification. */
     confirmRedemption: (redemptionId: string, input: Body<"confirmRedemption">): Promise<Ok<"confirmRedemption">> =>
       t.request("POST", `/guest/redemptions/${enc(redemptionId)}/confirm`, { body: input }),

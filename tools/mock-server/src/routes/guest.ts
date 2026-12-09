@@ -8,6 +8,7 @@ import { guestOf, maybeDevice, maybeGuest } from "../services/access.ts";
 import { deleteGuest, guestCode, patchClientAttrs, subscribePush, withdrawConsent } from "../services/guest.ts";
 import { authenticationOptions, passkeyView, registrationOptions, verifyAuthentication, verifyRegistration } from "../services/passkeys.ts";
 import { attachDevice, claimInstall, createInstallLink, installManifest, recoveryInfo, requestRecoveryEmail, verifyRecoveryEmail } from "../services/recovery.ts";
+import { claimCardImport } from "../services/card-imports.ts";
 import { confirm } from "../services/redemption.ts";
 import { guestScan } from "../services/scan.ts";
 import { cards } from "../services/views.ts";
@@ -34,6 +35,7 @@ export const guestHandlers: Handlers = {
     const r = claimInstall(ctx.app, maybeDevice(ctx), (ctx.body as S["TokenInput"]).token, ctx.secure);
     return { status: 200, body: r.cards, cookies: [r.cookie] };
   },
+  claimCardImport: (ctx) => claimCardImport(ctx.app, maybeDevice(ctx), (ctx.body as S["TokenInput"]).token, ctx.secure),
   confirmRedemption: (ctx) => ok(confirm(ctx.app, guestOf(ctx), ctx.params["redemptionId"] ?? "", (ctx.body as S["TokenInput"]).token)),
   getGuestCode: (ctx) => ok(guestCode(ctx.app, guestOf(ctx))),
   patchGuestCustomerAttrs: (ctx) =>

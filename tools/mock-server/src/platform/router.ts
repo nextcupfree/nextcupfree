@@ -96,8 +96,9 @@ export function createRouter(app: App, handlers: Handlers, extra?: Extra) {
         hash = requestHash({ params: matched.params, body: rawHash ?? body });
         const stored = app.idempotency.lookup(scope, hash, app.clock.now());
         if (stored) {
-          send(res, stored);
-          log.info("replayed", { operationId, status: stored.status, requestId });
+          const reply = stored.replay?.() ?? stored;
+          send(res, reply);
+          log.info("replayed", { operationId, status: reply.status, rebuilt: stored.replay !== undefined, requestId });
           return;
         }
       }

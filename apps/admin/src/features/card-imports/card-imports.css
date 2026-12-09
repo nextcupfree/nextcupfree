@@ -1,0 +1,16 @@
+.ncf-card-imports__scroll {
+  max-height: 28rem;
+  overflow: auto;
+}
+
+.ncf-card-imports__bad td:last-child {
+  color: var(--ncf-color-danger);
+}
+
+.ncf-card-imports__link {
+  flex: 1 1 20rem;
+}
+
+.ncf-card-imports__dialog {
+  max-width: 32rem;
+}

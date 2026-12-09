@@ -327,9 +327,12 @@ paths:
       description: |
         Staff only, own business. Read rights follow the role: Cashier sees
         registers and customers of their locations, programs, locations;
-        Owner sees everything (`segment`, `broadcast` and `image` are
-        Owner-only). `operation`, `redemption` and `image` are read-only
-        kinds (images are created with `POST /images`). Attrs are returned only in scopes the caller may read.
+        Owner sees everything (`segment`, `broadcast`, `image` and
+        `card-import` are Owner-only). `operation`, `redemption`, `image` and
+        `card-import` are read-only kinds (images are created with
+        `POST /images`, Card imports with `cardImport.create`). Filter fields
+        of `card-import`: `status`, `programId`, `label` (`contains`),
+        `createdAt`. Attrs are returned only in scopes the caller may read.
       security:
         - staffSession: []
       parameters:
@@ -359,8 +362,9 @@ paths:
       description: |
         Owner only. Creatable kinds: `location`, `register`, `program`,
         `segment`, `broadcast` (as `draft`) and custom `x-*` kinds. Business,
-        staff, customers, operations and redemptions are created by sign-up,
-        invites, scans and commands. Quotas (`locations.max`, `registers.max`,
+        staff, customers, operations, redemptions and Card imports are created
+        by sign-up, invites, scans (customers also by a Guest code lookup or a
+        Card import claim) and commands. Quotas (`locations.max`, `registers.max`,
         `programs.max`, `attrs.maxBytes`) are checked; a registered entity
         schema validates attrs.
       security:
@@ -463,8 +467,9 @@ paths:
         history they are deleted, otherwise archived), `program` (deactivated;
         balances and the operation log are kept), `segment`, `broadcast` in
         `draft`, `staff` (a Cashier; the Owner cannot delete themselves) and
-        `x-*`, `image` (a logo that uses it is cleared). Customers are deleted
-        only by the guest (`DELETE /guest`).
+        `x-*`, `image` (a logo that uses it is cleared), `card-import` in any
+        status (a waiting Claim link stops working; the Operation of a claimed
+        one stays). Customers are deleted only by the guest (`DELETE /guest`).
       security:
         - staffSession: []
       parameters:
@@ -1180,6 +1185,106 @@ paths:
           $ref: "#/components/responses/NotFound"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /commands/cardImport.create:
+    post:
+      tags: [commands]
+      operationId: cardImportCreate
+      summary: Create Card imports with personal Claim links
+      description: |
+        Owner only, on every plan. Moves Stamps of people from the previous
+        loyalty program of the business: every row becomes a Card import that
+        waits until a guest takes it with its Claim link
+        (`POST /guest/card-imports/claim`). The admin app reads the CSV file;
+        the server takes the rows as JSON. All rows or none.
+
+        Checks, in this order: role (a Cashier gets `FORBIDDEN`); `programId`
+        is an active Program of the business (`VALIDATION_FAILED`,
+        `details.field: programId`); `counter` exists in it
+        (`details.field: counter`); `rows` has 1 to 1000 items
+        (`details.field: rows`); every row in order: `rows.<i>.amount` is an
+        integer from 1 to the cost of the most expensive reward of the counter
+        when `carryOver` is off and the counter has rewards, otherwise from 1
+        to 10000 (`details.field: rows.<i>.amount`, `details.limit`), and
+        `rows.<i>.label` has at most 80 characters after trimming
+        (`details.field: rows.<i>.label`); quota `cardImports.max`: waiting
+        Card imports of the business plus the new rows (`QUOTA_EXCEEDED`,
+        `details.quota`, `details.limit`).
+
+        The response lists the Card imports in the order of `rows`, each with
+        its `claimUrl` (`<guest app>/claim?token=<token>`). The server keeps
+        only a hash of the token, so the link is shown only here and in
+        `cardImport.link`. A Claim link works 90 days. A replay with the same
+        `Idempotency-Key` returns the same Card imports (same ids and
+        `expiresAt`) with new tokens for those still `waiting`; the earlier
+        tokens stop working. Card imports no longer waiting come without
+        `claimUrl`.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardImportInput"
+      responses:
+        "200":
+          description: The Card imports with their Claim links.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardImportLinks"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/QuotaExceeded"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/cardImport.link:
+    post:
+      tags: [commands]
+      operationId: cardImportLink
+      summary: Issue a new Claim link for a Card import
+      description: |
+        Owner only (a Cashier gets `FORBIDDEN`). An unknown Card import or one
+        of another business → `NOT_FOUND`; a `claimed` one →
+        `VALIDATION_FAILED` (`details.field: status`). Otherwise a new token,
+        `expiresAt` = now + 90 days, and the earlier Claim link stops working
+        (also for an `expired` Card import, which becomes `waiting` again). A
+        replay with the same `Idempotency-Key` returns the same Card import
+        and `expiresAt` with a new token; the earlier one stops working.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardImportRef"
+      responses:
+        "200":
+          description: The Card import with its new Claim link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardImportLink"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /guest/cards:
     get:
       tags: [guest]
@@ -1390,6 +1495,57 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/card-imports/claim:
+    post:
+      tags: [guest]
+      operationId: claimCardImport
+      summary: Take a Card import by its Claim link
+      description: |
+        Called by the guest app on `/claim?token=<token>`. Without a device
+        cookie the server creates a guest and a device and sets `ncf_device`,
+        like the first scan; a refused claim creates neither. The token of the Claim link is checked
+        (`VALIDATION_FAILED`, `details.field: token`, `details.reason`):
+        `unknown` (no such token, also a replaced or deleted one), `expired`
+        (`expiresAt` has passed), `used` (another guest has taken it),
+        `program` (the Program is inactive or deleted; the link keeps
+        working). A token taken by this very guest returns `200` again and
+        changes nothing.
+
+        On success, in one transaction: if the guest has a Customer in the
+        business, an Operation of kind `import` adds `amount` to its counter;
+        otherwise a Customer is created (a new Guest marker, no Welcome
+        Stamps) and gets that Operation. Program limits and `carryOver` are
+        not applied. The Card import becomes `claimed`. The response names the
+        business and lists the cards of the guest.
+      security:
+        - guestDevice: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenInput"
+      responses:
+        "200":
+          description: The business of the Card import and the cards of the guest.
+          headers:
+            Set-Cookie:
+              description: "`ncf_device` token, when the device had none."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardImportClaim"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
         "429":
           $ref: "#/components/responses/RateLimited"
         "501":
@@ -2549,8 +2705,12 @@ components:
           type: string
         kind:
           type: string
-          enum: [accrual, welcome, redemption, adjustment]
-          description: "`welcome` operations are created by the server and have no `staffId` (ADR-0009)."
+          enum: [accrual, welcome, redemption, adjustment, import]
+          description: |
+            `welcome` operations are created by the server and have no `staffId`
+            (ADR-0009). `import` operations are created when a guest takes a
+            Card import; their `staffId` is the Owner who created it, and they
+            have no `registerId`.
 
         amount:
           type: integer
@@ -2674,7 +2834,7 @@ components:
           type: integer
     EntityKind:
       type: string
-      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|x-[a-z][a-z0-9-]{0,31})$"
+      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|card-import|x-[a-z][a-z0-9-]{0,31})$"
       example: location
     Trial:
       type: object
@@ -2727,7 +2887,9 @@ components:
             Numeric limits checked by the server. `broadcasts.perCustomerPerWeek`
             (hard limit on every plan) counts Broadcast recipients and Reminders
             queued in the rolling 7 days; `broadcasts.perCustomerPerYear` counts
-            Broadcast recipients only; `images.max` counts stored images.
+            Broadcast recipients only; `images.max` counts stored images;
+            `cardImports.max` (hard limit on every plan) counts waiting Card
+            imports.
           additionalProperties:
             type: integer
           example:
@@ -2907,6 +3069,105 @@ components:
           $ref: "#/components/schemas/Attrs"
         createdAt:
           $ref: "#/components/schemas/Timestamp"
+    CardImportStatus:
+      type: string
+      enum: [waiting, claimed, expired]
+      description: |
+        Computed at read time with the server time: `claimed` once a guest has
+        taken it; otherwise `expired` when `expiresAt` has passed; otherwise
+        `waiting`.
+    CardImport:
+      type: object
+      required: [id, programId, counter, amount, status, expiresAt, createdAt]
+      description: |
+        Stamps of one person from the previous loyalty program of the business,
+        waiting until a guest takes them with a Claim link. Owner only.
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        programId:
+          $ref: "#/components/schemas/Id"
+        counter:
+          type: string
+        amount:
+          type: integer
+          minimum: 1
+        label:
+          type: string
+          description: The Owner's note (old card number or name), 1–80 characters; absent when empty.
+        status:
+          $ref: "#/components/schemas/CardImportStatus"
+        expiresAt:
+          $ref: "#/components/schemas/Timestamp"
+        claimedAt:
+          $ref: "#/components/schemas/Timestamp"
+        customerId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: |
+            The Customer that got the Stamps (the effective one after a recovery
+            merge); absent before the claim and after the guest deleted their data.
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    CardImportLink:
+      allOf:
+        - $ref: "#/components/schemas/CardImport"
+        - type: object
+          properties:
+            claimUrl:
+              type: string
+              description: |
+                `<guest app>/claim?token=<token>`; present only for a `waiting`
+                Card import in the response of `cardImport.create` or `cardImport.link`.
+    CardImportLinks:
+      type: object
+      required: [cardImports]
+      properties:
+        cardImports:
+          type: array
+          items:
+            $ref: "#/components/schemas/CardImportLink"
+    CardImportRow:
+      type: object
+      required: [amount]
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+          description: Trimmed by the server; at most 80 characters after trimming; empty means none.
+        amount:
+          type: integer
+    CardImportInput:
+      type: object
+      required: [programId, counter, rows]
+      additionalProperties: false
+      properties:
+        programId:
+          $ref: "#/components/schemas/Id"
+        counter:
+          type: string
+        rows:
+          type: array
+          description: 1 to 1000 rows (checked by the server in the documented order).
+          items:
+            $ref: "#/components/schemas/CardImportRow"
+    CardImportRef:
+      type: object
+      required: [cardImportId]
+      additionalProperties: false
+      properties:
+        cardImportId:
+          $ref: "#/components/schemas/Id"
+    CardImportClaim:
+      type: object
+      required: [businessId, cards]
+      properties:
+        businessId:
+          $ref: "#/components/schemas/Id"
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuestCard"
     CustomEntity:
       type: object
       required: [id, attrs, createdAt]
@@ -2934,6 +3195,7 @@ components:
         - $ref: "#/components/schemas/Operation"
         - $ref: "#/components/schemas/Redemption"
         - $ref: "#/components/schemas/Image"
+        - $ref: "#/components/schemas/CardImport"
         - $ref: "#/components/schemas/CustomEntity"
     EntityPage:
       type: object

@@ -1,5 +1,6 @@
 import { createBrowserRouter, type RouteObject } from "react-router";
 import { CardPage } from "../features/card/index.ts";
+import { lazyClaimPage } from "../features/claim/index.ts";
 import { lazyScanRoute } from "../features/install/index.ts";
 import { MyCardsPage } from "../features/my-cards/index.ts";
 import { lazyPolicyPage, lazySettingsPage } from "../features/privacy/index.ts";
@@ -13,7 +14,7 @@ import { NotFound } from "./NotFound.tsx";
 
 /**
  * All guest routes. Pages come from the slices' public `index.ts` only.
- * The scanner, recovery, settings and policy pages are split out of the main bundle (`lazy`).
+ * The scanner, recovery, Card import claim, settings and policy pages are split out of the main bundle (`lazy`).
  */
 export const routes: RouteObject[] = [
   {
@@ -28,6 +29,7 @@ export const routes: RouteObject[] = [
       { path: "cards/:businessId", element: <CardPage /> },
       { path: "redemptions/:redemptionId", element: <ConfirmPage /> },
       { path: "recover", lazy: lazyRecoverPage },
+      { path: "claim", lazy: lazyClaimPage },
       { path: "settings", lazy: lazySettingsPage },
       { path: "privacy", lazy: lazyPolicyPage },
       { path: "*", element: <NotFound /> },

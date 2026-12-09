@@ -52,6 +52,7 @@ Test data comes from the mock's test support (`/_test/*`) through `@nextcupfree/
 | `reports.spec.ts` | after a scan and an Accrual the Statistics page shows customers, subscribers, visits, Stamps, busiest days and the guest among top guests |
 | `guest-card-extras.spec.ts` | the Owner sets the promo banner and review link; the guest sees the banner, gets the review prompt after an Accrual, closes it and is not asked again |
 | `plan.spec.ts` | a free Owner sees Broadcasts locked, starts the 14-day Trial on the Plan page and sends a broadcast; 15 days later Broadcasts are locked again and the Plan page says the Trial ended, without the start button |
+| `card-imports.spec.ts` | the Owner uploads a CSV file with a wrong row (marked, sending off), then the good file, downloads the file with Claim links; the guest opens one and gets 4 Stamps; the list shows it claimed; the same link opens the same card again |
 | `branding.spec.ts` | with the `branding` plan feature the Owner uploads a logo, sets a brand color and a custom filled-stamp image; the guest card shows them, has no service mark and the business name as the tab title. A free business keeps the service mark, the built-in pack and a locked Branding section |
 
 Not covered here: the iOS install flow and Install link (ADR-0008) with its branded manifest, and real push delivery. Check them on real devices before a release.

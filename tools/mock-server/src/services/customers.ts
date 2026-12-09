@@ -42,20 +42,7 @@ export function balanceOf(customer: CustomerRec, programId: string, counter: str
  * register's location (ADR-0009).
  */
 export function createCustomer(app: App, guestId: string, business: BusinessRec, register: RegisterRec): CustomerRec {
-  const now = app.clock.now();
-  const customer: CustomerRec = {
-    id: newId("cus"),
-    businessId: business.id,
-    guestId,
-    marker: pickMarker(feedMarkers(app, register.id)),
-    attrs: {},
-    balances: {},
-    balanceChangedAt: {},
-    createdAt: now,
-    lastSeenAt: now,
-  };
-  app.store.customers.set(customer.id, customer);
-  log.info("customer created", { id: customer.id, businessId: business.id });
+  const customer = newCustomer(app, guestId, business.id, feedMarkers(app, register.id));
   for (const program of programsFor(app, business.id, register.locationId)) {
     for (const [counter, config] of Object.entries(program.counters)) {
       const welcome = config.welcome ?? 0;
@@ -63,6 +50,29 @@ export function createCustomer(app: App, guestId: string, business: BusinessRec,
       applyOperation(app, { businessId: business.id, customerId: customer.id, programId: program.id, counter, kind: "welcome", amount: welcome, registerId: register.id });
     }
   }
+  return customer;
+}
+
+/** A Customer without welcome Stamps and without a register (a Card import claim). */
+export function createClaimCustomer(app: App, guestId: string, businessId: string): CustomerRec {
+  return newCustomer(app, guestId, businessId, new Set());
+}
+
+function newCustomer(app: App, guestId: string, businessId: string, takenMarkers: ReadonlySet<string>): CustomerRec {
+  const now = app.clock.now();
+  const customer: CustomerRec = {
+    id: newId("cus"),
+    businessId,
+    guestId,
+    marker: pickMarker(takenMarkers),
+    attrs: {},
+    balances: {},
+    balanceChangedAt: {},
+    createdAt: now,
+    lastSeenAt: now,
+  };
+  app.store.customers.set(customer.id, customer);
+  log.info("customer created", { id: customer.id, businessId });
   return customer;
 }
 

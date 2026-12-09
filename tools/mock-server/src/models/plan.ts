@@ -22,6 +22,7 @@ export function freePlan(): S["Plan"] {
       "broadcasts.perCustomerPerWeek": 2,
       "attrs.maxBytes": 4096,
       "images.max": 20,
+      "cardImports.max": 10_000,
     },
   };
 }
@@ -31,7 +32,7 @@ export function paidPlan(): S["Plan"] {
   return {
     id: "paid",
     features: ["broadcasts", "broadcasts.segments", "broadcasts.scheduled", "reminders", "reports.builder", "export", "branding"],
-    quotas: { "broadcasts.perCustomerPerWeek": 2, "attrs.maxBytes": 4096, "images.max": 20 },
+    quotas: { "broadcasts.perCustomerPerWeek": 2, "attrs.maxBytes": 4096, "images.max": 20, "cardImports.max": 10_000 },
   };
 }
 

@@ -58,6 +58,13 @@ describe("OperationsPage", () => {
     );
   });
 
+  it("offers Card imports in the kind filter", async () => {
+    renderApp({ route: "/operations", session: ownerSession(), server: logServer() });
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    const options = Array.from((screen.getByLabelText("Kind") as HTMLSelectElement).options).map((o) => o.textContent);
+    expect(options).toContain("Card import");
+  });
+
   it("stops at 1000 rows and says so", async () => {
     let page = 0;
     const server = logServer({
