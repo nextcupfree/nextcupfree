@@ -319,3 +319,63 @@ export function instant(value: unknown): number {
   if (Number.isNaN(ms)) throw new Error(`not a time value: ${value}`);
   return ms;
 }
+
+/** Records of a CSV text (RFC 4180: quoted cells, doubled quotes, CRLF). The BOM must be removed before. */
+export function parseCsv(text: string, delimiter = ","): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch !== '"') cell += ch;
+      else if (text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else quoted = false;
+      continue;
+    }
+    if (ch === '"') quoted = true;
+    else if (ch === delimiter) {
+      record.push(cell);
+      cell = "";
+    } else if (ch === "\r" && text[i + 1] === "\n") {
+      record.push(cell);
+      records.push(record);
+      record = [];
+      cell = "";
+      i++;
+    } else cell += ch;
+  }
+  if (cell !== "" || record.length > 0) {
+    record.push(cell);
+    records.push(record);
+  }
+  return records;
+}
+
+/** A `POST /export` sent as is (no SDK): status, headers and the exact body bytes (the SDK's text() drops the BOM). */
+export async function rawExport(ctx: { skip: (note?: string) => never }, actor: Actor, body: unknown) {
+  const res = await actor.fetch(`${apiUrl}/export`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+  if (res.status === 501) ctx.skip("not implemented by the server: runExport");
+  return { status: res.status, headers: res.headers, bytes, text };
+}
+
+/** `YYYY-MM-DD HH:MM:SS` of an instant in a time zone (the CSV time format of `/export`). */
+export function wallTime(at: number, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(at));
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}:${part("second")}`;
+}
