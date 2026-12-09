@@ -71,7 +71,7 @@ export const docsProgram: Program = {
   rewards: [{ id: "free-coffee", counter: "stamps", cost: 6, attrs: { public: { title: "Бесплатный кофе" } } }],
 };
 
-export const business: PublicBusiness = { id: "bus_1", name: "Кофейня A" };
+export const business: PublicBusiness = { id: "bus_1", name: "Кофейня A", branding: false };
 
 export function customer(overrides: Partial<Customer> = {}): Customer {
   return { id: "cus_1", marker: "🦊 47", pushReady: false, balances: { prg_1: { stamps: 3 } }, lastSeenAt: "2026-12-08T10:00:00Z", ...overrides };

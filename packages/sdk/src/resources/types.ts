@@ -39,6 +39,8 @@ export type Segment = Schemas["Segment"];
 export type Broadcast = Schemas["Broadcast"];
 export type BroadcastStatus = Schemas["BroadcastStatus"];
 export type Plan = Schemas["Plan"];
+export type Image = Schemas["Image"];
+export type PublicBusiness = Schemas["PublicBusiness"];
 export type Query = Schemas["Query"];
 export type QueryResult = Schemas["QueryResult"];
 

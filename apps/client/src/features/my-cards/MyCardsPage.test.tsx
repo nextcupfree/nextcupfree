@@ -4,7 +4,7 @@ import { card, customer, errorBody, fakeServer, renderApp } from "../../test-uti
 
 const older = card({ customer: customer({ id: "cus_1", lastSeenAt: "2026-12-01T10:00:00Z" }) });
 const newer = card({
-  business: { id: "bus_2", name: "Пекарня B" },
+  business: { id: "bus_2", name: "Пекарня B", branding: false },
   customer: customer({ id: "cus_2", marker: "🐻 12", pushReady: true, lastSeenAt: "2026-12-08T10:00:00Z", balances: { prg_1: { stamps: 0 } } }),
 });
 

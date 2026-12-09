@@ -16,8 +16,12 @@ export function guest(ctx: Context) {
       t.request("POST", "/guest/push-subscriptions", { body: input }),
     /** Withdraw the Marketing consent of one business. */
     withdrawConsent: (businessId: string): Promise<void> => t.request("DELETE", `/guest/consents/${enc(businessId)}`),
-    /** One-time Install link that carries the guest identity into a Home Screen app. */
-    createInstallLink: (): Promise<Ok<"createInstallLink">> => t.request("POST", "/guest/install-links"),
+    /**
+     * One-time Install link that carries the guest identity into a Home Screen app.
+     * With `businessId` (the card the guest installs from) the manifest may carry that business's name and logo.
+     */
+    createInstallLink: (input?: Body<"createInstallLink">): Promise<Ok<"createInstallLink">> =>
+      t.request("POST", "/guest/install-links", input === undefined ? {} : { body: input }),
     /** Web app manifest of an Install link (`application/manifest+json`). */
     installManifest: (token: string): Promise<Ok<"getInstallManifest">> => t.request("GET", `/manifest/${enc(token)}`),
     /** Claim an Install link from the installed app: binds this device to the same guest. */

@@ -14,6 +14,8 @@ type Row = {
   method: string;
   path: string;
   body?: unknown;
+  /** The body is sent as is (an image), not as JSON. */
+  raw?: { type: string };
   /** Response the fake server returns (default: 200 {}). */
   response?: () => Response;
 };
@@ -35,6 +37,14 @@ const rows: Row[] = [
   },
   { operationId: "deleteMarketingConsent", call: (c) => c.guest.withdrawConsent("biz_1"), method: "DELETE", path: "/guest/consents/biz_1", response: () => empty(204) },
   { operationId: "createInstallLink", call: (c) => c.guest.createInstallLink(), method: "POST", path: "/guest/install-links" },
+  {
+    operationId: "createInstallLink", call: (c) => c.guest.createInstallLink({ businessId: "biz_1" }),
+    method: "POST", path: "/guest/install-links", body: { businessId: "biz_1" },
+  },
+  {
+    operationId: "uploadImage", call: (c) => c.images.upload(new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" })),
+    method: "POST", path: "/images", raw: { type: "image/png" },
+  },
   { operationId: "getInstallManifest", call: (c) => c.guest.installManifest("tok/1"), method: "GET", path: "/manifest/tok%2F1" },
   { operationId: "claimInstall", call: (c) => c.guest.claimInstall({ token: "t".repeat(16) }), method: "POST", path: "/guest/claim-install", body: { token: "t".repeat(16) } },
   {
@@ -155,6 +165,8 @@ const rows: Row[] = [
 ];
 
 const streams = ["streamGuestEvents", "streamRegisterEvents"];
+/** Operations used as plain URLs (`<img src>`), not called: see `images.url`. */
+const urlOnly = ["getImage"];
 
 function specOperationIds(): string[] {
   const file = fileURLToPath(new URL("../../../protocol/openapi/openapi.yaml", import.meta.url));
@@ -173,7 +185,7 @@ async function run(row: Row): Promise<{ call: Call; result: unknown }> {
 
 describe("SDK covers every protocol operation", () => {
   it("has a row for each operationId of openapi.yaml", () => {
-    const covered = new Set([...rows.map((r) => r.operationId), ...streams]);
+    const covered = new Set([...rows.map((r) => r.operationId), ...streams, ...urlOnly]);
     // Parse the spec once: re-parsing it per operation took seconds on slow CI runners.
     const specIds = new Set(specOperationIds());
     expect([...specIds].filter((id) => !covered.has(id))).toEqual([]);
@@ -184,7 +196,10 @@ describe("SDK covers every protocol operation", () => {
     const { call } = await run(row);
     expect(call.init.method ?? "GET").toBe(row.method);
     expect(call.url).toBe(base + row.path);
-    if (row.body === undefined) expect(call.init.body).toBeUndefined();
+    if (row.raw) {
+      expect(call.init.body).toBeInstanceOf(Blob);
+      expect(header(call, "Content-Type")).toBe(row.raw.type);
+    } else if (row.body === undefined) expect(call.init.body).toBeUndefined();
     else expect(JSON.parse(String(call.init.body))).toEqual(row.body);
     const mutation = row.method !== "GET";
     expect(header(call, "Idempotency-Key") !== null).toBe(mutation);

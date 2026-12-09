@@ -199,8 +199,9 @@ export interface paths {
          * List entities of a kind
          * @description Staff only, own business. Read rights follow the role: Cashier sees
          *     registers and customers of their locations, programs, locations;
-         *     Owner sees everything. `operation` and `redemption` are read-only
-         *     kinds. Attrs are returned only in scopes the caller may read.
+         *     Owner sees everything (`segment`, `broadcast` and `image` are
+         *     Owner-only). `operation`, `redemption` and `image` are read-only
+         *     kinds (images are created with `POST /images`). Attrs are returned only in scopes the caller may read.
          */
         get: operations["listEntities"];
         put?: never;
@@ -237,7 +238,8 @@ export interface paths {
          *     history they are deleted, otherwise archived), `program` (deactivated;
          *     balances and the operation log are kept), `segment`, `broadcast` in
          *     `draft`, `staff` (a Cashier; the Owner cannot delete themselves) and
-         *     `x-*`. Customers are deleted only by the guest (`DELETE /guest`).
+         *     `x-*`, `image` (a logo that uses it is cleared). Customers are deleted
+         *     only by the guest (`DELETE /guest`).
          */
         delete: operations["deleteEntity"];
         options?: never;
@@ -1160,6 +1162,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload an image of the business
+         * @description Owner only (a Cashier gets `FORBIDDEN`), then plan feature `branding`
+         *     (`FEATURE_NOT_IN_PLAN`, `details.feature: "branding"`), then quota
+         *     `images.max` (stored images of the business; `QUOTA_EXCEEDED`), then
+         *     the content. The body is the image itself; `Content-Type` names its
+         *     format. The server checks the bytes, never re-encodes them and refuses
+         *     with `VALIDATION_FAILED`, `details.field: "image"` and
+         *     `details.reason`:
+         *
+         *     - `empty`: no bytes;
+         *     - `tooLarge`: more than 262144 bytes (the server stops reading there);
+         *     - `type`: the bytes are not PNG, JPEG or WebP, or not the declared format;
+         *     - `dimensions`: width or height is 0 or more than 1024 pixels.
+         *
+         *     The image becomes an entity of kind `image` (listed and deleted
+         *     through `/entities/image`).
+         */
+        post: operations["uploadImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/images/{imageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The bytes of an image
+         * @description Public: images are shown to guests, like `attrs.public`. Served
+         *     whatever the plan of the business; frontends decide from
+         *     `PublicBusiness.branding` whether to show them. The content of an id
+         *     never changes.
+         */
+        get: operations["getImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/_test/notifications": {
         parameters: {
             query?: never;
@@ -1359,6 +1418,12 @@ export interface components {
         PublicBusiness: {
             id: components["schemas"]["Id"];
             name: string;
+            /**
+             * @description The plan has the feature `branding`. Without it the guest app
+             *     shows neither the logo nor the brand color nor custom images.
+             */
+            branding: boolean;
+            logoImageId?: components["schemas"]["Id"];
             attrs?: components["schemas"]["Attrs"];
         };
         /** @description `{ [programId]: { [counter]: number } }` */
@@ -1488,7 +1553,9 @@ export interface components {
              *     segment with filters), `broadcasts.scheduled` (send with
              *     `scheduledAt`), `reports.builder` (report builder screen of the
              *     admin; `/query` itself is available on every plan), `export`
-             *     (`/export`).
+             *     (`/export`), `branding` (upload images, set the logo; the guest
+             *     app shows the logo, brand color and custom images and hides the
+             *     service mark).
              * @example [
              *       "broadcasts.segments",
              *       "broadcasts.scheduled"
@@ -1499,7 +1566,7 @@ export interface components {
              * @description Numeric limits checked by the server. `broadcasts.perCustomerPerWeek`
              *     (hard limit on every plan) counts Broadcast recipients and Reminders
              *     queued in the rolling 7 days; `broadcasts.perCustomerPerYear` counts
-             *     Broadcast recipients only.
+             *     Broadcast recipients only; `images.max` counts stored images.
              * @example {
              *       "locations.max": 1,
              *       "registers.max": 2
@@ -1513,6 +1580,7 @@ export interface components {
             id: components["schemas"]["Id"];
             name: string;
             plan: components["schemas"]["Plan"];
+            logoImageId?: components["schemas"]["Id"];
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
         };
@@ -1591,6 +1659,18 @@ export interface components {
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
         };
+        Image: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            contentType: "image/png" | "image/jpeg" | "image/webp";
+            bytes: number;
+            width: number;
+            height: number;
+            /** @description Same-site path `/api/v1/images/<id>`. */
+            url: string;
+            attrs?: components["schemas"]["Attrs"];
+            createdAt: components["schemas"]["Timestamp"];
+        };
         /** @description Document of a custom `x-*` kind; the server does not know its meaning. */
         CustomEntity: {
             id: components["schemas"]["Id"];
@@ -1599,7 +1679,7 @@ export interface components {
             updatedAt?: components["schemas"]["Timestamp"];
         };
         /** @description One entity; the shape follows the `kind` of the request path. */
-        Entity: components["schemas"]["Business"] | components["schemas"]["Location"] | components["schemas"]["Register"] | components["schemas"]["StaffMember"] | components["schemas"]["ProgramEntity"] | components["schemas"]["CustomerEntity"] | components["schemas"]["Segment"] | components["schemas"]["Broadcast"] | components["schemas"]["Operation"] | components["schemas"]["Redemption"] | components["schemas"]["CustomEntity"];
+        Entity: components["schemas"]["Business"] | components["schemas"]["Location"] | components["schemas"]["Register"] | components["schemas"]["StaffMember"] | components["schemas"]["ProgramEntity"] | components["schemas"]["CustomerEntity"] | components["schemas"]["Segment"] | components["schemas"]["Broadcast"] | components["schemas"]["Operation"] | components["schemas"]["Redemption"] | components["schemas"]["Image"] | components["schemas"]["CustomEntity"];
         EntityPage: {
             items: components["schemas"]["Entity"][];
             /** @description Absent on the last page. */
@@ -1652,8 +1732,14 @@ export interface components {
         };
         /** @description Body of `POST /entities/{kind}`; the shape follows `kind`. */
         EntityInput: components["schemas"]["LocationInput"] | components["schemas"]["RegisterInput"] | components["schemas"]["ProgramInput"] | components["schemas"]["SegmentInput"] | components["schemas"]["BroadcastInput"] | components["schemas"]["CustomEntityInput"];
+        /**
+         * @description `logoImageId`: an image of the same business (otherwise
+         *     `VALIDATION_FAILED`, `details.field: "logoImageId"`); setting it needs
+         *     the plan feature `branding`, `null` clears it on any plan.
+         */
         BusinessPatch: {
             name?: string;
+            logoImageId?: string | null;
         };
         LocationPatch: {
             name?: string;
@@ -1880,6 +1966,9 @@ export interface components {
             businessId: components["schemas"]["Id"];
             /** @description Version of the consent text shown to the guest; the server stores it with the time. */
             textVersion: string;
+        };
+        InstallLinkInput: {
+            businessId?: components["schemas"]["Id"];
         };
         InstallLink: {
             /** @description Same-site path, e.g. `/api/v1/manifest/<token>`. */
@@ -3275,7 +3364,21 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        /**
+         * @description `businessId`: the card the guest installs from. When the device has
+         *     a live Customer there and the business has the plan feature
+         *     `branding`, the manifest carries the business name (`name`; the
+         *     first 12 characters as `short_name`) and its logo as the icon (only
+         *     a square logo of at least 192 px; otherwise the service icons).
+         *     Otherwise, also for an unknown or foreign business, it is the
+         *     service manifest. The choice is made when the link is created and a
+         *     replay keeps it.
+         */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InstallLinkInput"];
+            };
+        };
         responses: {
             /** @description Manifest URL to put into `<link rel="manifest">` before the guest installs the app. */
             200: {
@@ -3725,6 +3828,73 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["ForbiddenOrNotInPlan"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    uploadImage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": string;
+                "image/jpeg": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description The stored image. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Image"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenOrNotInPlan"];
+            422: components["responses"]["QuotaExceeded"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                imageId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The stored bytes with the stored `Content-Type`,
+             *     `Cache-Control: public, max-age=31536000, immutable`,
+             *     `X-Content-Type-Options: nosniff`,
+             *     `Content-Security-Policy: default-src 'none'; sandbox` and
+             *     `Cross-Origin-Resource-Policy: same-origin`.
+             */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
             501: components["responses"]["NotImplemented"];
         };
     };
