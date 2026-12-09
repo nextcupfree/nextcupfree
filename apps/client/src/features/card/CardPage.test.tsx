@@ -1,6 +1,6 @@
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { business, card, cardsState, customer, fakeServer, renderApp, sseResponse } from "../../test-utils.tsx";
+import { business, card, cardsState, customer, docsProgram, fakeServer, renderApp, sseResponse } from "../../test-utils.tsx";
 import { localDate } from "./promo.ts";
 
 describe("CardPage", () => {
@@ -20,13 +20,18 @@ describe("CardPage", () => {
     expect(screen.queryByText("To get a reward, turn on notifications.")).toBeNull();
   });
 
-  it("applies a valid brand color only", async () => {
-    const branded = card({ business: { ...business, attrs: { public: { brandColor: "#1D4ED8" } } } });
+  it("applies a valid brand color only, and only with branding", async () => {
+    const plain = card({ business: { ...business, attrs: { public: { brandColor: "#1D4ED8" } } } });
+    const first = renderApp({ route: "/cards/bus_1", cards: cardsState([plain]) });
+    await screen.findByRole("heading", { name: "Кофейня A" });
+    expect((first.container.querySelector(".ncf-card-page") as HTMLElement).style.getPropertyValue("--ncf-color-accent")).toBe("");
+    first.unmount();
+    const branded = card({ business: { ...business, branding: true, attrs: { public: { brandColor: "#1D4ED8" } } } });
     const { container, unmount } = renderApp({ route: "/cards/bus_1", cards: cardsState([branded]) });
     await screen.findByRole("heading", { name: "Кофейня A" });
     expect((container.querySelector(".ncf-card-page") as HTMLElement).style.getPropertyValue("--ncf-color-accent").toLowerCase()).toBe("#1d4ed8");
     unmount();
-    const invalid = card({ business: { ...business, attrs: { public: { brandColor: "red" } } } });
+    const invalid = card({ business: { ...business, branding: true, attrs: { public: { brandColor: "red" } } } });
     const second = renderApp({ route: "/cards/bus_1", cards: cardsState([invalid]) });
     await screen.findByRole("heading", { name: "Кофейня A" });
     expect((second.container.querySelector(".ncf-card-page") as HTMLElement).style.getPropertyValue("--ncf-color-accent")).toBe("");
@@ -139,5 +144,76 @@ describe("Review prompt", () => {
     renderApp({ route: "/cards/bus_1", server: accrual("accrual"), cards: reviewed() });
     await accrued();
     expect(screen.queryByText("Enjoyed it?")).toBeNull();
+  });
+});
+
+describe("Branding", () => {
+  const branded = (extra: Partial<typeof business> = {}) => ({ ...business, branding: true, ...extra });
+
+  afterEach(() => {
+    document.getElementById("test-touch-icon")?.remove();
+    document.title = "nextcupfree";
+  });
+
+  it("shows the service mark without branding, in the guest's language", async () => {
+    const { unmount } = renderApp({ route: "/cards/bus_1", cards: cardsState([card()]) });
+    expect(await screen.findByText("Powered by nextcupfree")).toBeTruthy();
+    unmount();
+    renderApp({ route: "/cards/bus_1", cards: cardsState([card()]), locale: "ru" });
+    expect(await screen.findByText("Работает на nextcupfree")).toBeTruthy();
+  });
+
+  it("hides the service mark and shows the logo with branding", async () => {
+    const { container, unmount } = renderApp({ route: "/cards/bus_1", cards: cardsState([card({ business: branded({ logoImageId: "img_logo" }) })]) });
+    await screen.findByRole("heading", { name: "Кофейня A" });
+    expect(screen.queryByText("Powered by nextcupfree")).toBeNull();
+    expect(container.querySelector(".ncf-card-page__logo")?.getAttribute("src")).toBe("/api/v1/images/img_logo");
+    unmount();
+    // a logo without branding is not shown
+    const plain = renderApp({ route: "/cards/bus_1", cards: cardsState([card({ business: { ...business, logoImageId: "img_logo" } })]) });
+    await screen.findByRole("heading", { name: "Кофейня A" });
+    expect(plain.container.querySelector(".ncf-card-page__logo")).toBeNull();
+  });
+
+  it("uses custom stamp images and falls back per slot when one fails", async () => {
+    const program = { ...docsProgram, attrs: { public: { assetImages: { stampEmpty: "img_e", stampFilled: "img_f" } } } };
+    const { container } = renderApp({ route: "/cards/bus_1", cards: cardsState([card({ business: branded(), programs: [program] })]) });
+    await screen.findByRole("heading", { name: "Кофейня A" });
+    const sources = () => [...container.querySelectorAll(".ncf-stamps__cell")].map((img) => img.getAttribute("src"));
+    expect(sources().filter((src) => src === "/api/v1/images/img_f")).toHaveLength(3);
+    expect(sources().filter((src) => src === "/api/v1/images/img_e")).toHaveLength(2);
+    const filled = container.querySelector('.ncf-stamps__cell[src="/api/v1/images/img_f"]') as HTMLImageElement;
+    act(() => {
+      fireEvent.error(filled);
+    });
+    expect(sources().filter((src) => src === "/api/v1/images/img_f")).toHaveLength(0);
+    expect(sources().filter((src) => src === "/api/v1/images/img_e")).toHaveLength(2);
+  });
+
+  it("titles the tab with the business and restores it", async () => {
+    const { unmount } = renderApp({ route: "/cards/bus_1", cards: cardsState([card()]) });
+    await screen.findByRole("heading", { name: "Кофейня A" });
+    expect(document.title).toBe("Кофейня A — nextcupfree");
+    unmount();
+    expect(document.title).toBe("nextcupfree");
+    const second = renderApp({ route: "/cards/bus_1", cards: cardsState([card({ business: branded() })]) });
+    await screen.findByRole("heading", { name: "Кофейня A" });
+    expect(document.title).toBe("Кофейня A");
+    second.unmount();
+    expect(document.title).toBe("nextcupfree");
+  });
+
+  it("swaps the home screen icon to the logo while the card is open", async () => {
+    document.head.insertAdjacentHTML("beforeend", '<link rel="apple-touch-icon" id="test-touch-icon" href="/icons/apple-touch-icon.png">');
+    const icon = () => document.getElementById("test-touch-icon")?.getAttribute("href");
+    const { unmount } = renderApp({ route: "/cards/bus_1", cards: cardsState([card({ business: branded({ logoImageId: "img_logo" }) })]) });
+    await screen.findByRole("heading", { name: "Кофейня A" });
+    expect(icon()).toBe("/api/v1/images/img_logo");
+    unmount();
+    expect(icon()).toBe("/icons/apple-touch-icon.png");
+    const plain = renderApp({ route: "/cards/bus_1", cards: cardsState([card({ business: { ...business, logoImageId: "img_logo" } })]) });
+    await screen.findByRole("heading", { name: "Кофейня A" });
+    expect(icon()).toBe("/icons/apple-touch-icon.png");
+    plain.unmount();
   });
 });

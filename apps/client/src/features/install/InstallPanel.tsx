@@ -8,8 +8,11 @@ import { installMessages } from "./messages.ts";
 import { ShareIcon } from "./ShareIcon.tsx";
 import "./install.css";
 
-/** iOS browser tab: how to install, with the Install link manifest so the app keeps this guest's cards. */
-export function InstallPanel() {
+/**
+ * iOS browser tab: how to install, with the Install link manifest so the app keeps this guest's cards.
+ * On a card page `businessId` asks for the business's name and logo in the manifest (when its plan has branding).
+ */
+export function InstallPanel({ businessId }: { businessId?: string } = {}) {
   const t = useT(installMessages);
   const sdk = useSdk();
   const [error, setError] = useState<unknown>(null);
@@ -18,7 +21,7 @@ export function InstallPanel() {
 
   useEffect(() => {
     let active = true;
-    sdk.guest.createInstallLink().then(
+    sdk.guest.createInstallLink(businessId === undefined ? undefined : { businessId }).then(
       (link) => {
         if (!active) return;
         setManifestHref(link.manifestUrl);
@@ -33,7 +36,7 @@ export function InstallPanel() {
     return () => {
       active = false;
     };
-  }, [sdk, generation]);
+  }, [sdk, businessId, generation]);
 
   // A new link when the current one expires while the page stays open.
   useEffect(() => {
