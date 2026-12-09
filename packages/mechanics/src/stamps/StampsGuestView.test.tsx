@@ -102,3 +102,14 @@ describe("StampsAdminView", () => {
     expect(screen.getByText("No balance yet")).toBeTruthy();
   });
 });
+
+describe("expiry line", () => {
+  it("shows when the stamps expire in the guest and admin views", () => {
+    const expires = { stamps: "2027-01-07T10:00:00Z" };
+    const { unmount } = renderWithI18n(<StampsGuestView program={program} balances={{ stamps: 2 }} assetPack={coffee} balanceExpiresAt={expires} />, "ru");
+    expect(screen.getByText("Сгорят 7 января")).toBeTruthy();
+    unmount();
+    renderWithI18n(<StampsAdminView program={program} balances={{ stamps: 2 }} balanceExpiresAt={expires} />);
+    expect(screen.getByText("Expire on January 7")).toBeTruthy();
+  });
+});

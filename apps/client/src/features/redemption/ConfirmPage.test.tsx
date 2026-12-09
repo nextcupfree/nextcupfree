@@ -53,7 +53,7 @@ describe("ConfirmPage", () => {
   it("shows an insufficient balance", async () => {
     const server = fakeServer({ "POST /guest/redemptions/rdm_3/confirm": () => ({ status: 422, body: errorBody("INSUFFICIENT_BALANCE") }) });
     renderApp({ route: "/redemptions/rdm_3?confirmToken=tok3", server, cards: cardsState([card()]) });
-    expect(await screen.findByText("Not enough stamps for the reward.")).toBeTruthy();
+    expect(await screen.findByText("Not enough on the balance.")).toBeTruthy();
   });
 
   it("retries a failed request with the same token", async () => {

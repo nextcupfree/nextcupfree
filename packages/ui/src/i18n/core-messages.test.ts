@@ -22,6 +22,11 @@ describe("coreMessages", () => {
     expect(coreMessages.en[key]).toBeTruthy();
   });
 
+  it("words INSUFFICIENT_BALANCE without a mechanic's units", () => {
+    expect(coreMessages.ru["error.INSUFFICIENT_BALANCE"]).toBe("Недостаточно на балансе.");
+    expect(coreMessages.en["error.INSUFFICIENT_BALANCE"]).toBe("Not enough on the balance.");
+  });
+
   it("maps unknown codes and non-error keys to a generic message", () => {
     expect(errorMessageKey("SOMETHING_NEW")).toBe("error.UNKNOWN");
     expect(errorMessageKey("title")).toBe("error.UNKNOWN");

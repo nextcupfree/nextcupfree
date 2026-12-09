@@ -1,6 +1,19 @@
 // Public API of @nextcupfree/mechanics.
+export { ExpiryLine } from "./ExpiryLine.tsx";
 export { fallbackMechanic } from "./fallback/index.ts";
 export { mechanicsMessages, type MechanicsMessageKey } from "./messages.ts";
+export {
+  basisPointsToPercent,
+  percentToBasisPoints,
+  points,
+  pointsCard,
+  pointsCounter,
+  type PointsCard,
+  type PointsCardReward,
+  type PointsConfig,
+  type PointsConfigField,
+  type PointsReward,
+} from "./points/index.ts";
 export { mechanics, resolveMechanic } from "./registry.ts";
 export {
   stampCard,
@@ -19,6 +32,8 @@ export type {
   CounterConfigLike,
   MechanicDefinition,
   ProgramLike,
+  ReminderKind,
   RewardLike,
   ViewProps,
 } from "./types.ts";
+export { formatUnits } from "./units.ts";

@@ -45,7 +45,7 @@ describe("Customer panel: redemption", () => {
 
   it.each([
     ["PUSH_REQUIRED", "The guest has not turned on notifications yet, so the reward cannot be redeemed."],
-    ["INSUFFICIENT_BALANCE", "Not enough stamps for the reward."],
+    ["INSUFFICIENT_BALANCE", "Not enough on the balance."],
   ])("explains a refused request (%s)", async (code, text) => {
     await openPanel(panelServer(full(), { "POST /commands/redemption.request": () => ({ status: 422, body: errorBody(code) }) }));
     await userEvent.click(screen.getByRole("button", { name: "Redeem “Бесплатный кофе”" }));
