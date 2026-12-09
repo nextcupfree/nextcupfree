@@ -505,7 +505,7 @@ GET  /images/{imageId}   байты картинки, без входа
 
 ### Как гость забирает перенос
 
-Гость открывает `/claim?token=<token>`, приложение вызывает `POST /guest/card-imports/claim` `{ token }`. Если у устройства нет cookie, сервер создаёт гостя и устройство, как при первом скане. Ошибка — `VALIDATION_FAILED`, `details.field: "token"`, `details.reason`:
+Гость открывает `/claim?token=<token>`, приложение вызывает `POST /guest/card-imports/claim` `{ token }`. Если у устройства нет cookie, сервер создаёт гостя и устройство, как при первом скане; при отказе они не создаются. Ошибка — `VALIDATION_FAILED`, `details.field: "token"`, `details.reason`:
 
 | `reason` | Когда |
 |---|---|

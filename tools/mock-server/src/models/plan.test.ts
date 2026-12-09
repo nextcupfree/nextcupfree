@@ -14,7 +14,7 @@ describe("paidPlan", () => {
   it("has every paid feature and no Location, Register or Program quota", () => {
     const p = paidPlan();
     expect([...p.features].sort()).toEqual(["branding", "broadcasts", "broadcasts.scheduled", "broadcasts.segments", "export", "reminders", "reports.builder"]);
-    expect(p.quotas).toEqual({ "broadcasts.perCustomerPerWeek": 2, "attrs.maxBytes": 4096, "images.max": 20 });
+    expect(p.quotas).toEqual({ "broadcasts.perCustomerPerWeek": 2, "attrs.maxBytes": 4096, "images.max": 20, "cardImports.max": 10_000 });
   });
 });
 

@@ -1,11 +1,13 @@
 // Protocol shapes of stored records, filtered for the viewer.
 import type { App } from "../app.ts";
 import { visibleAttrs, type Viewer } from "../models/attrs.ts";
+import { statusOf } from "../models/card-import.ts";
 import { brandingFeature, effectivePlan, hasFeature, trialOf } from "../models/plan.ts";
 import type {
   Attrs,
   BroadcastRec,
   BusinessRec,
+  CardImportRec,
   CustomRec,
   CustomerRec,
   ImageRec,
@@ -143,6 +145,13 @@ export function operation(o: OperationRec): S["Operation"] {
   return optional(
     { id: o.id, customerId: o.customerId, programId: o.programId, counter: o.counter, kind: o.kind, amount: o.amount, createdAt: iso(o.createdAt) },
     { staffId: o.staffId, registerId: o.registerId, reason: o.reason },
+  );
+}
+
+export function cardImport(c: CardImportRec, now: number): S["CardImport"] {
+  return optional(
+    { id: c.id, programId: c.programId, counter: c.counter, amount: c.amount, status: statusOf(c, now), expiresAt: iso(c.expiresAt), createdAt: iso(c.createdAt) },
+    { label: c.label, claimedAt: c.claimedAt === undefined ? undefined : iso(c.claimedAt), customerId: c.customerId },
   );
 }
 

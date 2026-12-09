@@ -942,7 +942,7 @@ export interface paths {
          * Take a Card import by its Claim link
          * @description Called by the guest app on `/claim?token=<token>`. Without a device
          *     cookie the server creates a guest and a device and sets `ncf_device`,
-         *     like the first scan. The token of the Claim link is checked
+         *     like the first scan; a refused claim creates neither. The token of the Claim link is checked
          *     (`VALIDATION_FAILED`, `details.field: token`, `details.reason`):
          *     `unknown` (no such token, also a replaced or deleted one), `expired`
          *     (`expiresAt` has passed), `used` (another guest has taken it),

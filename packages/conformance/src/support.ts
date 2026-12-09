@@ -1,6 +1,6 @@
 // Shared helpers: per-actor cookie jars and a seeded world.
 import { type Client, createClient, ProtocolError, Transport } from "@nextcupfree/sdk";
-import type { Broadcast, BroadcastStatus, GuestEvent, ProgramConfig, Query, RegisterEvent, Schemas, TestBusiness, TestBusinessInput } from "@nextcupfree/sdk";
+import type { Broadcast, BroadcastStatus, CardImportLink, GuestEvent, ProgramConfig, Query, RegisterEvent, Schemas, TestBusiness, TestBusinessInput } from "@nextcupfree/sdk";
 
 /** A `kind` of NotificationPayload. */
 export type NotificationKind = Schemas["NotificationPayload"]["kind"];
@@ -382,4 +382,12 @@ export function wallTime(at: number, timeZone: string): string {
   }).formatToParts(new Date(at));
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}:${part("second")}`;
+}
+
+/** The token of a Claim link (`<guest app>/claim?token=<token>`). */
+export function claimToken(link: CardImportLink): string {
+  if (!link.claimUrl) throw new Error(`card import ${link.id} has no claimUrl`);
+  const token = new URL(link.claimUrl).searchParams.get("token");
+  if (!token) throw new Error(`no token in ${link.claimUrl}`);
+  return token;
 }

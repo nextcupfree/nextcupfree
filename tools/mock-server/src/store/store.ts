@@ -110,7 +110,7 @@ export type ScanRec = {
   scannedAt: number;
   createdAt: number;
 };
-export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment";
+export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import";
 export type OperationRec = {
   id: string;
   businessId: string;
@@ -123,6 +123,23 @@ export type OperationRec = {
   registerId?: string;
   reason?: string;
   createdAt: number;
+};
+/** A Card import; only the hash of its Claim link token is kept. */
+export type CardImportRec = {
+  id: string;
+  businessId: string;
+  programId: string;
+  counter: string;
+  amount: number;
+  label?: string;
+  tokenHash: string;
+  expiresAt: number;
+  /** The Owner who created it (`staffId` of the import Operation). */
+  createdBy: string;
+  createdAt: number;
+  claimedAt?: number;
+  /** The Customer that got the Stamps; follows recovery merges, cleared by `DELETE /guest`. */
+  customerId?: string;
 };
 export type RedemptionStatus = S["RedemptionStatus"];
 export type RedemptionRec = {
@@ -226,6 +243,7 @@ export class Store {
   reminders = new Map<string, ReminderRec>();
   custom = new Map<string, CustomRec>();
   images = new Map<string, ImageRec>();
+  cardImports = new Map<string, CardImportRec>();
   /** By `${businessId}:${kind}`. */
   entitySchemas = new Map<string, EntitySchemaRec>();
   tokens = new Map<string, TokenRec>();
