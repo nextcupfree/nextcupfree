@@ -29,5 +29,12 @@ export function commands({ t }: Context) {
     broadcastSend: (input: Body<"broadcastSend">, o?: CommandOptions): Promise<Ok<"broadcastSend">> => run("broadcast.send", input, o),
     /** Owner starts the 14-day Trial of the paid features, once per Business; returns the Business. */
     startTrial: (o?: CommandOptions): Promise<Ok<"startTrial">> => run("trial.start", undefined, o),
+    /**
+     * Owner creates Card imports from the rows of a CSV file (1–1000, all or none).
+     * The response is the only place with the Claim links of the new rows.
+     */
+    cardImportCreate: (input: Body<"cardImportCreate">, o?: CommandOptions): Promise<Ok<"cardImportCreate">> => run("cardImport.create", input, o),
+    /** Owner issues a new 90-day Claim link for a Card import; the earlier link stops working. */
+    cardImportLink: (input: Body<"cardImportLink">, o?: CommandOptions): Promise<Ok<"cardImportLink">> => run("cardImport.link", input, o),
   };
 }

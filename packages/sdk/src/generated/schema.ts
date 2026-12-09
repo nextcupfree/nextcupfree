@@ -199,9 +199,12 @@ export interface paths {
          * List entities of a kind
          * @description Staff only, own business. Read rights follow the role: Cashier sees
          *     registers and customers of their locations, programs, locations;
-         *     Owner sees everything (`segment`, `broadcast` and `image` are
-         *     Owner-only). `operation`, `redemption` and `image` are read-only
-         *     kinds (images are created with `POST /images`). Attrs are returned only in scopes the caller may read.
+         *     Owner sees everything (`segment`, `broadcast`, `image` and
+         *     `card-import` are Owner-only). `operation`, `redemption`, `image` and
+         *     `card-import` are read-only kinds (images are created with
+         *     `POST /images`, Card imports with `cardImport.create`). Filter fields
+         *     of `card-import`: `status`, `programId`, `label` (`contains`),
+         *     `createdAt`. Attrs are returned only in scopes the caller may read.
          */
         get: operations["listEntities"];
         put?: never;
@@ -209,8 +212,9 @@ export interface paths {
          * Create an entity
          * @description Owner only. Creatable kinds: `location`, `register`, `program`,
          *     `segment`, `broadcast` (as `draft`) and custom `x-*` kinds. Business,
-         *     staff, customers, operations and redemptions are created by sign-up,
-         *     invites, scans and commands. Quotas (`locations.max`, `registers.max`,
+         *     staff, customers, operations, redemptions and Card imports are created
+         *     by sign-up, invites, scans (customers also by a Guest code lookup or a
+         *     Card import claim) and commands. Quotas (`locations.max`, `registers.max`,
          *     `programs.max`, `attrs.maxBytes`) are checked; a registered entity
          *     schema validates attrs.
          */
@@ -238,8 +242,9 @@ export interface paths {
          *     history they are deleted, otherwise archived), `program` (deactivated;
          *     balances and the operation log are kept), `segment`, `broadcast` in
          *     `draft`, `staff` (a Cashier; the Owner cannot delete themselves) and
-         *     `x-*`, `image` (a logo that uses it is cleared). Customers are deleted
-         *     only by the guest (`DELETE /guest`).
+         *     `x-*`, `image` (a logo that uses it is cleared), `card-import` in any
+         *     status (a waiting Claim link stops working; the Operation of a claimed
+         *     one stays). Customers are deleted only by the guest (`DELETE /guest`).
          */
         delete: operations["deleteEntity"];
         options?: never;
@@ -703,6 +708,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/commands/cardImport.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Card imports with personal Claim links
+         * @description Owner only, on every plan. Moves Stamps of people from the previous
+         *     loyalty program of the business: every row becomes a Card import that
+         *     waits until a guest takes it with its Claim link
+         *     (`POST /guest/card-imports/claim`). The admin app reads the CSV file;
+         *     the server takes the rows as JSON. All rows or none.
+         *
+         *     Checks, in this order: role (a Cashier gets `FORBIDDEN`); `programId`
+         *     is an active Program of the business (`VALIDATION_FAILED`,
+         *     `details.field: programId`); `counter` exists in it
+         *     (`details.field: counter`); `rows` has 1 to 1000 items
+         *     (`details.field: rows`); every row in order: `rows.<i>.amount` is an
+         *     integer from 1 to the cost of the most expensive reward of the counter
+         *     when `carryOver` is off and the counter has rewards, otherwise from 1
+         *     to 10000 (`details.field: rows.<i>.amount`, `details.limit`), and
+         *     `rows.<i>.label` has at most 80 characters after trimming
+         *     (`details.field: rows.<i>.label`); quota `cardImports.max`: waiting
+         *     Card imports of the business plus the new rows (`QUOTA_EXCEEDED`,
+         *     `details.quota`, `details.limit`).
+         *
+         *     The response lists the Card imports in the order of `rows`, each with
+         *     its `claimUrl` (`<guest app>/claim?token=<token>`). The server keeps
+         *     only a hash of the token, so the link is shown only here and in
+         *     `cardImport.link`. A Claim link works 90 days. A replay with the same
+         *     `Idempotency-Key` returns the same Card imports (same ids and
+         *     `expiresAt`) with new tokens for those still `waiting`; the earlier
+         *     tokens stop working. Card imports no longer waiting come without
+         *     `claimUrl`.
+         */
+        post: operations["cardImportCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commands/cardImport.link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a new Claim link for a Card import
+         * @description Owner only (a Cashier gets `FORBIDDEN`). An unknown Card import or one
+         *     of another business → `NOT_FOUND`; a `claimed` one →
+         *     `VALIDATION_FAILED` (`details.field: status`). Otherwise a new token,
+         *     `expiresAt` = now + 90 days, and the earlier Claim link stops working
+         *     (also for an `expired` Card import, which becomes `waiting` again). A
+         *     replay with the same `Idempotency-Key` returns the same Card import
+         *     and `expiresAt` with a new token; the earlier one stops working.
+         */
+        post: operations["cardImportLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guest/cards": {
         parameters: {
             query?: never;
@@ -846,6 +923,41 @@ export interface paths {
          *     its own `ncf_device` cookie. The token works once.
          */
         post: operations["claimInstall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guest/card-imports/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a Card import by its Claim link
+         * @description Called by the guest app on `/claim?token=<token>`. Without a device
+         *     cookie the server creates a guest and a device and sets `ncf_device`,
+         *     like the first scan. The token of the Claim link is checked
+         *     (`VALIDATION_FAILED`, `details.field: token`, `details.reason`):
+         *     `unknown` (no such token, also a replaced or deleted one), `expired`
+         *     (`expiresAt` has passed), `used` (another guest has taken it),
+         *     `program` (the Program is inactive or deleted; the link keeps
+         *     working). A token taken by this very guest returns `200` again and
+         *     changes nothing.
+         *
+         *     On success, in one transaction: if the guest has a Customer in the
+         *     business, an Operation of kind `import` adds `amount` to its counter;
+         *     otherwise a Customer is created (a new Guest marker, no Welcome
+         *     Stamps) and gets that Operation. Program limits and `carryOver` are
+         *     not applied. The Card import becomes `claimed`. The response names the
+         *     business and lists the cards of the guest.
+         */
+        post: operations["claimCardImport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1514,10 +1626,13 @@ export interface components {
             programId: components["schemas"]["Id"];
             counter: string;
             /**
-             * @description `welcome` operations are created by the server and have no `staffId` (ADR-0009).
+             * @description `welcome` operations are created by the server and have no `staffId`
+             *     (ADR-0009). `import` operations are created when a guest takes a
+             *     Card import; their `staffId` is the Owner who created it, and they
+             *     have no `registerId`.
              * @enum {string}
              */
-            kind: "accrual" | "welcome" | "redemption" | "adjustment";
+            kind: "accrual" | "welcome" | "redemption" | "adjustment" | "import";
             amount: number;
             staffId?: components["schemas"]["Id"];
             registerId?: components["schemas"]["Id"];
@@ -1631,7 +1746,9 @@ export interface components {
              * @description Numeric limits checked by the server. `broadcasts.perCustomerPerWeek`
              *     (hard limit on every plan) counts Broadcast recipients and Reminders
              *     queued in the rolling 7 days; `broadcasts.perCustomerPerYear` counts
-             *     Broadcast recipients only; `images.max` counts stored images.
+             *     Broadcast recipients only; `images.max` counts stored images;
+             *     `cardImports.max` (hard limit on every plan) counts waiting Card
+             *     imports.
              * @example {
              *       "locations.max": 1,
              *       "registers.max": 2
@@ -1736,6 +1853,62 @@ export interface components {
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
         };
+        /**
+         * @description Computed at read time with the server time: `claimed` once a guest has
+         *     taken it; otherwise `expired` when `expiresAt` has passed; otherwise
+         *     `waiting`.
+         * @enum {string}
+         */
+        CardImportStatus: "waiting" | "claimed" | "expired";
+        /**
+         * @description Stamps of one person from the previous loyalty program of the business,
+         *     waiting until a guest takes them with a Claim link. Owner only.
+         */
+        CardImport: {
+            id: components["schemas"]["Id"];
+            programId: components["schemas"]["Id"];
+            counter: string;
+            amount: number;
+            /** @description The Owner's note (old card number or name), 1–80 characters; absent when empty. */
+            label?: string;
+            status: components["schemas"]["CardImportStatus"];
+            expiresAt: components["schemas"]["Timestamp"];
+            claimedAt?: components["schemas"]["Timestamp"];
+            /**
+             * @description The Customer that got the Stamps (the effective one after a recovery
+             *     merge); absent before the claim and after the guest deleted their data.
+             */
+            customerId?: components["schemas"]["Id"];
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        CardImportLink: components["schemas"]["CardImport"] & {
+            /**
+             * @description `<guest app>/claim?token=<token>`; present only for a `waiting`
+             *     Card import in the response of `cardImport.create` or `cardImport.link`.
+             */
+            claimUrl?: string;
+        };
+        CardImportLinks: {
+            cardImports: components["schemas"]["CardImportLink"][];
+        };
+        CardImportRow: {
+            /** @description Trimmed by the server; at most 80 characters after trimming; empty means none. */
+            label?: string;
+            amount: number;
+        };
+        CardImportInput: {
+            programId: components["schemas"]["Id"];
+            counter: string;
+            /** @description 1 to 1000 rows (checked by the server in the documented order). */
+            rows: components["schemas"]["CardImportRow"][];
+        };
+        CardImportRef: {
+            cardImportId: components["schemas"]["Id"];
+        };
+        CardImportClaim: {
+            businessId: components["schemas"]["Id"];
+            cards: components["schemas"]["GuestCard"][];
+        };
         /** @description Document of a custom `x-*` kind; the server does not know its meaning. */
         CustomEntity: {
             id: components["schemas"]["Id"];
@@ -1744,7 +1917,7 @@ export interface components {
             updatedAt?: components["schemas"]["Timestamp"];
         };
         /** @description One entity; the shape follows the `kind` of the request path. */
-        Entity: components["schemas"]["Business"] | components["schemas"]["Location"] | components["schemas"]["Register"] | components["schemas"]["StaffMember"] | components["schemas"]["ProgramEntity"] | components["schemas"]["CustomerEntity"] | components["schemas"]["Segment"] | components["schemas"]["Broadcast"] | components["schemas"]["Operation"] | components["schemas"]["Redemption"] | components["schemas"]["Image"] | components["schemas"]["CustomEntity"];
+        Entity: components["schemas"]["Business"] | components["schemas"]["Location"] | components["schemas"]["Register"] | components["schemas"]["StaffMember"] | components["schemas"]["ProgramEntity"] | components["schemas"]["CustomerEntity"] | components["schemas"]["Segment"] | components["schemas"]["Broadcast"] | components["schemas"]["Operation"] | components["schemas"]["Redemption"] | components["schemas"]["Image"] | components["schemas"]["CardImport"] | components["schemas"]["CustomEntity"];
         EntityPage: {
             items: components["schemas"]["Entity"][];
             /** @description Absent on the last page. */
@@ -3343,6 +3516,70 @@ export interface operations {
             501: components["responses"]["NotImplemented"];
         };
     };
+    cardImportCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardImportInput"];
+            };
+        };
+        responses: {
+            /** @description The Card imports with their Claim links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardImportLinks"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["QuotaExceeded"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    cardImportLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardImportRef"];
+            };
+        };
+        responses: {
+            /** @description The Card import with its new Claim link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardImportLink"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
     listGuestCards: {
         parameters: {
             query?: never;
@@ -3542,6 +3779,38 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["RateLimited"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    claimCardImport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenInput"];
+            };
+        };
+        responses: {
+            /** @description The business of the Card import and the cards of the guest. */
+            200: {
+                headers: {
+                    /** @description `ncf_device` token, when the device had none. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardImportClaim"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
             501: components["responses"]["NotImplemented"];
         };

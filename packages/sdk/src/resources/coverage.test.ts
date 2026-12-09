@@ -46,6 +46,10 @@ const rows: Row[] = [
     method: "POST", path: "/images", raw: { type: "image/png" },
   },
   { operationId: "getInstallManifest", call: (c) => c.guest.installManifest("tok/1"), method: "GET", path: "/manifest/tok%2F1" },
+  {
+    operationId: "claimCardImport", call: (c) => c.guest.claimCardImport({ token: "t".repeat(16) }),
+    method: "POST", path: "/guest/card-imports/claim", body: { token: "t".repeat(16) },
+  },
   { operationId: "claimInstall", call: (c) => c.guest.claimInstall({ token: "t".repeat(16) }), method: "POST", path: "/guest/claim-install", body: { token: "t".repeat(16) } },
   {
     operationId: "confirmRedemption", call: (c) => c.guest.confirmRedemption("rdm_1", { token: "c".repeat(16) }),
@@ -143,6 +147,14 @@ const rows: Row[] = [
   { operationId: "staffInvite", call: (c) => c.commands.staffInvite({ role: "cashier" }), method: "POST", path: "/commands/staff.invite", body: { role: "cashier" } },
   { operationId: "broadcastSend", call: (c) => c.commands.broadcastSend({ broadcastId: "brd_1" }), method: "POST", path: "/commands/broadcast.send", body: { broadcastId: "brd_1" } },
   { operationId: "startTrial", call: (c) => c.commands.startTrial(), method: "POST", path: "/commands/trial.start" },
+  {
+    operationId: "cardImportCreate", call: (c) => c.commands.cardImportCreate({ programId: "prg_1", counter: "stamps", rows: [{ amount: 2 }] }),
+    method: "POST", path: "/commands/cardImport.create", body: { programId: "prg_1", counter: "stamps", rows: [{ amount: 2 }] },
+  },
+  {
+    operationId: "cardImportLink", call: (c) => c.commands.cardImportLink({ cardImportId: "cim_1" }),
+    method: "POST", path: "/commands/cardImport.link", body: { cardImportId: "cim_1" },
+  },
   // Reports
   {
     operationId: "runQuery", call: (c) => c.reports.query({ dataset: "operations", measures: ["count"] }),
