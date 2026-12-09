@@ -1,5 +1,6 @@
 // One report of the Statistics page: runs its definition on its own and shows a number, a ratio, a chart or top guests.
 import type { ReportDefinition } from "@nextcupfree/reports";
+import { formatRubles } from "@nextcupfree/mechanics";
 import { Card, Spinner, useFormatters, useLocale, useT, type Translate } from "@nextcupfree/ui";
 import { useCallback, useId, type ReactNode } from "react";
 import { useSdk } from "../../app/sdk-context.tsx";
@@ -66,6 +67,8 @@ export function ReportBody({ definition, data, timeZone, names }: ReportBodyProp
   const { locale } = useLocale();
   const { formatNumber, formatDate } = useFormatters();
   const { view } = definition;
+  // `money` values are kopecks; avg can be fractional, so round to whole kopecks first.
+  const format = view.format === "money" ? (v: number) => formatRubles(Math.round(v), locale) : formatNumber;
   const dims = data.columns.length - (definition.query.measures?.length || 1);
   const yAt = view.y ? data.columns.findIndex((c) => c.name === view.y) : dims;
   const value = (row: readonly unknown[]) => {
@@ -73,7 +76,7 @@ export function ReportBody({ definition, data, timeZone, names }: ReportBodyProp
     return typeof v === "number" ? v : null;
   };
 
-  if (view.type === "number") return <NumberTile value={data.rows[0] ? value(data.rows[0]) : null} />;
+  if (view.type === "number") return <NumberTile value={data.rows[0] ? value(data.rows[0]) : null} format={format} />;
 
   const xAt = Math.max(0, view.x ? data.columns.findIndex((c) => c.name === view.x) : 0);
   const xColumn = data.columns[xAt];
@@ -114,7 +117,7 @@ export function ReportBody({ definition, data, timeZone, names }: ReportBodyProp
   const rows = data.rows.map((row) => ({
     label: label(xColumn, row[xAt]),
     ...(others.length > 0 ? { cells: others.map((o) => label(o.column, row[o.at])) } : {}),
-    value: formatNumber(value(row) ?? 0),
+    value: format(value(row) ?? 0),
   }));
   const columns = [header(xColumn), ...others.map((o) => header(o.column)), definition.title[locale]];
   return (

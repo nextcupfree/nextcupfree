@@ -4,12 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
   customerEntity,
+  docsProgram,
   errorBody,
   fakeServer,
   filterOf,
   location,
   owner,
   ownerSession,
+  pointsProgram,
   renderApp,
   renderWithProviders,
   sessionWithFeatures,
@@ -18,7 +20,7 @@ import {
 } from "../../test-utils.tsx";
 import { ReportCard } from "./ReportCard.tsx";
 
-type Body = { dataset: string; dimensions?: string[]; filters?: { field: string; value?: unknown }[]; timeZone?: string };
+type Body = { dataset: string; measures?: string[]; dimensions?: string[]; filters?: { field: string; value?: unknown }[]; timeZone?: string };
 
 const count = [{ name: "count", type: "number" }];
 const byTime = (name = "count") => [
@@ -70,6 +72,8 @@ function answer(call: ServerCall) {
         ["2026-12-13T21:00:00Z", 5],
       ]);
     case "operations":
+      if (q.measures?.[0] === "avg:receiptAmount") return result([{ name: "avg:receiptAmount", type: "number" }], [[123450]]);
+      if (q.measures?.[0] === "sum:receiptAmount") return result(byTime("sum:receiptAmount"), [["2026-11-30T00:00:00Z", 49990]]);
       if (q.dimensions?.[0] === "staffId") return result(byId("staffId", "sum:amount"), [["stf_owner", 30], ["stf_2", 12]]);
       return result(byTime("sum:amount"), []);
     case "redemptions":
@@ -85,6 +89,7 @@ function server(extra: Record<string, Handler> = {}) {
     "GET /entities/location": () => ({ body: { items: [location(), location({ id: "loc_2", name: "Тверская, 7", timezone: "Europe/Moscow" })] } }),
     "GET /entities/customer": () => ({ body: { items: [customerEntity(), customerEntity({ id: "cus_2", marker: "🐻 12" })] } }),
     "GET /entities/staff": () => ({ body: { items: [owner(), owner({ id: "stf_2", role: "cashier", displayName: "Вера" })] } }),
+    "GET /entities/program": () => ({ body: { items: [docsProgram()] } }),
     "POST /query": answer,
     ...extra,
   });
@@ -127,6 +132,20 @@ describe("ReportsPage", () => {
     const queries = s.find("POST /query");
     expect(queries).toHaveLength(15);
     expect(queries.every((c) => (c.body as Body).timeZone === "Europe/Moscow")).toBe(true);
+  });
+
+  it("shows the reports of the mechanics in use, with bills in rubles", async () => {
+    const s = server({
+      "GET /entities/program": () => ({ body: { items: [pointsProgram(), docsProgram({ id: "prg_2", active: false })] } }),
+    });
+    await openPage(s);
+    const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(titles).toContain("Points given");
+    expect(titles).toContain("Bills with points");
+    expect(titles).not.toContain("Stamps given");
+    expect(titles).not.toContain("Stamps by cashier");
+    expect(within(card("Average bill")).getByText(/1,234\.50 ₽/)).toBeTruthy();
+    expect(within(card("Bills with points")).getByText("499.90 ₽")).toBeTruthy();
   });
 
   it("locks the breakdowns on the free plan and runs nothing for them", async () => {

@@ -9,7 +9,7 @@
     "dataset": "notifications",
     "measures": ["count"],
     "filters": [
-      { "field": "kind", "op": "in", "value": ["reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack"] },
+      { "field": "kind", "op": "in", "value": ["reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack", "reminder.expiring"] },
       { "field": "createdAt", "op": "gte", "value": "-30d" }
     ]
   },

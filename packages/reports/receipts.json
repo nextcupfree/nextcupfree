@@ -1,0 +1,18 @@
+{
+  "id": "receipts",
+  "title": { "ru": "Чеки с баллами", "en": "Bills with points" },
+  "description": { "ru": "Сумма чеков с начислением баллов по дням за 30 дней", "en": "Sum of bills with a points accrual per day, last 30 days" },
+  "mechanic": "points",
+  "query": {
+    "dataset": "operations",
+    "measures": ["sum:receiptAmount"],
+    "dimensions": ["createdAt"],
+    "timeGrain": "day",
+    "filters": [
+      { "field": "kind", "op": "eq", "value": "accrual" },
+      { "field": "receiptAmount", "op": "exists" },
+      { "field": "createdAt", "op": "gte", "value": "-30d" }
+    ]
+  },
+  "view": { "type": "line", "x": "createdAt", "y": "sum:receiptAmount", "format": "money" }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "average-receipt",
+  "title": { "ru": "Средний чек", "en": "Average bill" },
+  "description": { "ru": "Чеки с начислением баллов за 30 дней", "en": "Bills with a points accrual, last 30 days" },
+  "mechanic": "points",
+  "query": {
+    "dataset": "operations",
+    "measures": ["avg:receiptAmount"],
+    "filters": [
+      { "field": "kind", "op": "eq", "value": "accrual" },
+      { "field": "receiptAmount", "op": "exists" },
+      { "field": "createdAt", "op": "gte", "value": "-30d" }
+    ]
+  },
+  "view": { "type": "number", "y": "avg:receiptAmount", "format": "money" }
+}

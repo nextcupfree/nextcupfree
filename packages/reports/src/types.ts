@@ -13,6 +13,8 @@ export type ReportView = {
   series?: string;
   /** Fold the day buckets of `x` into days of the week, Monday first. */
   fold?: "weekday";
+  /** `money`: the values are kopecks, shown in rubles. */
+  format?: "money";
 };
 
 export type ReportDefinition = {
@@ -25,4 +27,6 @@ export type ReportDefinition = {
   view: ReportView;
   /** Plan feature; without it the report is shown locked and not run. */
   requiresFeature?: string;
+  /** Shown only while an active Program uses this mechanic (`program.mechanic`). */
+  mechanic?: string;
 };
