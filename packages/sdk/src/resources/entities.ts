@@ -1,3 +1,4 @@
+import type { CommandOptions } from "./commands.ts";
 import { type Context, enc } from "./context.ts";
 import type { Body, Ok, Schemas } from "./types.ts";
 
@@ -11,21 +12,23 @@ export type ListOptions = {
 /** Entity CRUD over `/entities/{kind}`; custom kinds are `x-<name>`. */
 export function entities({ t }: Context) {
   const path = (kind: string, id?: string) => `/entities/${enc(kind)}${id === undefined ? "" : `/${enc(id)}`}`;
+  const key = (o: CommandOptions) => (o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {});
   return {
     /** One page, oldest first; pass `nextCursor` to continue. */
     list: (kind: string, o: ListOptions = {}): Promise<Ok<"listEntities">> =>
       t.request("GET", path(kind), {
         query: { filter: o.filter && JSON.stringify(o.filter), cursor: o.cursor, limit: o.limit },
       }),
-    create: (kind: string, input: Body<"createEntity">): Promise<Ok<"createEntity">> =>
-      t.request("POST", path(kind), { body: input }),
+    /** Mutations take `idempotencyKey` to repeat a call whose outcome is unknown; default: a new key per call. */
+    create: (kind: string, input: Body<"createEntity">, o: CommandOptions = {}): Promise<Ok<"createEntity">> =>
+      t.request("POST", path(kind), { body: input, ...key(o) }),
     get: (kind: string, id: string): Promise<Ok<"getEntity">> => t.request("GET", path(kind, id)),
-    update: (kind: string, id: string, input: Body<"updateEntity">): Promise<Ok<"updateEntity">> =>
-      t.request("PATCH", path(kind, id), { body: input }),
-    delete: (kind: string, id: string): Promise<void> => t.request("DELETE", path(kind, id)),
+    update: (kind: string, id: string, input: Body<"updateEntity">, o: CommandOptions = {}): Promise<Ok<"updateEntity">> =>
+      t.request("PATCH", path(kind, id), { body: input, ...key(o) }),
+    delete: (kind: string, id: string, o: CommandOptions = {}): Promise<void> => t.request("DELETE", path(kind, id), key(o)),
     /** JSON Merge Patch of one attrs scope, validated against the entity schema. */
-    patchAttrs: (kind: string, id: string, input: Body<"patchEntityAttrs">): Promise<Ok<"patchEntityAttrs">> =>
-      t.request("PATCH", `${path(kind, id)}/attrs`, { body: input }),
+    patchAttrs: (kind: string, id: string, input: Body<"patchEntityAttrs">, o: CommandOptions = {}): Promise<Ok<"patchEntityAttrs">> =>
+      t.request("PATCH", `${path(kind, id)}/attrs`, { body: input, ...key(o) }),
   };
 }
 

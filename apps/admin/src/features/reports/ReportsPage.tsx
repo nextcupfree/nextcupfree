@@ -1,4 +1,5 @@
-// `/reports` (Owner): the Statistics cards of packages/reports in the business time zone, with id categories named.
+// `/reports` (Owner): the Statistics cards of packages/reports and the Saved reports, in the business
+// time zone, with id categories named.
 import { reportDefinitions } from "@nextcupfree/reports";
 import { Spinner, Stack, useT } from "@nextcupfree/ui";
 import { useCallback } from "react";
@@ -13,6 +14,8 @@ import { useLoad } from "../../shared/useLoad.ts";
 import { reportsMessages } from "./messages.ts";
 import { loadNames, nameKindsOf } from "./names.ts";
 import { ReportCard } from "./ReportCard.tsx";
+import { isBroken, loadSavedReports } from "./saved-reports.ts";
+import { SavedReports } from "./SavedReports.tsx";
 import { reportTimeZone } from "./time-zone.ts";
 import "./reports.css";
 
@@ -23,19 +26,18 @@ export function ReportsPage() {
   const sdk = useSdk();
   const { state: session } = useSession();
   const features = session.status === "signed-in" ? session.business.plan.features : noFeatures;
-  const load = useCallback(async () => {
-    const locations = (await listAll<Location>(sdk, "location")).items;
-    // Names only for the cards that run: a locked card sends nothing.
-    const open = reportDefinitions.filter((d) => !d.requiresFeature || features.includes(d.requiresFeature));
-    const names = await loadNames(
-      sdk,
-      nameKindsOf(open.map((d) => d.view.x)),
-      { location: locations },
-    );
-    return { timeZone: reportTimeZone(locations), names };
-  }, [sdk, features]);
-  const { state, reload } = useLoad(load, "report time zone");
   const builder = features.includes(reportsBuilder);
+  const load = useCallback(async () => {
+    const [locations, saved] = await Promise.all([listAll<Location>(sdk, "location").then((r) => r.items), loadSavedReports(sdk)]);
+    // Names only for the cards that run: a locked card sends nothing.
+    const open = [
+      ...reportDefinitions.filter((d) => !d.requiresFeature || features.includes(d.requiresFeature)),
+      ...(builder ? saved.flatMap((e) => (isBroken(e) ? [] : [e.definition])) : []),
+    ];
+    const names = await loadNames(sdk, nameKindsOf(open.map((d) => d.view.x)), { location: locations });
+    return { timeZone: reportTimeZone(locations), names, saved };
+  }, [sdk, features, builder]);
+  const { state, reload } = useLoad(load, "reports");
 
   return (
     <Stack gap={3}>
@@ -46,11 +48,14 @@ export function ReportsPage() {
       {state.status === "loading" ? <Spinner /> : null}
       {state.status === "error" ? <ErrorNotice error={state.error} onRetry={reload} /> : null}
       {state.status === "ready" ? (
-        <div className="ncf-reports">
-          {reportDefinitions.map((definition) => (
-            <ReportCard key={definition.id} definition={definition} timeZone={state.data.timeZone} features={features} names={state.data.names} />
-          ))}
-        </div>
+        <>
+          <div className="ncf-reports">
+            {reportDefinitions.map((definition) => (
+              <ReportCard key={definition.id} definition={definition} timeZone={state.data.timeZone} features={features} names={state.data.names} />
+            ))}
+          </div>
+          <SavedReports entries={state.data.saved} timeZone={state.data.timeZone} features={features} names={state.data.names} />
+        </>
       ) : null}
     </Stack>
   );

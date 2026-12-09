@@ -31,4 +31,14 @@ describe("createClient", () => {
     expect(header(f.calls[0], "Idempotency-Key")).toBe("key-1");
     expect(header(f.calls[1], "Idempotency-Key")).not.toBe("key-1");
   });
+
+  it("passes an entity mutation's Idempotency-Key through", async () => {
+    const f = fakeFetch([json(201, {}), json(200, {}), json(200, {}), new Response(null, { status: 204 })]);
+    const c = createClient({ baseUrl: "http://s/api/v1", fetch: f.fetch });
+    await c.entities.create("x-report", { attrs: {} }, { idempotencyKey: "k1" });
+    await c.entities.update("location", "loc_1", { name: "A" }, { idempotencyKey: "k2" });
+    await c.entities.patchAttrs("x-report", "ent_1", { scope: "owner", patch: {} }, { idempotencyKey: "k3" });
+    await c.entities.delete("x-report", "ent_1", { idempotencyKey: "k4" });
+    expect(f.calls.map((x) => header(x, "Idempotency-Key"))).toEqual(["k1", "k2", "k3", "k4"]);
+  });
 });

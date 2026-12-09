@@ -122,6 +122,7 @@ describe("ReportsPage", () => {
       "Stamps by cashier",
       "Rewards by cashier",
       "Top guests",
+      "Saved reports",
     ]);
     const queries = s.find("POST /query");
     expect(queries).toHaveLength(15);
@@ -215,6 +216,67 @@ describe("ReportsPage", () => {
     await userEvent.click(within(redemptions).getByRole("button", { name: "Retry" }));
     expect(await within(redemptions).findByRole("table")).toBeTruthy();
     expect(s.find("POST /query").length).toBe(before + 1);
+  });
+});
+
+const savedReport = (id: string, owner: unknown, createdAt = "2026-12-01T09:00:00Z") => ({ id, attrs: { owner }, createdAt });
+const visitsByLocation = {
+  v: 1,
+  query: { dataset: "scans", measures: ["count"], dimensions: ["locationId"], filters: [{ field: "createdAt", op: "gte", value: "-30d" }] },
+  view: { type: "bar", x: "locationId", y: "count" },
+};
+
+function withSaved(extra: Record<string, Handler> = {}) {
+  return server({
+    "GET /entities/x-report": () => ({
+      body: {
+        items: [savedReport("ent_2", { title: "Сломанный" }, "2026-12-02T00:00:00Z"), savedReport("ent_1", { title: "Мои визиты", report: visitsByLocation })],
+      },
+    }),
+    "DELETE /entities/x-report/ent_1": () => ({ status: 204 }),
+    ...extra,
+  });
+}
+
+describe("Saved reports", () => {
+  const section = () => screen.getByRole("region", { name: "Saved reports" });
+
+  it("shows each Saved report with its chart, oldest first", async () => {
+    await openPage(withSaved(), paid);
+    const mine = within(section()).getByRole("region", { name: "Мои визиты" });
+    const rows = within(within(mine).getByRole("table")).getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.textContent)).toEqual(["Тверская, 78", "Ленина, 15", "No location1"]);
+    expect(within(mine).getByRole("link", { name: "Edit" }).getAttribute("href")).toBe("/reports/builder/ent_1");
+    const names = within(section())
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent);
+    expect(names).toEqual(["Мои визиты", "Сломанный"]);
+    expect(within(section()).getByText("This report cannot be shown")).toBeTruthy();
+  });
+
+  it("deletes a Saved report after a confirmation", async () => {
+    const s = withSaved();
+    await openPage(s, paid);
+    const mine = within(section()).getByRole("region", { name: "Мои визиты" });
+    await userEvent.click(within(mine).getByRole("button", { name: "Delete" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(within(section()).queryByRole("region", { name: "Мои визиты" })).toBeNull());
+    expect(s.find("DELETE /entities/x-report/ent_1")).toHaveLength(1);
+    expect(s.find("DELETE /entities/x-report/ent_1")[0]?.headers.get("Idempotency-Key")).toBeTruthy();
+  });
+
+  it("locks Saved reports on a plan without the builder but still deletes them", async () => {
+    const s = withSaved();
+    await openPage(s);
+    const mine = within(section()).getByRole("region", { name: "Мои визиты" });
+    expect(within(mine).getByText(/Available on a paid plan/)).toBeTruthy();
+    expect(s.find("POST /query").filter((c) => (c.body as Body).dimensions?.[0] === "locationId")).toHaveLength(0);
+    expect(within(mine).getByRole("button", { name: "Delete" })).toBeTruthy();
+  });
+
+  it("invites to build the first report", async () => {
+    await openPage(server(), paid);
+    expect(within(section()).getByText(/No saved reports yet/)).toBeTruthy();
   });
 });
 

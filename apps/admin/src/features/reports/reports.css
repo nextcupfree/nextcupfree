@@ -80,3 +80,28 @@
 .ncf-top-guests li > * + * {
   margin-inline-start: var(--ncf-space-2);
 }
+
+.ncf-builder {
+  max-width: 48rem;
+}
+
+.ncf-builder__conditions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ncf-builder__condition {
+  margin: 0;
+  padding: var(--ncf-space-2);
+  border: 1px solid var(--ncf-color-border);
+  border-radius: var(--ncf-radius-s);
+}
+
+.ncf-builder__condition legend {
+  padding-inline: var(--ncf-space-1);
+}
+
+.ncf-saved-reports {
+  margin-block-start: var(--ncf-space-3);
+}
