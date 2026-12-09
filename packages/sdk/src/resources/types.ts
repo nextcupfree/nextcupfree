@@ -30,11 +30,24 @@ export type TestClock = Schemas["TestClock"];
 export type ProgramConfig = Schemas["ProgramConfig"];
 export type Reminders = Schemas["Reminders"];
 export type CounterConfig = Schemas["CounterConfig"];
+export type CounterEarn = Schemas["CounterEarn"];
+export type CounterSpend = Schemas["CounterSpend"];
+export type BalanceExpiries = Schemas["BalanceExpiries"];
 export type Customer = Schemas["Customer"];
 export type Operation = Schemas["Operation"];
 export type Entity = Schemas["Entity"];
 export type EntityKind = Schemas["EntityKind"];
 export type Redemption = Schemas["Redemption"];
+export type RedemptionKind = Schemas["RedemptionKind"];
+/** A Redemption of a Reward: it has a `rewardId`. */
+export type RewardRedemption = Redemption & { kind: "reward"; rewardId: string };
+/** A Points discount on a receipt: `cost` points (= rubles) off `receiptAmount` kopecks. */
+export type DiscountRedemption = Omit<Redemption, "rewardId"> & { kind: "discount"; receiptAmount: number };
+/** `redemption.request` of a Reward. */
+export type RewardRedemptionInput = { customerId: string; programId: string; rewardId: string; registerId?: string };
+/** `redemption.request` of a Points discount: `amount` points off a receipt of `receiptAmount` kopecks. */
+export type DiscountRedemptionInput = { customerId: string; programId: string; counter: string; amount: number; receiptAmount: number; registerId?: string };
+export type RedemptionRequestInput = RewardRedemptionInput | DiscountRedemptionInput;
 export type Segment = Schemas["Segment"];
 export type Broadcast = Schemas["Broadcast"];
 export type BroadcastStatus = Schemas["BroadcastStatus"];

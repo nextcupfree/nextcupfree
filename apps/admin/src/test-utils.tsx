@@ -170,6 +170,7 @@ export function redemption(overrides: Partial<Redemption> = {}): Redemption {
     id: "rdm_1",
     customerId: "cus_1",
     programId: "prg_1",
+    kind: "reward",
     rewardId: "free-coffee",
     counter: "stamps",
     cost: 6,

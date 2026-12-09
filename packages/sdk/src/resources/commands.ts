@@ -1,5 +1,5 @@
 import type { Context } from "./context.ts";
-import type { Body, Ok } from "./types.ts";
+import type { Body, Ok, RedemptionRequestInput } from "./types.ts";
 
 export type CommandOptions = {
   /** Reuse a key to repeat a call whose outcome is unknown; default: a new key per call. */
@@ -12,13 +12,18 @@ export function commands({ t }: Context) {
     t.request("POST", `/commands/${name}`, { body, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) });
   return {
     /**
-     * Accrue units to a Customer. Limits are checked in protocol order:
+     * Accrue units to a Customer: `amount` units, or `receiptAmount` kopecks
+     * that the server turns into units by the counter's `earn` rule. Limits are checked in protocol order:
      * maxPerOperation, carryOver, cooldownMinutes, maxPerDay; a rejected
      * accrual is LIMIT_EXCEEDED with `limit` and `allowed`, never truncated.
      */
     accrualCreate: (input: Body<"accrualCreate">, o?: CommandOptions): Promise<Ok<"accrualCreate">> => run("accrual.create", input, o),
-    /** Ask the guest to confirm a Redemption; needs a push-ready Customer. One pending redemption at a time. */
-    redemptionRequest: (input: Body<"redemptionRequest">, o?: CommandOptions): Promise<Ok<"redemptionRequest">> => run("redemption.request", input, o),
+    /**
+     * Ask the guest to confirm a Redemption of a Reward (`rewardId`) or a
+     * Points discount (`counter`, `amount`, `receiptAmount`); needs a
+     * push-ready Customer. One pending redemption at a time.
+     */
+    redemptionRequest: (input: RedemptionRequestInput, o?: CommandOptions): Promise<Ok<"redemptionRequest">> => run("redemption.request", input, o),
     redemptionResend: (input: Body<"redemptionResend">, o?: CommandOptions): Promise<Ok<"redemptionResend">> => run("redemption.resend", input, o),
     redemptionCancel: (input: Body<"redemptionCancel">, o?: CommandOptions): Promise<Ok<"redemptionCancel">> => run("redemption.cancel", input, o),
     /** Owner correction of a counter with a reason; never below zero. */

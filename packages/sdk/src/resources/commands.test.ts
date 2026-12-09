@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createClient, ProtocolError } from "../index.ts";
+import { createClient, isDiscount, ProtocolError } from "../index.ts";
+import type { CounterConfig, Customer, DiscountRedemption, DiscountRedemptionInput, Redemption } from "../index.ts";
 import { fakeFetch, header, json } from "../transport/test-helpers.ts";
 
 const base = "http://s/api/v1";
@@ -140,5 +141,48 @@ describe("testSupport.settlePlanPayment", () => {
     expect(f.calls[0]?.url).toBe(`${base}/_test/plan-payments/pay_1/settle`);
     expect(JSON.parse(String(f.calls[0]?.init.body))).toEqual({ result: "succeeded" });
     expect(out.paidUntil).toBe("2027-01-08T10:00:00Z");
+  });
+});
+
+describe("points: receipt accruals and discounts", () => {
+  const operation = { id: "op_1", customerId: "cus_1", programId: "prg_1", counter: "points", kind: "accrual", amount: 25, receiptAmount: 50000, createdAt: "2026-12-10T10:00:00Z" };
+
+  it("accrues by receipt amount without units", async () => {
+    const f = fakeFetch([json(200, { operation, balance: 25 })]);
+    const c = createClient({ baseUrl: base, fetch: f.fetch });
+    const out = await c.commands.accrualCreate({ customerId: "cus_1", programId: "prg_1", counter: "points", receiptAmount: 50000 }, { idempotencyKey: "key-3" });
+    expect(f.calls[0]?.url).toBe(`${base}/commands/accrual.create`);
+    expect(JSON.parse(String(f.calls[0]?.init.body))).toEqual({ customerId: "cus_1", programId: "prg_1", counter: "points", receiptAmount: 50000 });
+    expect(out.operation.receiptAmount).toBe(50000);
+  });
+
+  it("requests a Points discount and returns a Redemption of kind discount", async () => {
+    const redemption: DiscountRedemption = {
+      id: "red_1", customerId: "cus_1", programId: "prg_1", kind: "discount", counter: "points", cost: 240, receiptAmount: 80000,
+      status: "pending", requestedAt: "2026-12-10T10:00:00Z", expiresAt: "2026-12-10T10:05:00Z",
+    };
+    const f = fakeFetch([json(200, { redemption })]);
+    const c = createClient({ baseUrl: base, fetch: f.fetch });
+    const input: DiscountRedemptionInput = { customerId: "cus_1", programId: "prg_1", counter: "points", amount: 240, receiptAmount: 80000 };
+    const out = await c.commands.redemptionRequest(input);
+    expect(JSON.parse(String(f.calls[0]?.init.body))).toEqual(input);
+    expect(out.redemption.kind).toBe("discount");
+    expect(isDiscount(out.redemption)).toBe(true);
+  });
+
+  it("keeps the reason and the allowed amount of a refused discount", async () => {
+    const f = fakeFetch([json(400, { error: { code: "VALIDATION_FAILED", message: "x", details: { field: "amount", reason: "overMaxPercent", allowed: 240 } } })]);
+    const c = createClient({ baseUrl: base, fetch: f.fetch });
+    const err = await c.commands.redemptionRequest({ customerId: "cus_1", programId: "prg_1", counter: "points", amount: 241, receiptAmount: 80000 }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: "VALIDATION_FAILED", details: { field: "amount", reason: "overMaxPercent", allowed: 240 } });
+  });
+
+  it("types a reward Redemption and the balance expiry of a Customer", () => {
+    const reward: Redemption = { id: "red_2", customerId: "cus_1", programId: "prg_1", kind: "reward", rewardId: "free-coffee", counter: "stamps", cost: 6, status: "confirmed", requestedAt: "2026-12-10T10:00:00Z", expiresAt: "2026-12-10T10:05:00Z" };
+    expect(isDiscount(reward)).toBe(false);
+    const customer: Customer = { id: "cus_1", marker: "🦊 47", pushReady: true, balances: { prg_1: { points: 40 } }, balanceExpiresAt: { prg_1: { points: "2027-06-08T10:00:00Z" } } };
+    expect(customer.balanceExpiresAt?.["prg_1"]?.["points"]).toBe("2027-06-08T10:00:00Z");
+    const counter: CounterConfig = { carryOver: true, earn: { basisPoints: 500 }, spend: { maxPercent: 30 }, expireAfterDays: 180 };
+    expect(counter.earn?.basisPoints).toBe(500);
   });
 });
