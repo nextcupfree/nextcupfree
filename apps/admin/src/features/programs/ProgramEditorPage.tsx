@@ -3,15 +3,20 @@ import { Button, Card, Notice, Spinner, Stack, Switch, useT } from "@nextcupfree
 import { useCallback, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
+import { useSignedIn } from "../../app/session.tsx";
 import { useConfirm } from "../../shared/ConfirmDialog.tsx";
 import { listAll } from "../../shared/entities.ts";
 import { detailNumber, detailString, protocolCode } from "../../shared/error-details.ts";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { errorCode } from "../../shared/errors.ts";
+import { assetImagesOf, packWithImages, type AssetImages } from "../../shared/images.ts";
 import { LocationScope, scopeBody, scopePatch } from "../../shared/LocationScope.tsx";
+import { mergePatchFor } from "../../shared/merge-patch.ts";
+import { brandingFeature, hasFeature } from "../../shared/plan.ts";
 import { mainCounter } from "../../shared/programs.ts";
 import type { Location, ProgramEntity } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
+import { CustomImages } from "./CustomImages.tsx";
 import { programsMessages } from "./messages.ts";
 import { reminderErrors, reminderField, remindersForm, toReminders, type ReminderKind } from "./reminders.ts";
 import { RemindersSection } from "./RemindersSection.tsx";
@@ -54,6 +59,8 @@ function ProgramEditor({ program, locations }: EditorData) {
   const [active, setActive] = useState(program?.active ?? true);
   const [scope, setScope] = useState<string[] | undefined>(program?.locationIds);
   const [reminders, setReminders] = useState(() => remindersForm(program?.reminders));
+  const { business } = useSignedIn();
+  const [images, setImages] = useState<AssetImages>(() => assetImagesOf(program?.attrs));
   const [current, setCurrent] = useState(program);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -117,7 +124,8 @@ function ProgramEditor({ program, locations }: EditorData) {
     if (!current) {
       const program = m.toProgramConfig(config);
       const rules = toReminders(reminders);
-      const body = { ...program, ...(Object.keys(rules).length > 0 ? { reminders: rules } : {}), active, ...scopeBody(scope) };
+      const attrs = Object.keys(images).length > 0 ? { attrs: { public: { assetImages: images } } } : {};
+      const body = { ...program, ...(Object.keys(rules).length > 0 ? { reminders: rules } : {}), active, ...scopeBody(scope), ...attrs };
       const created = await run("save", () => sdk.entities.create("program", body), program);
       if (created) void navigate(`/programs/${encodeURIComponent(created.id)}`, { replace: true, state: { saved: true } satisfies EditorNavigationState });
       return;
@@ -135,7 +143,15 @@ function ProgramEditor({ program, locations }: EditorData) {
     };
     const updated = await run("save", () => sdk.entities.update("program", current.id, patch), program);
     if (!updated) return;
-    const next = updated as ProgramEntity;
+    let next = updated as ProgramEntity;
+    const before = assetImagesOf(current.attrs);
+    const asAttrs = (i: AssetImages) => (Object.keys(i).length > 0 ? { assetImages: i } : {});
+    const imagesPatch = mergePatchFor(asAttrs(before), asAttrs(images)) as Record<string, unknown>;
+    if (Object.keys(imagesPatch).length > 0) {
+      const attrs = await run("images", () => sdk.entities.patchAttrs("program", current.id, { scope: "public", patch: imagesPatch }));
+      if (!attrs) return;
+      next = { ...next, attrs };
+    }
     setCurrent(next);
     setScope(next.locationIds);
     setSaved(true);
@@ -165,6 +181,7 @@ function ProgramEditor({ program, locations }: EditorData) {
               onChange={editScope}
               error={serverField?.locations ? t("editor.locationsInvalid") : undefined}
             />
+            <CustomImages value={images} onChange={setImages} assetPack={preview.assetPack} locked={!hasFeature(business, brandingFeature)} />
             <RemindersSection value={reminders} onChange={editReminders} refused={serverField?.reminder} />
             <Switch label={t("editor.active")} hint={t("editor.activeHint")} checked={active} onChange={setActive} />
             {tried && invalid ? <Notice tone="warning">{t("editor.invalid")}</Notice> : null}
@@ -186,7 +203,7 @@ function ProgramEditor({ program, locations }: EditorData) {
           <section aria-label={t("editor.preview")}>
             <Stack gap={2}>
               <h2>{t("editor.preview")}</h2>
-              <m.GuestView program={preview} balances={{ [previewCounter]: 2 }} />
+              <m.GuestView program={preview} balances={{ [previewCounter]: 2 }} assetPack={packWithImages(preview.assetPack, images, sdk.images.url)} />
             </Stack>
           </section>
         </Card>
