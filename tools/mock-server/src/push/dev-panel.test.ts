@@ -7,6 +7,10 @@ describe("tapUrl", () => {
     expect(tapUrl("http://localhost:5173", {})).toBe("http://localhost:5173/");
   });
 
+  it("opens the card of the business for a Reminder, like the service worker", () => {
+    expect(tapUrl("http://localhost:5173", { kind: "reminder.winBack", businessId: "biz_1" })).toBe("http://localhost:5173/cards/biz_1");
+  });
+
   it("opens the card of the business for a broadcast without a link, like the service worker", () => {
     expect(tapUrl("http://localhost:5173", { kind: "broadcast", businessId: "biz_1" })).toBe("http://localhost:5173/cards/biz_1");
     expect(tapUrl("http://localhost:5173", { kind: "broadcast", businessId: "biz_1", url: "/privacy" })).toBe("http://localhost:5173/privacy");
