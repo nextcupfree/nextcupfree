@@ -1068,13 +1068,18 @@ export interface paths {
          *       `attrs.<scope>.<path>`.
          *     - `operations`: `id`, `kind` [text], `customerId` [id], `programId`
          *       [id], `counter` [text], `amount` [number], `staffId` [id],
-         *       `registerId` [id], `createdAt` [time].
-         *     - `scans`: `id`, `customerId` [id], `registerId` [id], `createdAt`
-         *       [time of the Scan].
+         *       `registerId` [id], `locationId` [id], `createdAt` [time].
+         *     - `scans`: `id`, `customerId` [id], `registerId` [id], `locationId`
+         *       [id], `createdAt` [time of the Scan].
          *     - `redemptions`: `id`, `customerId`, `programId` [id], `rewardId`,
          *       `counter`, `status` [text], `cost` [number], `staffId`,
-         *       `registerId` [id], `requestedAt`, `expiresAt`, `confirmedAt`,
-         *       `createdAt` (= `requestedAt`) [time].
+         *       `registerId`, `locationId` [id], `requestedAt`, `expiresAt`,
+         *       `confirmedAt`, `createdAt` (= `requestedAt`) [time].
+         *
+         *     `locationId` is the Location of the row's Register at the time of the
+         *     query: a Register moved to another Location moves its history too.
+         *     A row without a Register (for example an `adjustment`) has `null`.
+         *     Entity lists do not have this field.
          *     - `notifications` (Service notifications, Broadcast notifications and
          *       Reminders sent to Customers of the business): `id`, `kind` [text:
          *       `redemption.confirm`, `broadcast`, `reminder.almostThere`,
@@ -1126,7 +1131,27 @@ export interface paths {
         put?: never;
         /**
          * Export rows of a dataset
-         * @description Owner only; plan feature `export`. Same query without measures; rows as CSV or JSON.
+         * @description Owner only (a Cashier gets `FORBIDDEN`), then plan feature `export`
+         *     (`FEATURE_NOT_IN_PLAN`, `details.feature: "export"`), then the input is
+         *     checked. One row per dataset row, no grouping; datasets, fields and
+         *     filters as in `/query`.
+         *
+         *     - `fields`: columns in this order, named as requested. Absent: every
+         *       non-attrs field of the dataset in the order of the `/query` field
+         *       list; attrs are exported only when listed.
+         *     - Rows are ordered by `order` (fields must be exported columns), then
+         *       by `createdAt` ascending, then by `id` ascending.
+         *     - `limit` defaults to and may not exceed `limits.queryMaxRows`.
+         *       `json` tells a cut with `truncated`; `csv` has no such signal: count
+         *       the rows with `/query` first when the total matters.
+         *     - `json`: a `QueryResult` like `/query`; times are RFC 3339 instants in
+         *       UTC whatever `timeZone` says.
+         *     - `csv`: see the 200 response.
+         *
+         *     `VALIDATION_FAILED` names the first failing part in this order:
+         *     `dataset`, `fields` (empty list) or `fields.<i>` (unknown or repeated
+         *     field), `filters.<i>`, `order.<i>`, `limit`, `format`, `delimiter`,
+         *     `timeZone`; `query` when the export hit the server time limit.
          */
         post: operations["runExport"];
         delete?: never;
@@ -1937,13 +1962,26 @@ export interface components {
         };
         ExportInput: {
             dataset: components["schemas"]["QueryDataset"];
-            /** @description Columns to export; all allowed fields when absent. */
+            /** @description Columns to export, no repeats; absent = every non-attrs field of the dataset. Attrs paths (`attrs.<scope>.<path>`) only when listed. */
             fields?: string[];
             filters?: components["schemas"]["QueryFilter"][];
             order?: components["schemas"]["QueryOrder"][];
+            /** @description Default and maximum `limits.queryMaxRows`. */
             limit?: number;
             /** @enum {string} */
             format: "csv" | "json";
+            /**
+             * @description Cell separator of `csv`; `;` suits spreadsheets with a comma decimal separator.
+             * @default ,
+             * @enum {string}
+             */
+            delimiter?: "," | ";";
+            /**
+             * @description IANA time zone of times in `csv` (for example `Europe/Moscow`); unknown names → `VALIDATION_FAILED`. Does not change relative-time filters or `json`.
+             * @default UTC
+             * @example Europe/Moscow
+             */
+            timeZone?: string;
         };
         TestNotifications: {
             items: {
@@ -3657,9 +3695,25 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Rows. */
+            /**
+             * @description Rows. `text/csv; charset=utf-8` with `Content-Disposition:
+             *     attachment; filename="<dataset>.csv"` (`x-<kind>.csv` for
+             *     `entities:x-<kind>`) and `Cache-Control: no-store`. The body starts
+             *     with a UTF-8 BOM; the first record is the header (column names);
+             *     records end with CRLF; cells are separated by `delimiter`. A cell
+             *     is quoted with `"` when it contains the delimiter, `"`, CR, LF, or
+             *     a leading or trailing space; a `"` inside is doubled. Text and ids
+             *     are written as is (ids with their prefix), numbers as plain
+             *     decimals with `.` and no exponent, booleans as `true`/`false`,
+             *     null as an empty cell, times as `YYYY-MM-DD HH:MM:SS` in
+             *     `timeZone` without an offset, attrs as compact JSON. A text or
+             *     attrs cell that starts with `=`, `+`, `-`, `@`, TAB or CR gets a
+             *     leading `'` (spreadsheet formula injection); number cells never
+             *     change.
+             */
             200: {
                 headers: {
+                    "Content-Disposition"?: string;
                     [name: string]: unknown;
                 };
                 content: {
