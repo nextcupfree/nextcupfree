@@ -130,7 +130,7 @@ function quote(text: string, delimiter: Delimiter): string {
 /** CSV of an export result: BOM, header, CRLF records. */
 export function toCsv(result: QueryResult, o: { delimiter: Delimiter; timeZone: string }): string {
   const record = (cells: string[]) => cells.map((c) => quote(c, o.delimiter)).join(o.delimiter) + "\r\n";
-  let out = "﻿" + record(result.columns.map((c) => c.name));
+  let out = "\uFEFF" + record(result.columns.map((c) => c.name));
   for (const row of result.rows) out += record(result.columns.map((c, i) => cellText(row[i], c.type, o.timeZone)));
   return out;
 }

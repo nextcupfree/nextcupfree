@@ -162,7 +162,7 @@ describe("export", () => {
       expect(r.text.slice(1)).toBe(`registerId,locationId\r\n${loc(w.a, 1).registerId},${loc(w.a, 1).locationId}\r\n`);
       // the SDK returns the same records (its text() drops the BOM)
       const viaSdk = await w.ownerA.client.reports.exportCsv({ dataset: "scans", fields: ["registerId", "locationId"] });
-      expect(parseCsv(viaSdk.replace(/^﻿/, ""))).toEqual(parseCsv(r.text.slice(1)));
+      expect(parseCsv(viaSdk.replace(/^\uFEFF/, ""))).toEqual(parseCsv(r.text.slice(1)));
     }));
 
   it("quotes, escapes formulas and writes local time with a semicolon", (ctx) =>
@@ -194,7 +194,7 @@ describe("export", () => {
       const customerId = await scanIn(w.a, w.guest);
       await w.ownerA.client.commands.operationAdjust({ customerId, programId: w.a.programId, counter: "stamps", amount: -1, reason: "ошибка кассира" });
       const csv = await w.ownerA.client.reports.exportCsv({ dataset: "operations", fields: ["kind", "amount"], filters: [{ field: "kind", op: "eq", value: "adjustment" }] });
-      expect(parseCsv(csv.replace(/^﻿/, ""))).toEqual([
+      expect(parseCsv(csv.replace(/^\uFEFF/, ""))).toEqual([
         ["kind", "amount"],
         ["adjustment", "-1"],
       ]);

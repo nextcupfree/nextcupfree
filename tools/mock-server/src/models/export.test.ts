@@ -4,7 +4,7 @@ import { checkExport, exportFileName, plainNumber, selectRows, toCsv } from "./e
 import type { Row } from "./report-query.ts";
 
 type ExportInput = S["ExportInput"];
-const bom = "﻿";
+const bom = "\uFEFF";
 
 describe("checkExport", () => {
   const cases: Array<[string, ExportInput, string | undefined]> = [
@@ -89,6 +89,25 @@ describe("selectRows", () => {
     expect(selectRows(rows, { dataset: "scans", format: "json", limit: 2 }, 10000).rows).toHaveLength(2);
     expect(selectRows(rows, { dataset: "scans", format: "json" }, 1).rows).toHaveLength(1);
     expect(selectRows(rows, { dataset: "scans", format: "json", limit: 3 }, 10000).truncated).toBe(false);
+  });
+
+  it("keeps the field table order of docs/protocol.md for redemptions", () => {
+    expect(selectRows([], { dataset: "redemptions", format: "json" }, 10000).columns.map((c) => c.name)).toEqual([
+      "id",
+      "customerId",
+      "programId",
+      "rewardId",
+      "counter",
+      "status",
+      "cost",
+      "staffId",
+      "registerId",
+      "locationId",
+      "requestedAt",
+      "expiresAt",
+      "confirmedAt",
+      "createdAt",
+    ]);
   });
 });
 
