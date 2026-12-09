@@ -13,6 +13,7 @@ import {
   refusal,
   scanIn,
   skipIfNotImplemented,
+  staff,
   world,
   type World,
   type WorldOptions,
@@ -44,6 +45,11 @@ describe("card imports", () => {
     const link = cardImports[0];
     if (!link) throw new Error("no card import in the response");
     return link;
+  };
+  /** Moves the clock; a staff session does not outlive a long jump, so the Owner signs in again. */
+  const later = async (seconds: number) => {
+    await advance(seconds);
+    w.ownerA = await staff("ownerA-later", w.a.businessId, "owner");
   };
   const claim = (guest: Actor, token: string) => guest.client.guest.claimCardImport({ token });
   const stampsIn = async (guest: Actor, programId = w.a.programId) => {
@@ -147,7 +153,7 @@ describe("card imports", () => {
         expect(await refusal(ctx, () => create([{ amount: 1 }, { amount: 0 }]))).toMatchObject({ details: { field: "rows.1.amount" } });
         // A claimed one and an expired one no longer count.
         await claim(w.guest, claimToken(cardImports[0] as CardImportLink));
-        await advance(ttlSeconds);
+        await later(ttlSeconds);
         expect((await create([{ amount: 1 }, { amount: 1 }, { amount: 1 }])).cardImports).toHaveLength(3);
       }));
 
@@ -264,7 +270,7 @@ describe("card imports", () => {
         const [early, late] = cardImports as [CardImportLink, CardImportLink];
         await advance(ttlSeconds - 1);
         await claim(new Actor("early"), claimToken(early));
-        await advance(1);
+        await later(1);
         const guest = new Actor("late");
         expect(await tokenRefusal(ctx, guest, claimToken(late))).toBe("expired");
         expect(await get(late.id)).toMatchObject({ status: "expired" });
