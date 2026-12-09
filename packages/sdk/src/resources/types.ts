@@ -28,6 +28,7 @@ export type TestStaffSessionInput = Schemas["TestStaffSessionInput"];
 export type TestStaffSession = Schemas["TestStaffSession"];
 export type TestClock = Schemas["TestClock"];
 export type ProgramConfig = Schemas["ProgramConfig"];
+export type Reminders = Schemas["Reminders"];
 export type CounterConfig = Schemas["CounterConfig"];
 export type Customer = Schemas["Customer"];
 export type Operation = Schemas["Operation"];
