@@ -14,6 +14,7 @@ import { hasFeature, reportsBuilder } from "../../shared/plan.ts";
 import type { Location } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
 import { BuilderForm } from "./BuilderForm.tsx";
+import { ExportButton } from "./ExportButton.tsx";
 import { conditionAtFilter, emptyForm, fromDefinition, toDefinition, validate, type BuilderForm as Form } from "./builder-model.ts";
 import { reportsMessages } from "./messages.ts";
 import { loadNames, type Names } from "./names.ts";
@@ -190,6 +191,7 @@ function Builder({ reportId, initial, previous, timeZone, names }: BuilderProps)
           </Stack>
         </Stack>
       </form>
+      <ExportButton dataset={form.dataset} filters={toDefinition(form, draftId).query.filters ?? []} timeZone={timeZone} disabled={!runnable} />
       <section className="ncf-report ncf-builder__preview" aria-labelledby={previewId}>
         <h2 id={previewId}>{t("builder.preview")}</h2>
         {preview.status === "idle" ? <p className="ncf-muted">{t("builder.previewHint")}</p> : null}
