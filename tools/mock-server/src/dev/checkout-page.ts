@@ -13,11 +13,14 @@ const log = logger("dev-checkout");
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const rub = (kopecks: number) => new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", maximumFractionDigits: 0 }).format(kopecks / 100);
 
-const headers = {
-  "Content-Type": "text/html; charset=utf-8",
-  "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
-};
+// Browsers apply `form-action` to the redirect after a form post too: the admin app origin must be allowed.
+function headersFor(app: App) {
+  return {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${new URL(app.config.adminAppUrl).origin}`,
+  };
+}
 
 function page(p: PlanPaymentRec): string {
   const id = escape(p.id);
@@ -43,6 +46,7 @@ export function checkoutPage(app: App, req: IncomingMessage, res: ServerResponse
   const id = decodeURIComponent(m[1] ?? "");
   const result = m[2] as "succeeded" | "canceled" | undefined;
   const payment = app.store.planPayments.get(id);
+  const headers = headersFor(app);
   if (!payment) {
     res.writeHead(404, headers).end("<!doctype html><title>404</title><p>Оплата не найдена.</p>");
     return true;

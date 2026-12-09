@@ -28,7 +28,7 @@ describe("/_dev/checkout/{id}", () => {
     expect(payment.confirmationUrl).toBe(`${running?.url}/_dev/checkout/${payment.id}`);
     const res = await fetch(payment.confirmationUrl ?? "");
     expect(res.status).toBe(200);
-    expect(res.headers.get("content-security-policy")).toContain("form-action 'self'");
+    expect(res.headers.get("content-security-policy")).toContain("form-action 'self' http://localhost:5174");
     const html = await res.text();
     expect(html).toContain("990");
     expect(html).toContain(`action="/_dev/checkout/${payment.id}/succeeded"`);
