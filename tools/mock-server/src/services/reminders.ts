@@ -3,7 +3,7 @@
 // limit; the dispatch checks the Reminder again at its delivery time (quiet hours).
 import type { App } from "../app.ts";
 import { deliveryTime, weekMs } from "../models/broadcast.ts";
-import { quotaOf } from "../models/plan.ts";
+import { effectivePlan, hasFeature, quotaOf, remindersFeature } from "../models/plan.ts";
 import {
   balanceOccasions,
   occasionKind,
@@ -55,16 +55,29 @@ function occasionsOf(app: App, customer: CustomerRec): Occasion[] {
 function holdOf(app: App, customer: CustomerRec, now: number): "spacing" | "weekly" | undefined {
   if (remindersSince(app, customer.id, now - spacingMs) > 0) return "spacing";
   const business = app.store.businesses.get(customer.businessId);
-  const limit = business ? quotaOf(business.plan, quotaWeek) : undefined;
+  const limit = business ? quotaOf(effectivePlan(business, now), quotaWeek) : undefined;
   if (limit !== undefined && weeklyNotifications(app, customer.id, now - weekMs) >= limit) return "weekly";
   return undefined;
+}
+
+/** Whether the effective plan of a business has `reminders` (checked on queue and on delivery). */
+function remindersAllowed(app: App, businessId: string, now: number): boolean {
+  const business = app.store.businesses.get(businessId);
+  return business !== undefined && hasFeature(effectivePlan(business, now), remindersFeature);
 }
 
 /** Queues a Reminder for every due, fresh occasion that has none yet and is not held. */
 export function scanReminders(app: App): void {
   const now = app.clock.now();
+  const allowed = new Map<string, boolean>();
   for (const customer of app.store.customers.values()) {
     if (!isPushReady(app, customer)) continue;
+    let ok = allowed.get(customer.businessId);
+    if (ok === undefined) {
+      ok = remindersAllowed(app, customer.businessId, now);
+      allowed.set(customer.businessId, ok);
+    }
+    if (!ok) continue;
     for (const o of occasionsOf(app, customer)) {
       if (occasionStage(o.at, o.afterDays, now) !== "due") continue;
       const key = keyOf(customer.id, o);
@@ -105,6 +118,11 @@ function stillValid(app: App, r: ReminderRec, customer: CustomerRec, program: Pr
 function dispatch(app: App, r: ReminderRec): void {
   const customer = app.store.customers.get(r.customerId);
   const program = app.store.programs.get(r.programId);
+  if (!remindersAllowed(app, r.businessId, app.clock.now())) {
+    r.state = "skipped";
+    log.debug("reminder skipped", { kind: r.kind, reason: "plan" });
+    return;
+  }
   if (!customer || !isPushReady(app, customer) || !stillValid(app, r, customer, program)) {
     r.state = "skipped";
     log.debug("reminder skipped", { kind: r.kind, reason: customer ? "changed or not push-ready" : "customer gone" });

@@ -95,6 +95,7 @@ export const business: Business = {
   id: "bus_1",
   name: "Кофейня A",
   plan: { id: "free", features: [], quotas: { "locations.max": 1, "registers.max": 2, "programs.max": 1 } },
+  trial: { status: "available" },
   createdAt,
 };
 

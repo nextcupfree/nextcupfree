@@ -3,7 +3,7 @@
 // after a second check of the consent.
 import type { App } from "../app.ts";
 import { defaultTimeZone, deliveryTime, weekMs, yearMs } from "../models/broadcast.ts";
-import { hasFeature, quotaOf } from "../models/plan.ts";
+import { broadcastsFeature, effectivePlan, hasFeature, quotaOf } from "../models/plan.ts";
 import { featureNotInPlan, invalid, notFound, quotaExceeded } from "../platform/errors.ts";
 import { logger } from "../platform/log.ts";
 import { recordNotification } from "../push/outbox.ts";
@@ -51,13 +51,17 @@ function candidates(app: App, caller: StaffCaller, filters: S["QueryFilter"][]):
 }
 
 export function send(app: App, caller: StaffCaller, broadcastId: string): S["BroadcastResult"] {
+  const plan = effectivePlan(caller.business, app.clock.now());
+  if (!hasFeature(plan, broadcastsFeature)) {
+    log.debug("send refused", { broadcastId, reason: "feature broadcasts", plan: plan.id });
+    throw featureNotInPlan(broadcastsFeature);
+  }
   const b = app.store.broadcasts.get(broadcastId);
   if (!b || b.businessId !== caller.business.id) throw notFound("broadcast");
   if (b.status !== "draft") throw invalid("status", "only a draft broadcast can be sent");
   const segment = app.store.segments.get(b.segmentId);
   if (!segment) throw notFound("segment");
   const filters = segment.query.filters ?? [];
-  const plan = caller.business.plan;
   if (filters.length > 0 && !hasFeature(plan, featureSegments)) throw featureNotInPlan(featureSegments);
   if (b.scheduledAt !== undefined && !hasFeature(plan, featureScheduled)) throw featureNotInPlan(featureScheduled);
   const now = app.clock.now();
@@ -109,9 +113,22 @@ export function cancelRecipients(app: App, broadcastId: string): void {
   log.debug("recipients cancelled", { broadcastId, recipients: n });
 }
 
+/** Delivery re-check of the plan: `broadcasts`, and `broadcasts.scheduled` for a scheduled broadcast. */
+function planAllows(app: App, b: BroadcastRec): boolean {
+  const business = app.store.businesses.get(b.businessId);
+  if (!business) return false;
+  const plan = effectivePlan(business, app.clock.now());
+  return hasFeature(plan, broadcastsFeature) && (b.scheduledAt === undefined || hasFeature(plan, featureScheduled));
+}
+
 function dispatch(app: App, b: BroadcastRec | undefined, r: BroadcastRecipientRec): void {
   if (!b || b.status === "cancelled") {
     r.state = "cancelled";
+    return;
+  }
+  if (!planAllows(app, b)) {
+    r.state = "skipped";
+    log.debug("recipient skipped", { broadcastId: b.id, reason: "plan" });
     return;
   }
   const customer = app.store.customers.get(r.customerId);

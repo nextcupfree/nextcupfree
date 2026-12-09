@@ -9,7 +9,7 @@ import { type GuestCaller } from "./access.ts";
 import { normalizeEmail, sendEmail } from "./auth.ts";
 import { consumeToken, issueToken, peekToken } from "./tokens.ts";
 import { cards, imageUrl } from "./views.ts";
-import { brandingFeature, hasFeature } from "../models/plan.ts";
+import { brandingFeature, effectivePlan, hasFeature } from "../models/plan.ts";
 
 const log = logger("recovery");
 const installTtlMs = 3600 * 1000;
@@ -88,7 +88,7 @@ const minIconSide = 192;
 function installBranding(app: App, caller: GuestCaller, businessId: string | undefined): Record<string, string | undefined> {
   if (businessId === undefined) return {};
   const business = app.store.businesses.get(businessId);
-  if (!business || !app.store.customerOf(caller.guest.id, business.id) || !hasFeature(business.plan, brandingFeature)) {
+  if (!business || !app.store.customerOf(caller.guest.id, business.id) || !hasFeature(effectivePlan(business, app.clock.now()), brandingFeature)) {
     log.debug("install link not branded", { businessId, known: business !== undefined });
     return {};
   }

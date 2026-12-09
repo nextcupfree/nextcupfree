@@ -27,5 +27,7 @@ export function commands({ t }: Context) {
     staffInvite: (input: Body<"staffInvite">, o?: CommandOptions): Promise<Ok<"staffInvite">> => run("staff.invite", input, o),
     /** Queue a Broadcast; checked against quotas and quiet hours. */
     broadcastSend: (input: Body<"broadcastSend">, o?: CommandOptions): Promise<Ok<"broadcastSend">> => run("broadcast.send", input, o),
+    /** Owner starts the 14-day Trial of the paid features, once per Business; returns the Business. */
+    startTrial: (o?: CommandOptions): Promise<Ok<"startTrial">> => run("trial.start", undefined, o),
   };
 }

@@ -628,6 +628,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/commands/trial.start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the Trial of the paid features
+         * @description Owner only (a Cashier gets `FORBIDDEN`). Starts the Trial once per
+         *     Business: `business.trial.status` must be `available`, otherwise
+         *     `VALIDATION_FAILED` with `details.field: trial` and `details.reason`
+         *     `used` (status `active` or `ended`) or `paidPlan` (status
+         *     `unavailable`). The Trial lasts exactly 14 days (14 × 24 h) from now;
+         *     while it lasts the effective plan is the trial plan (`id: trial`, every
+         *     paid feature). The response is the updated Business. A replay with the
+         *     same `Idempotency-Key` returns the same body.
+         */
+        post: operations["startTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/commands/broadcast.send": {
         parameters: {
             query?: never;
@@ -639,8 +666,9 @@ export interface paths {
         put?: never;
         /**
          * Queue a Broadcast
-         * @description Owner only. Checks, in this order: the broadcast exists in the
-         *     business (`NOT_FOUND`); it is a `draft` (`VALIDATION_FAILED`,
+         * @description Owner only. Checks, in this order: plan feature `broadcasts`
+         *     (`FEATURE_NOT_IN_PLAN`, `details.feature: broadcasts`); the broadcast
+         *     exists in the business (`NOT_FOUND`); it is a `draft` (`VALIDATION_FAILED`,
          *     `details.field: status`); plan feature `broadcasts.segments` when the
          *     segment has at least one filter and `broadcasts.scheduled` when
          *     `scheduledAt` is set (`FEATURE_NOT_IN_PLAN`, `details.feature`);
@@ -663,8 +691,10 @@ export interface paths {
          *     `timezone` of the Location of the Customer's latest Scan,
          *     `Europe/Moscow` without one. At the due time the server checks the
          *     recipient again (broadcast not cancelled, Customer alive, consent
-         *     and a subscription still present) and only then sends the
-         *     notification; otherwise the recipient is skipped.
+         *     and a subscription still present, the effective plan of the business
+         *     still has `broadcasts` and, for a scheduled broadcast,
+         *     `broadcasts.scheduled`) and only then sends the notification;
+         *     otherwise the recipient is skipped.
          */
         post: operations["broadcastSend"];
         delete?: never;
@@ -1365,8 +1395,11 @@ export interface components {
         /**
          * @description Reminders of the Program: advertising notifications the server sends
          *     by itself. A missing kind is off; no `reminders` or `{}` turns all of
-         *     them off (the default). Owner only, free on every plan; not shown to
-         *     guests and Cashiers.
+         *     them off (the default). Owner only; not shown to guests and Cashiers.
+         *     The rules can be saved on any plan, but the server queues and
+         *     delivers Reminders only while the effective plan of the business has
+         *     the feature `reminders`; a queued Reminder is skipped if the feature
+         *     is gone at delivery time.
          *
          *     Occasions, for alive Customers of an active Program:
          *     - for every counter with rewards and balance `b > 0`: `b` ≥ the
@@ -1513,8 +1546,13 @@ export interface components {
              */
             locations?: number;
             program?: components["schemas"]["ProgramConfig"];
-            /** @description Changes to the free plan; `features` replace its features, `quotas` are merged into its quotas. */
+            /**
+             * @description Changes to the free plan; `id` replaces the stored plan id (default
+             *     `free`; another id makes a paid plan, so no Trial is available),
+             *     `features` replace its features, `quotas` are merged into its quotas.
+             */
             plan?: {
+                id?: string;
                 features?: string[];
                 quotas?: {
                     [key: string]: number;
@@ -1549,18 +1587,40 @@ export interface components {
         };
         /** @example location */
         EntityKind: string;
-        /** @description Changed only by the service operator. */
+        /**
+         * @description The Trial of the paid features, once per Business, 14 days
+         *     (`trial.start`). `available`: the stored plan is `free` and no Trial
+         *     was started; `active`: the Trial lasts (until `endsAt`); `ended`: the
+         *     Trial is over, the free plan applies again; `unavailable`: the stored
+         *     plan is not `free` (a paid plan always wins over a Trial).
+         */
+        Trial: {
+            /** @enum {string} */
+            status: "available" | "active" | "ended" | "unavailable";
+            endsAt?: components["schemas"]["Timestamp"];
+        };
+        /**
+         * @description The effective plan of the Business. The stored plan is changed only by
+         *     the service operator; while a Trial lasts on the free plan the
+         *     effective plan is the trial plan (see `Trial`).
+         */
         Plan: {
-            /** @example free */
+            /**
+             * @description Known values: `free` (the free plan of every new Business),
+             *     `trial` (the Trial), `paid` (the paid plan); the operator may use
+             *     other ids for paid plans.
+             * @example free
+             */
             id?: string;
             /**
-             * @description Plan features. Known: `broadcasts.segments` (send a broadcast to a
+             * @description Plan features. Known: `broadcasts` (send Broadcasts at all),
+             *     `broadcasts.segments` (send a broadcast to a
              *     segment with filters), `broadcasts.scheduled` (send with
              *     `scheduledAt`), `reports.builder` (report builder screen of the
              *     admin; `/query` itself is available on every plan), `export`
              *     (`/export`), `branding` (upload images, set the logo; the guest
              *     app shows the logo, brand color and custom images and hides the
-             *     service mark).
+             *     service mark), `reminders` (the server sends Reminders).
              * @example [
              *       "broadcasts.segments",
              *       "broadcasts.scheduled"
@@ -1585,6 +1645,7 @@ export interface components {
             id: components["schemas"]["Id"];
             name: string;
             plan: components["schemas"]["Plan"];
+            trial: components["schemas"]["Trial"];
             logoImageId?: components["schemas"]["Id"];
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
@@ -3219,6 +3280,33 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    startTrial: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Business with the Trial started. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Business"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             501: components["responses"]["NotImplemented"];
         };
     };

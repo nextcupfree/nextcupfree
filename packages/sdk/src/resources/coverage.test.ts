@@ -142,6 +142,7 @@ const rows: Row[] = [
   },
   { operationId: "staffInvite", call: (c) => c.commands.staffInvite({ role: "cashier" }), method: "POST", path: "/commands/staff.invite", body: { role: "cashier" } },
   { operationId: "broadcastSend", call: (c) => c.commands.broadcastSend({ broadcastId: "brd_1" }), method: "POST", path: "/commands/broadcast.send", body: { broadcastId: "brd_1" } },
+  { operationId: "startTrial", call: (c) => c.commands.startTrial(), method: "POST", path: "/commands/trial.start" },
   // Reports
   {
     operationId: "runQuery", call: (c) => c.reports.query({ dataset: "operations", measures: ["count"] }),
