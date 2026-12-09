@@ -18,7 +18,17 @@ export type PasskeyRec = {
   createdAt: number;
 };
 
-export type BusinessRec = { id: string; name: string; plan: S["Plan"]; logoImageId?: string; attrs: Attrs; createdAt: number };
+/** `plan` is the stored plan; the Trial, once started, lives in `trialPlan` until `trialEndsAt` (models/plan.ts). */
+export type BusinessRec = {
+  id: string;
+  name: string;
+  plan: S["Plan"];
+  trialPlan?: S["Plan"];
+  trialEndsAt?: number;
+  logoImageId?: string;
+  attrs: Attrs;
+  createdAt: number;
+};
 export type ImageRec = {
   id: string;
   businessId: string;

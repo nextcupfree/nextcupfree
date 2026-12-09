@@ -17,6 +17,7 @@ import { brandColorProblem, imageUsage, readBrandColor } from "./branding.ts";
 import { businessMessages } from "./messages.ts";
 import { useAction } from "./useAction.ts";
 import "./branding.css";
+import { PlanLink } from "../../shared/PlanLock.tsx";
 
 const accept = imageTypes.join(",");
 
@@ -100,7 +101,11 @@ function Branding() {
         <Stack gap={3}>
           <h2>{t("branding.title")}</h2>
           <p className="ncf-muted">{t("branding.intro")}</p>
-          {locked ? <Notice tone="info">{ti("image.locked")}</Notice> : null}
+          {locked ? (
+            <Notice tone="info">
+              {ti("image.locked")} <PlanLink />
+            </Notice>
+          ) : null}
 
           <Stack gap={2}>
             <h3>{t("branding.logoTitle")}</h3>

@@ -47,10 +47,11 @@ Test data comes from the mock's test support (`/_test/*`) through `@nextcupfree/
 | `cashier-invite.spec.ts` | invite → Cashier sign-in → Cashier navigation and Accrual |
 | `guest-code.spec.ts` | Guest code entered by hand; unknown code |
 | `card-recovery.spec.ts` | link a recovery email, restore the card on a new device |
-| `broadcast.spec.ts` | the Owner writes and sends a broadcast to all customers at noon Moscow time; the guest taps it and lands on the card |
-| `reminders.spec.ts` | the Owner turns "Reward is waiting" on; a day later the guest with a full card gets the Reminder, taps it and lands on the card; Statistics counts it |
+| `broadcast.spec.ts` | the Owner (plan with `broadcasts`) writes and sends a broadcast to all customers at noon Moscow time; the guest taps it and lands on the card |
+| `reminders.spec.ts` | the Owner (plan with `reminders`) turns "Reward is waiting" on; a day later the guest with a full card gets the Reminder, taps it and lands on the card; Statistics counts it |
 | `reports.spec.ts` | after a scan and an Accrual the Statistics page shows customers, subscribers, visits, Stamps, busiest days and the guest among top guests |
 | `guest-card-extras.spec.ts` | the Owner sets the promo banner and review link; the guest sees the banner, gets the review prompt after an Accrual, closes it and is not asked again |
+| `plan.spec.ts` | a free Owner sees Broadcasts locked, starts the 14-day Trial on the Plan page and sends a broadcast; 15 days later Broadcasts are locked again and the Plan page says the Trial ended, without the start button |
 | `branding.spec.ts` | with the `branding` plan feature the Owner uploads a logo, sets a brand color and a custom filled-stamp image; the guest card shows them, has no service mark and the business name as the tab title. A free business keeps the service mark, the built-in pack and a locked Branding section |
 
 Not covered here: the iOS install flow and Install link (ADR-0008) with its branded manifest, and real push delivery. Check them on real devices before a release.

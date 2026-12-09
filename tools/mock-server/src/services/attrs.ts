@@ -2,7 +2,7 @@
 import type { ValidateFunction } from "ajv";
 import type { App } from "../app.ts";
 import { assertCanWrite, assertScopeData, checkScopeSize, isScope, mergePatch, type Viewer } from "../models/attrs.ts";
-import { quotaOf } from "../models/plan.ts";
+import { effectivePlan, quotaOf } from "../models/plan.ts";
 import { createAttrsAjv, fieldOf } from "../platform/contract.ts";
 import { invalid } from "../platform/errors.ts";
 import { logger } from "../platform/log.ts";
@@ -39,8 +39,8 @@ function validateAgainstSchema(app: App, businessId: string, kind: string, scope
 }
 
 function maxBytes(app: App, businessId: string): number | undefined {
-  const plan = app.store.businesses.get(businessId)?.plan;
-  return plan ? quotaOf(plan, "attrs.maxBytes") : undefined;
+  const business = app.store.businesses.get(businessId);
+  return business ? quotaOf(effectivePlan(business, app.clock.now()), "attrs.maxBytes") : undefined;
 }
 
 /** Applies a JSON Merge Patch to one scope of `attrs` (in place) after all checks. */

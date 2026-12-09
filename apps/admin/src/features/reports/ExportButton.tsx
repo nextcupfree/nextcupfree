@@ -12,6 +12,7 @@ import { errorCode } from "../../shared/errors.ts";
 import { exportFeature, hasFeature } from "../../shared/plan.ts";
 import type { QueryFilter } from "../../shared/types.ts";
 import { reportsMessages } from "./messages.ts";
+import { PlanLink } from "../../shared/PlanLock.tsx";
 
 /** `limits.queryMaxRows` when `/meta` has not answered (the protocol default). */
 const defaultMaxRows = 10000;
@@ -74,7 +75,15 @@ export function ExportButton({ dataset, filters, timeZone, disabled = false }: E
           {locked ? `${t("export.button")} 🔒` : t("export.button")}
         </Button>
       </div>
-      <p className="ncf-muted">{locked ? t("export.locked") : t("export.hint")}</p>
+      <p className="ncf-muted">
+        {locked ? (
+          <>
+            {t("export.locked")} <PlanLink />
+          </>
+        ) : (
+          t("export.hint")
+        )}
+      </p>
       {error !== null ? <ErrorNotice error={error} onRetry={() => void run()} /> : null}
       {dialog}
     </Stack>

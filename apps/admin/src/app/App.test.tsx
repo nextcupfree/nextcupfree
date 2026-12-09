@@ -7,6 +7,7 @@ import { RedirectSignedIn, RequireOwner, RequireSession } from "./guards.tsx";
 import { HomeRedirect } from "./HomeRedirect.tsx";
 import { Layout } from "./Layout.tsx";
 import { unauthenticatedEvent } from "./protocol-watch.ts";
+import type { Session } from "../shared/types.ts";
 import { useSession } from "./session.tsx";
 
 const page = (name: string) => <h1>{name}</h1>;
@@ -101,7 +102,7 @@ describe("navigation", () => {
 
   it("shows every section to the Owner", async () => {
     renderApp({ route: "/registers", routes: testRoutes, session: ownerSession() });
-    expect(await labels()).toEqual(["Register", "Setup", "Program", "Cashiers", "Broadcasts", "Statistics", "Operation log", "Account"]);
+    expect(await labels()).toEqual(["Register", "Setup", "Program", "Cashiers", "Broadcasts", "Statistics", "Plan", "Operation log", "Account"]);
   });
 
   it("shows the Cashier only their sections", async () => {
@@ -113,6 +114,33 @@ describe("navigation", () => {
     renderApp({ route: "/sign-in", routes: testRoutes });
     await screen.findByRole("heading", { name: "sign-in page" });
     await waitFor(() => expect(screen.queryByRole("navigation")).toBeNull());
+  });
+});
+
+describe("trial banner", () => {
+  const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000 - 60_000).toISOString();
+  const trialSession = (session: Session, endsAt = inDays(3)): Session => ({
+    ...session,
+    business: { ...session.business, plan: { id: "trial", features: ["broadcasts", "reminders"], quotas: {} }, trial: { status: "active", endsAt } },
+  });
+
+  it("shows the Owner the days left of the Trial with a link to the plan", async () => {
+    renderApp({ route: "/registers", routes: testRoutes, session: trialSession(ownerSession()) });
+    const banner = await screen.findByText(/Trial: 3 days left/);
+    expect(banner).toBeTruthy();
+    expect(screen.getByRole("link", { name: "About the plan" }).getAttribute("href")).toBe("/plan");
+  });
+
+  it("is hidden for a Cashier and outside the Trial", async () => {
+    renderApp({ route: "/registers", routes: testRoutes, session: trialSession(cashierSession()) });
+    await screen.findByRole("heading", { name: "registers page" });
+    expect(screen.queryByText(/Trial:/)).toBeNull();
+  });
+
+  it("is hidden on the free plan", async () => {
+    renderApp({ route: "/registers", routes: testRoutes, session: ownerSession() });
+    await screen.findByRole("heading", { name: "registers page" });
+    expect(screen.queryByText(/Trial:/)).toBeNull();
   });
 });
 

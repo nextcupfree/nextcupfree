@@ -48,8 +48,13 @@ async function readyGuest(w: World, name: string, location = 0): Promise<{ guest
 
 describe("broadcasts", () => {
   let w: World;
+  // Broadcasts need the plan feature `broadcasts`; tests add other features and quotas on top.
   const setup = async (opts: WorldOptions = {}) => {
-    w = await world(exampleProgram(), opts);
+    w = await world(exampleProgram(), {
+      planA: { ...opts.planA, features: ["broadcasts", ...(opts.planA?.features ?? [])] },
+      // Business B may send too, so a foreign broadcast is NOT_FOUND rather than a missing feature.
+      planB: { features: ["broadcasts"] },
+    });
     await advanceToLocal(12, 0);
   };
   beforeEach(async () => {
@@ -171,7 +176,7 @@ describe("broadcasts", () => {
   });
 
   describe("quotas", () => {
-    it("allows one broadcast per Customer per year on the free plan", (ctx) =>
+    it("allows one broadcast per Customer per year with the free quotas", (ctx) =>
       skipIfNotImplemented(ctx, async () => {
         await readyGuest(w, "g1");
         const all = await segment(w.ownerA);

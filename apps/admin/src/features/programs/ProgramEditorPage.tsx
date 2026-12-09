@@ -12,7 +12,8 @@ import { errorCode } from "../../shared/errors.ts";
 import { assetImagesOf, packWithImages, type AssetImages } from "../../shared/images.ts";
 import { LocationScope, scopeBody, scopePatch } from "../../shared/LocationScope.tsx";
 import { mergePatchFor } from "../../shared/merge-patch.ts";
-import { brandingFeature, hasFeature } from "../../shared/plan.ts";
+import { brandingFeature, hasFeature, remindersFeature } from "../../shared/plan.ts";
+import { PlanLink, PlanLock } from "../../shared/PlanLock.tsx";
 import { mainCounter } from "../../shared/programs.ts";
 import type { Location, ProgramEntity } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
@@ -84,7 +85,10 @@ function ProgramEditor({ program, locations }: EditorData) {
 
   const errors = m.validateConfig(config);
   const shownErrors: ConfigErrors = serverField?.config && !errors[serverField.config] ? { ...errors, [serverField.config]: "error.server" } : errors;
-  const invalid = Object.keys(errors).length > 0 || (scope !== undefined && scope.length === 0) || Object.keys(reminderErrors(reminders)).length > 0;
+  // Without the plan feature the rules are shown read-only and never sent.
+  const remindersLocked = !hasFeature(business, remindersFeature);
+  const invalid =
+    Object.keys(errors).length > 0 || (scope !== undefined && scope.length === 0) || (!remindersLocked && Object.keys(reminderErrors(reminders)).length > 0);
   const preview = m.toProgramConfig(config);
   const previewCounter = mainCounter(preview) ?? "stamps";
 
@@ -123,7 +127,7 @@ function ProgramEditor({ program, locations }: EditorData) {
     if (invalid) return;
     if (!current) {
       const program = m.toProgramConfig(config);
-      const rules = toReminders(reminders);
+      const rules = remindersLocked ? {} : toReminders(reminders);
       const attrs = Object.keys(images).length > 0 ? { attrs: { public: { assetImages: images } } } : {};
       const body = { ...program, ...(Object.keys(rules).length > 0 ? { reminders: rules } : {}), active, ...scopeBody(scope), ...attrs };
       const created = await run("save", () => sdk.entities.create("program", body), program);
@@ -137,7 +141,7 @@ function ProgramEditor({ program, locations }: EditorData) {
       ...(assetPack !== undefined ? { assetPack } : {}),
       counters,
       rewards,
-      reminders: toReminders(reminders),
+      ...(remindersLocked ? {} : { reminders: toReminders(reminders) }),
       active,
       ...scopePatch(scope, current.locationIds, locations),
     };
@@ -182,10 +186,13 @@ function ProgramEditor({ program, locations }: EditorData) {
               error={serverField?.locations ? t("editor.locationsInvalid") : undefined}
             />
             <CustomImages value={images} onChange={setImages} assetPack={preview.assetPack} locked={!hasFeature(business, brandingFeature)} />
-            <RemindersSection value={reminders} onChange={editReminders} refused={serverField?.reminder} />
+            {remindersLocked ? <PlanLock>{t("reminders.locked")}</PlanLock> : null}
+            <RemindersSection value={reminders} onChange={editReminders} refused={serverField?.reminder} locked={remindersLocked} />
             <Switch label={t("editor.active")} hint={t("editor.activeHint")} checked={active} onChange={setActive} />
             {tried && invalid ? <Notice tone="warning">{t("editor.invalid")}</Notice> : null}
-            {quotaLimit !== undefined ? <Notice tone="warning">{t("editor.quota", { limit: quotaLimit })}</Notice> : error ? <ErrorNotice error={error} /> : null}
+            {quotaLimit !== undefined ? <Notice tone="warning">
+                {t("editor.quota", { limit: quotaLimit })} <PlanLink />
+              </Notice> : error ? <ErrorNotice error={error} /> : null}
             {saved ? <Notice tone="success">{t("editor.saved")}</Notice> : null}
             <Stack direction="row" gap={2} wrap>
               <Button type="submit" loading={busy}>

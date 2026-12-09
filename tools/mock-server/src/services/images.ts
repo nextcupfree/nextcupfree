@@ -1,7 +1,7 @@
 // Images of a business: upload in protocol order, public bytes (docs/protocol.md, «Картинки»).
 import type { App } from "../app.ts";
 import { checkImage } from "../models/image.ts";
-import { brandingFeature, hasFeature, quotaOf } from "../models/plan.ts";
+import { brandingFeature, effectivePlan, hasFeature, quotaOf } from "../models/plan.ts";
 import { Failure, featureNotInPlan, forbidden, notFound, quotaExceeded } from "../platform/errors.ts";
 import { newId } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
@@ -16,8 +16,9 @@ export const imagesOf = (app: App, businessId: string): ImageRec[] => [...app.st
 /** Role → feature `branding` → quota `images.max` → content (`details.reason`). */
 export function uploadImage(app: App, caller: StaffCaller, raw: { contentType: string | undefined; bytes: Uint8Array }): S["Image"] {
   if (caller.viewer !== "owner") throw forbidden("only the Owner may upload images");
-  if (!hasFeature(caller.business.plan, brandingFeature)) throw featureNotInPlan(brandingFeature);
-  const limit = quotaOf(caller.business.plan, "images.max");
+  const plan = effectivePlan(caller.business, app.clock.now());
+  if (!hasFeature(plan, brandingFeature)) throw featureNotInPlan(brandingFeature);
+  const limit = quotaOf(plan, "images.max");
   if (limit !== undefined && imagesOf(app, caller.business.id).length >= limit) throw quotaExceeded("images.max", limit);
   const checked = checkImage(raw.contentType, raw.bytes);
   if ("reason" in checked) {

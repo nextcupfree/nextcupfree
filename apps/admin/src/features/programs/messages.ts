@@ -36,8 +36,9 @@ export const programsMessages = defineMessages({
     "editor.back": "Все программы",
     "editor.quota": "Лимит тарифа исчерпан ({limit} активных). Выключите другую программу или сохраните эту выключенной.",
     "reminders.title": "Напоминания",
+    "reminders.locked": "Напоминания уходят на платном тарифе и в пробном периоде. Правила видны, но не меняются.",
     "reminders.hint":
-      "Сервер сам пришлёт гостю уведомление с вашим названием. Это реклама: напоминания приходят только гостям, согласным на новости, не ночью (с 22:00 до 9:00) и вместе с рассылками не чаще недельного лимита тарифа. Бесплатно.",
+      "Сервер сам пришлёт гостю уведомление с вашим названием. Это реклама: напоминания приходят только гостям, согласным на новости, не ночью (с 22:00 до 9:00) и вместе с рассылками не чаще недельного лимита тарифа.",
     "reminders.almostThere": "Осталась 1 отметка",
     "reminders.almostThere.hint": "Гостю не хватает одной отметки до награды, и он давно не заходил.",
     "reminders.almostThere.days": "«Осталась 1 отметка» через, дней",
@@ -84,8 +85,9 @@ export const programsMessages = defineMessages({
     "editor.back": "All programs",
     "editor.quota": "The plan limit is reached ({limit} active). Turn another program off or save this one turned off.",
     "reminders.title": "Reminders",
+    "reminders.locked": "Reminders are on the paid plan and in the Trial. The rules are shown but cannot be changed.",
     "reminders.hint":
-      "The server sends the guest a notification with your name on its own. It is advertising: Reminders go only to guests who agreed to news, not at night (22:00 to 9:00), and together with broadcasts within the weekly limit of the plan. Free.",
+      "The server sends the guest a notification with your name on its own. It is advertising: Reminders go only to guests who agreed to news, not at night (22:00 to 9:00), and together with broadcasts within the weekly limit of the plan.",
     "reminders.almostThere": "One stamp left",
     "reminders.almostThere.hint": "The guest is one stamp short of a reward and has not come for a while.",
     "reminders.almostThere.days": "“One stamp left” after, days",

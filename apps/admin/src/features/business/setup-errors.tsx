@@ -3,6 +3,7 @@ import { Notice, useT } from "@nextcupfree/ui";
 import { detailNumber, detailString, protocolCode } from "../../shared/error-details.ts";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { businessMessages } from "./messages.ts";
+import { PlanLink } from "../../shared/PlanLock.tsx";
 
 /** "Check this field." when VALIDATION_FAILED names `field`. */
 export function useFieldError(error: unknown): (field: string) => string | undefined {
@@ -24,5 +25,9 @@ export function SetupError({ error }: { error: unknown }) {
 /** Disabled "Add" explanation when the plan quota is used up. */
 export function QuotaLock({ limit }: { limit: number }) {
   const t = useT(businessMessages);
-  return <span className="ncf-muted">{t("quota.locked", { limit })}</span>;
+  return (
+    <span className="ncf-muted">
+      {t("quota.locked", { limit })} <PlanLink />
+    </span>
+  );
 }

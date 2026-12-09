@@ -1,7 +1,7 @@
 // Report queries (`POST /query`): rows of a dataset for the caller's business, filtered and aggregated.
 import type { App } from "../app.ts";
 import { checkExport, type Delimiter, exportFileName, selectRows, toCsv } from "../models/export.ts";
-import { hasFeature } from "../models/plan.ts";
+import { effectivePlan, hasFeature } from "../models/plan.ts";
 import { checkQuery, customKindOf, datasetFields, queryMaxRows, runQuery, type Row } from "../models/report-query.ts";
 import { featureNotInPlan, invalid } from "../platform/errors.ts";
 import { logger } from "../platform/log.ts";
@@ -85,7 +85,7 @@ export type ExportOutput = { json: S["QueryResult"] } | { csv: string; fileName:
 
 /** `POST /export`: the plan feature first, then the input, then the rows (docs/protocol.md «Выгрузка»). */
 export function exportRows(app: App, caller: StaffCaller, input: S["ExportInput"]): ExportOutput {
-  if (!hasFeature(caller.business.plan, featureExport)) {
+  if (!hasFeature(effectivePlan(caller.business, app.clock.now()), featureExport)) {
     log.debug("export refused", { reason: "feature" });
     throw featureNotInPlan(featureExport);
   }

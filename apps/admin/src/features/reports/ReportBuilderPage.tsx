@@ -23,6 +23,7 @@ import { runReport, type ReportOutcome } from "./run-report.ts";
 import { createSavedReport, isBroken, loadSavedReport, updateSavedReport, type SavedEntry } from "./saved-reports.ts";
 import { reportTimeZone } from "./time-zone.ts";
 import "./reports.css";
+import { PlanLink } from "../../shared/PlanLock.tsx";
 
 /** Id of the report while it is only in the builder. */
 const draftId = "builder";
@@ -37,7 +38,9 @@ export function ReportBuilderPage() {
         <Link to="/reports">{t("builder.back")}</Link>
         <h1>{reportId ? t("builder.editTitle") : t("builder.newTitle")}</h1>
         <p>🔒 {t("builder.locked")}</p>
-        <p className="ncf-muted">{t("builder.lockedText")}</p>
+        <p className="ncf-muted">
+          {t("builder.lockedText")} <PlanLink />
+        </p>
       </Stack>
     );
   }

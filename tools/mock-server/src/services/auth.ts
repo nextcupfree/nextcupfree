@@ -62,7 +62,7 @@ export function acceptInvite(app: App, input: S["InviteAcceptInput"]): void {
 function session(app: App, staff: StaffRec): S["Session"] {
   const business = app.store.businesses.get(staff.businessId);
   if (!business) throw notFound("business");
-  return { staff: staffMember(staff, staff.role, true), business: businessView(business, staff.role) };
+  return { staff: staffMember(staff, staff.role, true), business: businessView(business, staff.role, app.clock.now()) };
 }
 
 /** Verifies any email-link token and signs the staff member in; returns the session and cookie. */

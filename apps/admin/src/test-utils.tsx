@@ -4,7 +4,7 @@ import type { Client } from "@nextcupfree/sdk";
 import type { Locale } from "@nextcupfree/ui";
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { createMemoryRouter, type RouteObject } from "react-router";
+import { createMemoryRouter, MemoryRouter, type RouteObject } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { AppProviders } from "./app/App.tsx";
 import { createAppClient } from "./app/protocol-watch.ts";
@@ -95,6 +95,7 @@ export const business: Business = {
   id: "bus_1",
   name: "Кофейня A",
   plan: { id: "free", features: [], quotas: { "locations.max": 1, "registers.max": 2, "programs.max": 1 } },
+  trial: { status: "available" },
   createdAt,
 };
 
@@ -203,11 +204,11 @@ export function renderApp({ route = "/", server = fakeServer(), session, locale 
   return { ...view, router, server };
 }
 
-/** Renders a single element with all providers (no router). */
+/** Renders a single element with all providers inside a bare memory router (for links). */
 export function renderWithProviders(ui: ReactElement, { server = fakeServer(), session, locale = "en" }: Omit<RenderAppOptions, "route" | "routes"> = {}) {
   const view = render(
     <AppProviders client={server.client} locale={locale} {...(session !== undefined ? { session } : {})}>
-      {ui}
+      <MemoryRouter>{ui}</MemoryRouter>
     </AppProviders>,
   );
   return { ...view, server };

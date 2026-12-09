@@ -2,14 +2,15 @@ import { Button, Field, Notice, Spinner, Stack, TextField, useFormatters, useT, 
 import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
-import { useSignedIn } from "../../app/session.tsx";
+import { useSession, useSignedIn } from "../../app/session.tsx";
 import { useConfirm } from "../../shared/ConfirmDialog.tsx";
 import { listAll } from "../../shared/entities.ts";
 import { detailNumber, detailString, protocolCode } from "../../shared/error-details.ts";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { errorCode } from "../../shared/errors.ts";
 import { useIdempotencyKeys } from "../../shared/idempotency.ts";
-import { broadcastScheduled, broadcastSegments, hasFeature } from "../../shared/plan.ts";
+import { broadcastScheduled, broadcastSegments, broadcastsFeature, hasFeature } from "../../shared/plan.ts";
+import { PlanLink, PlanLock } from "../../shared/PlanLock.tsx";
 import type { Broadcast, Segment } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
 import { broadcastsMessages } from "./messages.ts";
@@ -83,6 +84,7 @@ function BroadcastEditor({ broadcast, segments }: { broadcast: Broadcast | undef
   const navigate = useNavigate();
   const navigationState = useLocation().state as EditorNavigationState;
   const { business } = useSignedIn();
+  const { refresh } = useSession();
   const { confirm, dialog } = useConfirm();
   const keys = useIdempotencyKeys();
   const [all, setAll] = useState(() => segments.find((s) => !filtered(s)));
@@ -93,6 +95,8 @@ function BroadcastEditor({ broadcast, segments }: { broadcast: Broadcast | undef
   const [notice, setNotice] = useState<ReactNode>(() => (broadcast !== undefined && navigationState?.saved === true ? t("editor.saved") : null));
   const [tried, setTried] = useState(false);
 
+  // Without broadcasts a draft is still saved, but not sent.
+  const locked = !hasFeature(business, broadcastsFeature);
   const paidSegments = hasFeature(business, broadcastSegments);
   const paidSchedule = hasFeature(business, broadcastScheduled);
   const edit = (patch: Partial<Form>) => {
@@ -179,6 +183,8 @@ function BroadcastEditor({ broadcast, segments }: { broadcast: Broadcast | undef
           return out;
         } catch (cause) {
           keys.settle(cause);
+          // The plan lost broadcasts (e.g. the Trial ended): reload it so the page shows the lock.
+          if (protocolCode(cause) === "FEATURE_NOT_IN_PLAN" && detailString(cause, "feature") === broadcastsFeature) void refresh();
           throw cause;
         }
       },
@@ -273,12 +279,22 @@ function BroadcastEditor({ broadcast, segments }: { broadcast: Broadcast | undef
               </select>
             )}
           </Field>
-          <Field label={paidSchedule ? t("editor.sendAt") : `${t("editor.sendAt")} 🔒`} hint={paidSchedule ? t("editor.sendAtHint") : t("editor.sendAtLocked")}>
+          <Field label={paidSchedule ? t("editor.sendAt") : `${t("editor.sendAt")} 🔒`} hint={
+              paidSchedule ? (
+                t("editor.sendAtHint")
+              ) : (
+                <>
+                  {t("editor.sendAtLocked")} <PlanLink />
+                </>
+              )
+            }
+          >
             {(control) => (
               <input {...control} type="datetime-local" className="ncf-input" disabled={!paidSchedule} value={form.sendAt} onChange={(e) => edit({ sendAt: e.target.value })} />
             )}
           </Field>
           {tried && invalid ? <Notice tone="warning">{t("editor.invalid")}</Notice> : null}
+          {locked ? <PlanLock>{t("broadcasts.locked")}</PlanLock> : null}
           {errorView}
           {notice ? <Notice tone="success">{notice}</Notice> : null}
           {current && dirty ? <p className="ncf-muted">{t("editor.unsaved")}</p> : null}
@@ -287,8 +303,8 @@ function BroadcastEditor({ broadcast, segments }: { broadcast: Broadcast | undef
               {t("editor.save")}
             </Button>
             {current ? (
-              <Button disabled={busy || dirty} onClick={() => void send()}>
-                {t("editor.send")}
+              <Button disabled={busy || dirty || locked} onClick={() => void send()}>
+                {locked ? `${t("editor.send")} 🔒` : t("editor.send")}
               </Button>
             ) : null}
             {current ? (
@@ -309,6 +325,7 @@ function describeRefusal(cause: unknown, t: Translate<(typeof broadcastsMessages
   const code = protocolCode(cause);
   if (code === "FEATURE_NOT_IN_PLAN") {
     const feature = detailString(cause, "feature");
+    if (feature === broadcastsFeature) return t("refused.broadcasts");
     if (feature === broadcastSegments) return t("refused.segments");
     if (feature === broadcastScheduled) return t("refused.scheduled");
   }

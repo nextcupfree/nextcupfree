@@ -58,8 +58,9 @@ async function remindersAfterDispatch(customerId: string) {
 
 describe("reminders", () => {
   let w: World;
+  // Reminders need the plan feature `reminders` (and `broadcasts` for the shared weekly limit).
   const setup = async (rewards: number[] = [6], opts: WorldOptions = {}) => {
-    w = await world(program(rewards), opts);
+    w = await world(program(rewards), { planA: { ...opts.planA, features: ["reminders", "broadcasts", ...(opts.planA?.features ?? [])] } });
     await advanceToLocal(12, 0);
   };
   beforeEach(async () => {

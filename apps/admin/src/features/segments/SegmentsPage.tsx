@@ -1,11 +1,12 @@
-import { Card, Spinner, Stack, useT } from "@nextcupfree/ui";
+import { Button, Card, Spinner, Stack, useT } from "@nextcupfree/ui";
 import { useCallback } from "react";
 import { Link } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useSignedIn } from "../../app/session.tsx";
 import { listAll } from "../../shared/entities.ts";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
-import { broadcastSegments, hasFeature } from "../../shared/plan.ts";
+import { broadcastSegments, broadcastsFeature, hasFeature } from "../../shared/plan.ts";
+import { PlanLock } from "../../shared/PlanLock.tsx";
 import type { Segment } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
 import { segmentsMessages } from "./messages.ts";
@@ -25,16 +26,22 @@ export function SegmentsPage() {
   if (state.status === "error") return <ErrorNotice error={state.error} onRetry={reload} />;
   const segments = state.data;
   const paid = hasFeature(business, broadcastSegments);
+  const locked = !hasFeature(business, broadcastsFeature);
 
   return (
     <Stack gap={3}>
       <Link to="/broadcasts">{t("segments.broadcasts")}</Link>
       <Stack direction="row" justify="between" align="center" wrap gap={2}>
         <h1>{t("segments.title")}</h1>
-        <Link className="ncf-button ncf-button--primary ncf-button-link" to="/segments/new">
-          {t("segments.new")}
-        </Link>
+        {locked ? (
+          <Button disabled>{`${t("segments.new")} 🔒`}</Button>
+        ) : (
+          <Link className="ncf-button ncf-button--primary ncf-button-link" to="/segments/new">
+            {t("segments.new")}
+          </Link>
+        )}
       </Stack>
+      {locked ? <PlanLock>{t("segments.lockedPlan")}</PlanLock> : null}
       {segments.length === 0 ? <p className="ncf-muted">{t("segments.empty")}</p> : null}
       <ul className="ncf-list">
         {segments.map((segment) => (

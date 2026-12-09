@@ -3,6 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { broadcast, cashierSession, errorBody, fakeServer, ownerSession, renderApp, segment, sessionWithFeatures, type Handler } from "../../test-utils.tsx";
 
+/** An Owner whose plan has Broadcasts (and the given features). */
+const paid = (extra: string[] = []) => sessionWithFeatures(["broadcasts", ...extra]);
+
 const lapsed = segment({ id: "seg_2", name: "Давно не были", query: { dataset: "customers", filters: [{ field: "lastSeenAt", op: "lt", value: "-60d" }] } });
 const draft = broadcast({ url: "https://example.com/menu" });
 const queued = broadcast({ id: "brc_2", title: "Акция", status: "queued", recipients: 2, delivered: 0 });
@@ -25,7 +28,7 @@ async function type(label: string, value: string) {
   await userEvent.type(field, value);
 }
 
-async function openDraft(s: ReturnType<typeof server>, session = ownerSession()) {
+async function openDraft(s: ReturnType<typeof server>, session = paid()) {
   const view = renderApp({ route: "/broadcasts/brc_1", session, server: s });
   await screen.findByRole("form", { name: "Broadcast" });
   return view;
@@ -41,7 +44,7 @@ async function send() {
 describe("BroadcastsPage", () => {
   it("lists broadcasts with their status and counts", async () => {
     const s = fakeServer({ "GET /entities/broadcast": () => ({ body: { items: [draft, queued, sent] } }) });
-    renderApp({ route: "/broadcasts", session: ownerSession(), server: s });
+    renderApp({ route: "/broadcasts", session: paid(), server: s });
     expect(await screen.findByRole("link", { name: /Новое меню.*Draft/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Акция.*Queued.*0 of 2 delivered/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Итоги.*Sent.*1 of 2 delivered/ })).toBeTruthy();
@@ -49,6 +52,16 @@ describe("BroadcastsPage", () => {
     expect(screen.getByRole("link", { name: "Segments" }).getAttribute("href")).toBe("/segments");
     await userEvent.click(screen.getByRole("button", { name: "Reload" }));
     await waitFor(() => expect(s.find("GET /entities/broadcast").length).toBeGreaterThan(1));
+  });
+
+  it("is locked without the plan feature broadcasts, the list stays", async () => {
+    const s = fakeServer({ "GET /entities/broadcast": () => ({ body: { items: [draft] } }) });
+    renderApp({ route: "/broadcasts", session: ownerSession(), server: s });
+    expect(await screen.findByText(/Broadcasts are on the paid plan and in the Trial/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "About the plan" }).getAttribute("href")).toBe("/plan");
+    expect(screen.getByRole("link", { name: /Новое меню/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "New broadcast" })).toBeNull();
+    expect((screen.getByRole("button", { name: "New broadcast 🔒" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("is for the Owner only", async () => {
@@ -64,7 +77,7 @@ describe("BroadcastEditorPage", () => {
       "POST /entities/segment": () => ({ body: segment({ id: "seg_all", name: "All customers" }) }),
       "POST /entities/broadcast": () => ({ body: broadcast({ id: "brc_9" }) }),
     });
-    const { router } = renderApp({ route: "/broadcasts/new", session: ownerSession(), server: s });
+    const { router } = renderApp({ route: "/broadcasts/new", session: paid(), server: s });
     await screen.findByRole("form", { name: "New broadcast" });
     expect(screen.getByText("0/64")).toBeTruthy();
     expect(screen.getByText("0/240")).toBeTruthy();
@@ -81,7 +94,7 @@ describe("BroadcastEditorPage", () => {
 
   it("reuses an existing filterless segment for every customer", async () => {
     const s = server({ "POST /entities/broadcast": () => ({ body: broadcast({ id: "brc_9" }) }) });
-    renderApp({ route: "/broadcasts/new", session: ownerSession(), server: s });
+    renderApp({ route: "/broadcasts/new", session: paid(), server: s });
     await screen.findByRole("form", { name: "New broadcast" });
     await type("Title", "Привет");
     await type("Text", "Текст");
@@ -131,7 +144,7 @@ describe("BroadcastEditorPage", () => {
   });
 
   it("limits the title to 64 and the text to 240 characters", async () => {
-    renderApp({ route: "/broadcasts/new", session: ownerSession(), server: server() });
+    renderApp({ route: "/broadcasts/new", session: paid(), server: server() });
     await screen.findByRole("form", { name: "New broadcast" });
     await userEvent.type(screen.getByLabelText("Title"), "т".repeat(70));
     await userEvent.type(screen.getByLabelText("Text"), "к".repeat(250));
@@ -140,7 +153,7 @@ describe("BroadcastEditorPage", () => {
   });
 
   it("locks the send time on a plan without broadcasts.scheduled", async () => {
-    renderApp({ route: "/broadcasts/new", session: ownerSession(), server: server() });
+    renderApp({ route: "/broadcasts/new", session: paid(), server: server() });
     await screen.findByRole("form", { name: "New broadcast" });
     expect((screen.getByLabelText("Send at 🔒") as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByRole("option", { name: "Давно не были 🔒" })).toBeTruthy();
@@ -148,7 +161,7 @@ describe("BroadcastEditorPage", () => {
 
   it("sends the send time as UTC when the plan has it", async () => {
     const s = server({ "POST /entities/broadcast": () => ({ body: broadcast({ id: "brc_9" }) }) });
-    renderApp({ route: "/broadcasts/new", session: sessionWithFeatures(["broadcasts.scheduled", "broadcasts.segments"]), server: s });
+    renderApp({ route: "/broadcasts/new", session: sessionWithFeatures(["broadcasts", "broadcasts.scheduled", "broadcasts.segments"]), server: s });
     await screen.findByRole("form", { name: "New broadcast" });
     await type("Title", "Привет");
     await type("Text", "Текст");
@@ -172,7 +185,7 @@ describe("BroadcastEditorPage", () => {
       "GET /entities/broadcast/brc_1": () => ({ body: scheduled }),
       "PATCH /entities/broadcast/brc_1": (call) => ({ body: { ...scheduled, ...(call.body as object), scheduledAt: undefined } }),
     });
-    await openDraft(s, sessionWithFeatures(["broadcasts.scheduled"]));
+    await openDraft(s, sessionWithFeatures(["broadcasts", "broadcasts.scheduled"]));
     await type("Title", "Новое меню!");
     await userEvent.clear(screen.getByLabelText("Send at"));
     await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -190,6 +203,28 @@ describe("BroadcastEditorPage", () => {
     expect(call?.headers.get("Idempotency-Key")).toBeTruthy();
     expect(screen.queryByRole("form")).toBeNull();
     expect(screen.getByText("Queued")).toBeTruthy();
+  });
+
+  it("keeps a draft editable but not sendable without broadcasts", async () => {
+    const s = server({ "PATCH /entities/broadcast/brc_1": () => ({ body: { ...draft, title: "Новое" } }) });
+    await openDraft(s, ownerSession());
+    expect(screen.getByText(/Broadcasts are on the paid plan and in the Trial/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Send 🔒" }) as HTMLButtonElement).disabled).toBe(true);
+    await type("Title", "Новое");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+  });
+
+  it("locks sending when the server says the plan has no broadcasts", async () => {
+    const s = server({
+      "POST /commands/broadcast.send": () => ({ status: 403, body: errorBody("FEATURE_NOT_IN_PLAN", { feature: "broadcasts" }) }),
+      "GET /auth/session": () => ({ body: ownerSession() }),
+    });
+    await openDraft(s);
+    await send();
+    expect(await screen.findByText("🔒 Not on your plan: broadcasts.")).toBeTruthy();
+    await waitFor(() => expect((screen.getByRole("button", { name: "Send 🔒" }) as HTMLButtonElement).disabled).toBe(true));
+    expect(s.find("GET /auth/session").length).toBeGreaterThan(0);
   });
 
   it("repeats a failed send with the same key", async () => {
@@ -222,7 +257,7 @@ describe("BroadcastEditorPage", () => {
 
   it("cancels a queued broadcast with the status alone", async () => {
     const s = server({ "PATCH /entities/broadcast/brc_2": () => ({ body: { ...queued, status: "cancelled" } }) });
-    renderApp({ route: "/broadcasts/brc_2", session: ownerSession(), server: s });
+    renderApp({ route: "/broadcasts/brc_2", session: paid(), server: s });
     expect(await screen.findByText("Queued")).toBeTruthy();
     expect(screen.queryByRole("form")).toBeNull();
     expect(screen.getByText("0 of 2 delivered")).toBeTruthy();
@@ -233,7 +268,7 @@ describe("BroadcastEditorPage", () => {
   });
 
   it("shows a sent broadcast read-only", async () => {
-    renderApp({ route: "/broadcasts/brc_3", session: ownerSession(), server: server() });
+    renderApp({ route: "/broadcasts/brc_3", session: paid(), server: server() });
     expect(await screen.findByText("Sent")).toBeTruthy();
     expect(screen.getByText("1 of 2 delivered")).toBeTruthy();
     expect(screen.queryByRole("form")).toBeNull();

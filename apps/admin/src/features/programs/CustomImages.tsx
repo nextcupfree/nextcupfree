@@ -7,6 +7,7 @@ import { imageSlots, imageTypes, type AssetImages, type ImageSlot } from "../../
 import { ImageUploadError } from "../../shared/ImageUploadError.tsx";
 import { useImageUpload } from "../../shared/useImageUpload.ts";
 import { programsMessages } from "./messages.ts";
+import { PlanLink } from "../../shared/PlanLock.tsx";
 
 const slotKey = { stampEmpty: "images.stampEmpty", stampFilled: "images.stampFilled", reward: "images.reward" } as const;
 
@@ -48,7 +49,11 @@ export function CustomImages({ value, onChange, assetPack, locked }: CustomImage
     <fieldset className="ncf-custom-images">
       <legend className="ncf-custom-images__legend">{t("images.title")}</legend>
       <p className="ncf-muted">{t("images.hint")}</p>
-      {isLocked ? <Notice tone="info">{ti("image.locked")}</Notice> : null}
+      {isLocked ? (
+        <Notice tone="info">
+          {ti("image.locked")} <PlanLink />
+        </Notice>
+      ) : null}
       <ul className="ncf-custom-images__slots">
         {imageSlots.map((slot) => {
           const label = t(slotKey[slot]);

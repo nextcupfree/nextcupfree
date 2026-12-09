@@ -65,7 +65,7 @@ export function guestScan(
     result: {
       scan: scanView(rec),
       customer: guestCustomer(app, customer),
-      business: publicBusiness(business),
+      business: publicBusiness(business, app.clock.now()),
       programs: programsFor(app, business.id, register.locationId).map((p) => program(p, "guest")),
     },
     cookies,

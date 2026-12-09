@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { business } from "../test-utils.tsx";
-import { broadcastScheduled, broadcastSegments, hasFeature } from "./plan.ts";
+import { broadcastScheduled, broadcastSegments, broadcastsFeature, hasFeature, remindersFeature, trialDaysLeft } from "./plan.ts";
 
 describe("hasFeature", () => {
   it("is false on the free plan", () => {
@@ -12,5 +12,28 @@ describe("hasFeature", () => {
     const paid = { plan: { ...business.plan, features: [broadcastSegments] } };
     expect(hasFeature(paid, "broadcasts.segments")).toBe(true);
     expect(hasFeature(paid, "broadcasts.scheduled")).toBe(false);
+  });
+
+  it("names the paid Broadcasts and Reminders", () => {
+    expect(broadcastsFeature).toBe("broadcasts");
+    expect(remindersFeature).toBe("reminders");
+  });
+});
+
+describe("trialDaysLeft", () => {
+  const now = Date.parse("2026-12-09T12:00:00Z");
+  const day = 24 * 60 * 60 * 1000;
+
+  it("rounds a started day up", () => {
+    expect(trialDaysLeft({ status: "active", endsAt: new Date(now + 14 * day).toISOString() }, now)).toBe(14);
+    expect(trialDaysLeft({ status: "active", endsAt: new Date(now + 13 * day + 1).toISOString() }, now)).toBe(14);
+    expect(trialDaysLeft({ status: "active", endsAt: new Date(now + 60_000).toISOString() }, now)).toBe(1);
+  });
+
+  it("is undefined outside an active Trial", () => {
+    expect(trialDaysLeft({ status: "available" }, now)).toBeUndefined();
+    expect(trialDaysLeft({ status: "ended", endsAt: new Date(now - day).toISOString() }, now)).toBeUndefined();
+    expect(trialDaysLeft({ status: "unavailable" }, now)).toBeUndefined();
+    expect(trialDaysLeft({ status: "active", endsAt: new Date(now).toISOString() }, now)).toBeUndefined();
   });
 });

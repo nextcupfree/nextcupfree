@@ -2,7 +2,7 @@
 import type { App } from "../app.ts";
 import { isSegmentField } from "../models/broadcast.ts";
 import { isTimeZone } from "../models/zoned-time.ts";
-import { brandingFeature, hasFeature, quotaOf } from "../models/plan.ts";
+import { brandingFeature, effectivePlan, hasFeature, quotaOf } from "../models/plan.ts";
 import { validateProgramConfig } from "../models/program.ts";
 import { Failure, featureNotInPlan, forbidden, invalid, notFound, quotaExceeded } from "../platform/errors.ts";
 import { newCode, newId } from "../platform/ids.ts";
@@ -40,8 +40,8 @@ const sortByCreated = <T extends Rec>(list: T[]): T[] => list.sort((a, b) => a.c
 const ofBusiness = <T extends { businessId: string }>(map: Map<string, T>, businessId: string) =>
   [...map.values()].filter((r) => r.businessId === businessId);
 
-function quota(business: BusinessRec, name: string, used: number): void {
-  const limit = quotaOf(business.plan, name);
+function quota(app: App, business: BusinessRec, name: string, used: number): void {
+  const limit = quotaOf(effectivePlan(business, app.clock.now()), name);
   if (limit !== undefined && used >= limit) {
     log.warn("quota exceeded", { businessId: business.id, quota: name, limit });
     throw quotaExceeded(name, limit);
@@ -87,7 +87,7 @@ function checkSegmentQuery(query: unknown): void {
 const kinds: Record<string, Kind> = {
   business: {
     all: (app, businessId) => [...app.store.businesses.values()].filter((b) => b.id === businessId),
-    view: (_app, rec, c) => views.business(rec as BusinessRec, c.viewer),
+    view: (app, rec, c) => views.business(rec as BusinessRec, c.viewer, app.clock.now()),
     cashierList: true,
     cashierReads: () => true,
     hasAttrs: true,
@@ -95,7 +95,7 @@ const kinds: Record<string, Kind> = {
     update: (app, c, rec, patch) => {
       const logo = patch["logoImageId"];
       if (typeof logo === "string") {
-        if (!hasFeature(c.business.plan, brandingFeature)) throw featureNotInPlan(brandingFeature);
+        if (!hasFeature(effectivePlan(c.business, app.clock.now()), brandingFeature)) throw featureNotInPlan(brandingFeature);
         if (app.store.images.get(logo)?.businessId !== c.business.id) throw invalid("logoImageId", "logoImageId must be an image of this business");
       }
       set(rec, patch, ["name", "logoImageId"]);
@@ -122,7 +122,7 @@ const kinds: Record<string, Kind> = {
     patchSchema: "LocationPatch",
     create: (app, c, input) => {
       checkTimeZone(input["timezone"]);
-      quota(c.business, "locations.max", app.store.activeLocations(c.business.id).length);
+      quota(app, c.business, "locations.max", app.store.activeLocations(c.business.id).length);
       const rec = {
         id: newId("loc"),
         businessId: c.business.id,
@@ -165,7 +165,7 @@ const kinds: Record<string, Kind> = {
     patchSchema: "RegisterPatch",
     create: (app, c, input) => {
       const locationId = locationOf(app, c.business.id, input["locationId"], "locationId");
-      quota(c.business, "registers.max", app.store.activeRegisters(c.business.id).length);
+      quota(app, c.business, "registers.max", app.store.activeRegisters(c.business.id).length);
       const rec = {
         id: newId("reg"),
         businessId: c.business.id,
@@ -233,7 +233,7 @@ const kinds: Record<string, Kind> = {
       validateProgramConfig(config);
       const locationIds = locationIdsOf(app, c.business.id, input["locationIds"], "locationIds");
       const active = config.active !== false;
-      if (active) quota(c.business, "programs.max", app.store.activePrograms(c.business.id).length);
+      if (active) quota(app, c.business, "programs.max", app.store.activePrograms(c.business.id).length);
       const rec = {
         id: newId("prg"),
         businessId: c.business.id,
@@ -257,7 +257,7 @@ const kinds: Record<string, Kind> = {
       const rewards = (patch["rewards"] as S["Reward"][] | undefined) ?? p.rewards;
       const reminders = (patch["reminders"] as S["Reminders"] | undefined) ?? p.reminders;
       validateProgramConfig(reminders === undefined ? { counters, rewards } : { counters, rewards, reminders });
-      if (patch["active"] === true && !p.active) quota(c.business, "programs.max", app.store.activePrograms(c.business.id).length);
+      if (patch["active"] === true && !p.active) quota(app, c.business, "programs.max", app.store.activePrograms(c.business.id).length);
       if (patch["locationIds"] !== undefined) p.locationIds = locationIdsOf(app, c.business.id, patch["locationIds"], "locationIds") ?? [];
       p.counters = structuredClone(counters);
       p.rewards = structuredClone(rewards);

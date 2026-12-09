@@ -1,7 +1,7 @@
 // Protocol shapes of stored records, filtered for the viewer.
 import type { App } from "../app.ts";
 import { visibleAttrs, type Viewer } from "../models/attrs.ts";
-import { brandingFeature, hasFeature } from "../models/plan.ts";
+import { brandingFeature, effectivePlan, hasFeature, trialOf } from "../models/plan.ts";
 import type {
   Attrs,
   BroadcastRec,
@@ -73,15 +73,18 @@ export function staffCustomer(app: App, c: CustomerRec, viewer: Viewer = "cashie
   );
 }
 
-/** The business as the guest sees it: the logo only when the plan has branding. */
-export function publicBusiness(b: BusinessRec): S["PublicBusiness"] {
-  const branding = hasFeature(b.plan, brandingFeature);
+/** The business as the guest sees it: the logo only when the effective plan has branding. */
+export function publicBusiness(b: BusinessRec, now: number): S["PublicBusiness"] {
+  const branding = hasFeature(effectivePlan(b, now), brandingFeature);
   return withAttrs(optional({ id: b.id, name: b.name, branding }, { logoImageId: branding ? b.logoImageId : undefined }), b.attrs, "guest");
 }
 
-export function business(b: BusinessRec, viewer: Viewer): S["Business"] {
+/** The business for staff: the effective plan and the Trial state at `now`. */
+export function business(b: BusinessRec, viewer: Viewer, now: number): S["Business"] {
+  const t = trialOf(b, now);
+  const trial: S["Trial"] = optional({ status: t.status }, { endsAt: t.endsAt === undefined ? undefined : iso(t.endsAt) });
   return withAttrs(
-    optional({ id: b.id, name: b.name, plan: structuredClone(b.plan), createdAt: iso(b.createdAt) }, { logoImageId: b.logoImageId }),
+    optional({ id: b.id, name: b.name, plan: structuredClone(effectivePlan(b, now)), trial, createdAt: iso(b.createdAt) }, { logoImageId: b.logoImageId }),
     b.attrs,
     viewer,
   );
@@ -200,7 +203,7 @@ export function card(app: App, c: CustomerRec): S["GuestCard"] {
   const b = app.store.businesses.get(c.businessId);
   if (!b) throw new Error(`customer ${c.id} has no business`);
   return {
-    business: publicBusiness(b),
+    business: publicBusiness(b, app.clock.now()),
     customer: guestCustomer(app, c),
     programs: programsFor(app, b.id).map((p) => program(p, "guest")),
     marketingConsent: c.consent !== undefined,

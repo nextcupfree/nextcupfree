@@ -176,6 +176,7 @@ describe("reports", () => {
 
   it("counts confirmed Redemptions and sent notifications by kind", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
+      w = await world(exampleProgram({ welcome: 1 }), { planA: { features: ["broadcasts"] } });
       await advanceToLocal(12, 0, "Europe/Moscow");
       const customerId = await scanIn(w.a, w.guest);
       await makePushReady(w.guest, w.a.businessId);

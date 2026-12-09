@@ -84,6 +84,8 @@ export type World = {
 export type WorldOptions = {
   /** Changes to the free plan of business A (`/_test/businesses` `plan`). */
   planA?: NonNullable<TestBusinessInput["plan"]>;
+  /** Changes to the free plan of business B. */
+  planB?: NonNullable<TestBusinessInput["plan"]>;
 };
 
 /** Resets the server and seeds two businesses with staff and a guest. */
@@ -93,7 +95,9 @@ export async function world(program: ProgramConfig = exampleProgram(), opts: Wor
   const inputA: TestBusinessInput = { name: "Кофейня A", locations: 2, program };
   if (opts.planA) inputA.plan = opts.planA;
   const a = await admin.client.testSupport.createBusiness(inputA);
-  const b = await admin.client.testSupport.createBusiness({ name: "Кофейня B", locations: 1, program });
+  const inputB: TestBusinessInput = { name: "Кофейня B", locations: 1, program };
+  if (opts.planB) inputB.plan = opts.planB;
+  const b = await admin.client.testSupport.createBusiness(inputB);
   const ownerA = await staff("ownerA", a.businessId, "owner");
   const cashierA = await staff("cashierA", a.businessId, "cashier", [loc(a, 0).locationId]);
   const ownerB = await staff("ownerB", b.businessId, "owner");
