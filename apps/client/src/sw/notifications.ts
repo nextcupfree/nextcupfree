@@ -3,11 +3,21 @@ import type { NotificationPayload } from "../shared/types.ts";
 
 export const appIcon = "/icons/icon-192.png";
 
+const kinds: readonly string[] = [
+  "redemption.confirm",
+  "broadcast",
+  "reminder.almostThere",
+  "reminder.rewardWaiting",
+  "reminder.winBack",
+] satisfies NotificationPayload["kind"][];
+
 function isPayload(value: unknown): value is NotificationPayload {
   if (typeof value !== "object" || value === null) return false;
   const p = value as Record<string, unknown>;
-  return (p["kind"] === "redemption.confirm" || p["kind"] === "broadcast") && typeof p["title"] === "string" && typeof p["body"] === "string";
+  return kinds.includes(p["kind"] as string) && typeof p["title"] === "string" && typeof p["body"] === "string";
 }
+
+const isReminder = (p: NotificationPayload) => p.kind.startsWith("reminder.");
 
 export type ShownNotification = { title: string; options: NotificationOptions };
 
@@ -20,6 +30,8 @@ export function notificationFor(data: unknown, fallbackTitle = "nextcupfree"): S
     options.requireInteraction = true;
     if (data.redemptionId) options.tag = `redemption-${data.redemptionId}`;
   }
+  // A newer Reminder of a business replaces an older one still on screen.
+  if (isReminder(data) && data.businessId) options.tag = `reminder-${data.businessId}`;
   if (data.imageUrl) Object.assign(options, { image: data.imageUrl });
   return { title: data.title, options };
 }
@@ -32,7 +44,7 @@ export function clickUrl(data: unknown, origin: string): string {
     const path = `/redemptions/${encodeURIComponent(data.redemptionId)}`;
     return data.confirmToken ? `${path}?confirmToken=${encodeURIComponent(data.confirmToken)}` : path;
   }
-  // A Broadcast without a usable link opens the card of its business.
+  // A Reminder, or a Broadcast without a usable link, opens the card of its business.
   const fallback = data.businessId ? `/cards/${encodeURIComponent(data.businessId)}` : "/";
   if (!data.url) return fallback;
   try {

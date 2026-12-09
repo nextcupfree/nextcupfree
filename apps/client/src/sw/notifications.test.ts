@@ -17,6 +17,14 @@ describe("notificationFor", () => {
     expect(options.requireInteraction).toBeUndefined();
   });
 
+  it.each(["reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack"])("shows a Reminder (%s) with the server text, one per business", (kind) => {
+    const data = { kind, title: "Кофейня: награда ждёт", body: "Заберите при следующем визите.", businessId: "bus_1" };
+    const { title, options } = notificationFor(data);
+    expect(title).toBe("Кофейня: награда ждёт");
+    expect(options).toMatchObject({ body: "Заберите при следующем визите.", tag: "reminder-bus_1", data });
+    expect(options.requireInteraction).toBeUndefined();
+  });
+
   it("still shows something for a malformed payload", () => {
     expect(notificationFor({ nope: true })).toEqual({ title: "nextcupfree", options: { icon: "/icons/icon-192.png" } });
     expect(notificationFor(null).title).toBe("nextcupfree");
@@ -24,6 +32,11 @@ describe("notificationFor", () => {
 });
 
 describe("clickUrl", () => {
+  it("opens the card of the business a Reminder came from", () => {
+    expect(clickUrl({ kind: "reminder.winBack", title: "t", body: "b", businessId: "bus_1" }, origin)).toBe("/cards/bus_1");
+    expect(clickUrl({ kind: "reminder.almostThere", title: "t", body: "b" }, origin)).toBe("/");
+  });
+
   it("opens the confirmation page with the token", () => {
     expect(clickUrl(confirm, origin)).toBe("/redemptions/rdm_1?confirmToken=t0k%2F%2B");
   });
