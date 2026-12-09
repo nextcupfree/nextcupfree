@@ -41,6 +41,8 @@ function answer(call: ServerCall) {
       if (retention) return result(count, [[filters.length === 2 ? retention[0] : retention[1]]]);
       return result(count, [[42]]);
     }
+    case "notifications":
+      return result(count, [[5]]);
     case "scans":
       if (q.dimensions?.[0] === "customerId")
         return result(
@@ -91,6 +93,7 @@ describe("ReportsPage", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Customers",
       "Subscribers",
+      "Reminders in 30 days",
       "Retention, 7 days",
       "Retention, 30 days",
       "Retention, 90 days",
@@ -102,7 +105,7 @@ describe("ReportsPage", () => {
       "Top guests",
     ]);
     const queries = s.find("POST /query");
-    expect(queries).toHaveLength(14);
+    expect(queries).toHaveLength(15);
     expect(queries.every((c) => (c.body as Body).timeZone === "Europe/Moscow")).toBe(true);
   });
 
@@ -110,6 +113,7 @@ describe("ReportsPage", () => {
     await openPage();
     expect(within(card("Customers")).getByText("42")).toBeTruthy();
     expect(within(card("Subscribers")).getByText("7")).toBeTruthy();
+    expect(within(card("Reminders in 30 days")).getByText("5")).toBeTruthy();
     expect(within(card("Retention, 7 days")).getByText("25%")).toBeTruthy();
     expect(within(card("Retention, 7 days")).getByText("3 of 12 customers")).toBeTruthy();
     expect(within(card("Retention, 30 days")).getByText("—")).toBeTruthy();

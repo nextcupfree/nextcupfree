@@ -12,6 +12,7 @@ export const allDefinitions: ReportDefinition[] = Object.values(files).sort((a, 
 export const layout: readonly string[] = [
   "customers",
   "subscribers",
+  "reminders-sent",
   "retention-7",
   "retention-30",
   "retention-90",
