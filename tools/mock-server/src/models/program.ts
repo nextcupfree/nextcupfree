@@ -1,11 +1,13 @@
 // Program config invariants (docs/protocol.md, "Лимиты программы").
 import { invalid as invalidField } from "../platform/errors.ts";
 import type { S } from "../store/store.ts";
+import { validateReminders } from "./reminder.ts";
 
-type Config = Pick<S["ProgramConfig"], "counters" | "rewards">;
+type Config = Pick<S["ProgramConfig"], "counters" | "rewards" | "reminders">;
 
-/** Checks rewards reference counters, reward ids are unique and `welcome` < cheapest reward. */
+/** Checks rewards reference counters, reward ids are unique, `welcome` < cheapest reward and Reminder ranges. */
 export function validateProgramConfig(config: Config, prefix = ""): void {
+  validateReminders(config.reminders, prefix);
   const invalid = (field: string, message: string) => invalidField(`${prefix}${field}`, message);
   const ids = new Set<string>();
   config.rewards.forEach((reward, i) => {

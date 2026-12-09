@@ -10,6 +10,7 @@ import { recordNotification } from "../push/outbox.ts";
 import type { BroadcastRec, BroadcastRecipientRec, CustomerRec, S } from "../store/store.ts";
 import type { StaffCaller } from "./access.ts";
 import { applyFilters } from "./filter.ts";
+import { broadcastsSince, weeklyNotifications } from "./notification-quota.ts";
 import { broadcast as view, isPushReady, staffCustomer } from "./views.ts";
 
 const log = logger("broadcasts");
@@ -18,7 +19,7 @@ const dispatchMs = 1000;
 export const featureSegments = "broadcasts.segments";
 export const featureScheduled = "broadcasts.scheduled";
 const quotaYear = "broadcasts.perCustomerPerYear";
-const quotaWeek = "broadcasts.perCustomerPerWeek";
+export const quotaWeek = "broadcasts.perCustomerPerWeek";
 
 const recipientKey = (broadcastId: string, customerId: string) => `${broadcastId}:${customerId}`;
 
@@ -33,24 +34,12 @@ export function timeZoneOf(app: App, customerId: string): string {
   return location?.timezone ?? defaultTimeZone;
 }
 
-/** Recipients of non-cancelled broadcasts a Customer got since `since`. */
-function countSince(app: App, customerId: string, since: number): number {
-  let n = 0;
-  for (const r of app.store.broadcastRecipients.values()) {
-    if (r.customerId === customerId && r.state !== "cancelled" && r.queuedAt > since) n++;
-  }
-  return n;
-}
-
-/** The first quota a Customer has used up, if any. */
+/** The first quota a Customer has used up, if any; the weekly limit also counts Reminders. */
 function exhaustedQuota(app: App, plan: S["Plan"], customerId: string, now: number): { quota: string; limit: number } | undefined {
-  for (const [quota, windowMs] of [
-    [quotaYear, yearMs],
-    [quotaWeek, weekMs],
-  ] as const) {
-    const limit = quotaOf(plan, quota);
-    if (limit !== undefined && countSince(app, customerId, now - windowMs) >= limit) return { quota, limit };
-  }
+  const yearLimit = quotaOf(plan, quotaYear);
+  if (yearLimit !== undefined && broadcastsSince(app, customerId, now - yearMs) >= yearLimit) return { quota: quotaYear, limit: yearLimit };
+  const weekLimit = quotaOf(plan, quotaWeek);
+  if (weekLimit !== undefined && weeklyNotifications(app, customerId, now - weekMs) >= weekLimit) return { quota: quotaWeek, limit: weekLimit };
   return undefined;
 }
 

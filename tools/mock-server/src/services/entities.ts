@@ -223,6 +223,7 @@ const kinds: Record<string, Kind> = {
         ...(config.assetPack !== undefined ? { assetPack: config.assetPack } : {}),
         counters: structuredClone(config.counters),
         rewards: structuredClone(config.rewards),
+        ...(config.reminders !== undefined ? { reminders: structuredClone(config.reminders) } : {}),
         active,
         ...(locationIds !== undefined ? { locationIds } : {}),
         attrs: initialAttrs(app, c.business.id, "program", c.viewer, input["attrs"]),
@@ -236,11 +237,13 @@ const kinds: Record<string, Kind> = {
       if (!p) return;
       const counters = (patch["counters"] as S["ProgramConfig"]["counters"] | undefined) ?? p.counters;
       const rewards = (patch["rewards"] as S["Reward"][] | undefined) ?? p.rewards;
-      validateProgramConfig({ counters, rewards });
+      const reminders = (patch["reminders"] as S["Reminders"] | undefined) ?? p.reminders;
+      validateProgramConfig(reminders === undefined ? { counters, rewards } : { counters, rewards, reminders });
       if (patch["active"] === true && !p.active) quota(c.business, "programs.max", app.store.activePrograms(c.business.id).length);
       if (patch["locationIds"] !== undefined) p.locationIds = locationIdsOf(app, c.business.id, patch["locationIds"], "locationIds") ?? [];
       p.counters = structuredClone(counters);
       p.rewards = structuredClone(rewards);
+      if (reminders !== undefined) p.reminders = structuredClone(reminders);
       set(p, patch, ["mechanic", "assetPack", "active"]);
     },
     remove: (app, _c, rec) => {
