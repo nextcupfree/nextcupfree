@@ -408,7 +408,7 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
   "requiresFeature": "reports.builder" }
 ```
 
-Вид `view.type`: `number`, `line`, `bar`, `table` или `ratio` — доля: первая мера `query`, делённая на первую меру запроса `denominator`. `view.fold: "weekday"` сворачивает дни в дни недели. Часовой пояс админка подставляет сама, в описании его нет.
+Вид `view.type`: `number`, `line`, `bar`, `table` или `ratio` — доля: первая мера `query`, делённая на первую меру запроса `denominator`. `view.fold: "weekday"` сворачивает дни в дни недели, `view.format: "money"` показывает значения (копейки) в рублях. Описание с `mechanic` админка показывает, только пока есть включённая программа с этой механикой (например, отчёты по баллам и чекам — `"mechanic": "points"`). Часовой пояс админка подставляет сама, в описании его нет.
 
 ### Атрибуты карты гостя
 
