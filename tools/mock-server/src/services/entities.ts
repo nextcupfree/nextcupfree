@@ -13,6 +13,7 @@ import { initialAttrs } from "./attrs.ts";
 import { cancelRecipients } from "./broadcasts.ts";
 import { cardImportsOf, deleteCardImport } from "./card-imports.ts";
 import { imagesOf, removeImage } from "./images.ts";
+import { planPaymentsOf, planPaymentView } from "./plan-payments.ts";
 import * as views from "./views.ts";
 
 const log = logger("entities");
@@ -120,6 +121,14 @@ const kinds: Record<string, Kind> = {
     cashierReads: () => false,
     hasAttrs: false,
     remove: (app, _c, rec) => deleteCardImport(app, rec.id),
+  },
+
+  "plan-payment": {
+    all: (app, businessId) => planPaymentsOf(app, businessId),
+    view: (app, rec) => planPaymentView(app, app.store.planPayments.get(rec.id) ?? (rec as never)),
+    cashierList: false,
+    cashierReads: () => false,
+    hasAttrs: false,
   },
 
   location: {

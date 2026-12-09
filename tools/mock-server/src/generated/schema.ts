@@ -188,6 +188,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/_test/plan-payments/{id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle a Plan payment as the payment provider would (test builds only)
+         * @description Applies the provider outcome by the same rules as a real provider
+         *     (docs/protocol.md, «Оплата тарифа»): only a `pending` Plan payment
+         *     changes; `succeeded` extends the Paid period of its business,
+         *     `canceled` changes nothing else. A Plan payment that is already
+         *     settled is returned unchanged.
+         */
+        post: operations["testSettlePlanPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{kind}": {
         parameters: {
             query?: never;
@@ -199,12 +223,14 @@ export interface paths {
          * List entities of a kind
          * @description Staff only, own business. Read rights follow the role: Cashier sees
          *     registers and customers of their locations, programs, locations;
-         *     Owner sees everything (`segment`, `broadcast`, `image` and
-         *     `card-import` are Owner-only). `operation`, `redemption`, `image` and
-         *     `card-import` are read-only kinds (images are created with
-         *     `POST /images`, Card imports with `cardImport.create`). Filter fields
-         *     of `card-import`: `status`, `programId`, `label` (`contains`),
-         *     `createdAt`. Attrs are returned only in scopes the caller may read.
+         *     Owner sees everything (`segment`, `broadcast`, `image`,
+         *     `card-import` and `plan-payment` are Owner-only). `operation`,
+         *     `redemption`, `image`, `card-import` and `plan-payment` are read-only
+         *     kinds (images are created with `POST /images`, Card imports with
+         *     `cardImport.create`, Plan payments with `planPayment.create`). Filter
+         *     fields of `card-import`: `status`, `programId`, `label` (`contains`),
+         *     `createdAt`; of `plan-payment`: `status`, `createdAt`. Attrs are
+         *     returned only in scopes the caller may read.
          */
         get: operations["listEntities"];
         put?: never;
@@ -212,8 +238,8 @@ export interface paths {
          * Create an entity
          * @description Owner only. Creatable kinds: `location`, `register`, `program`,
          *     `segment`, `broadcast` (as `draft`) and custom `x-*` kinds. Business,
-         *     staff, customers, operations, redemptions and Card imports are created
-         *     by sign-up, invites, scans (customers also by a Guest code lookup or a
+         *     staff, customers, operations, redemptions, Card imports and Plan
+         *     payments are created by sign-up, invites, scans (customers also by a Guest code lookup or a
          *     Card import claim) and commands. Quotas (`locations.max`, `registers.max`,
          *     `programs.max`, `attrs.maxBytes`) are checked; a registered entity
          *     schema validates attrs.
@@ -648,12 +674,50 @@ export interface paths {
          *     Business: `business.trial.status` must be `available`, otherwise
          *     `VALIDATION_FAILED` with `details.field: trial` and `details.reason`
          *     `used` (status `active` or `ended`) or `paidPlan` (status
-         *     `unavailable`). The Trial lasts exactly 14 days (14 × 24 h) from now;
+         *     `unavailable`, also after a Plan payment succeeded). The Trial lasts
+         *     exactly 14 days (14 × 24 h) from now;
          *     while it lasts the effective plan is the trial plan (`id: trial`, every
          *     paid feature). The response is the updated Business. A replay with the
          *     same `Idempotency-Key` returns the same body.
          */
         post: operations["startTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commands/planPayment.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a Plan payment for a Plan offer
+         * @description Owner only. The Owner prepays a Paid period of the paid plan; there
+         *     is no auto-renewal. Checks, in this order: role (a Cashier gets
+         *     `FORBIDDEN`); `offerId` is one of `planOffers` of `/meta`
+         *     (`VALIDATION_FAILED`, `details.field: offerId`, `details.reason:
+         *     unknown`; also when online payment is off and `/meta` has no
+         *     offers); the stored plan is `free` (`details.field: plan`,
+         *     `details.reason: operatorPlan`: the plan was assigned by the service
+         *     operator); the current Paid period does not end more than 365 days
+         *     from now (`details.field: plan`, `details.reason: tooFarAhead`,
+         *     `details.limit: 365`).
+         *
+         *     The response is a `pending` Plan payment with `confirmationUrl`, the
+         *     payment page of the payment provider; the admin app sends the Owner
+         *     there. After paying or giving up, the provider returns the Owner to
+         *     `<admin app>/plan?payment=<id>`. The Plan payment stays `pending`
+         *     until the provider reports `succeeded` or `canceled`; on `succeeded`
+         *     the Paid period is extended (see `PlanPayment`). A replay with the
+         *     same `Idempotency-Key` returns the same body.
+         */
+        post: operations["createPlanPayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1444,6 +1508,12 @@ export interface components {
             supports: string;
             /** @description Web Push VAPID public key; present when Web Push is configured. */
             vapidPublicKey?: string;
+            /**
+             * @description What the Owner can prepay online (`planPayment.create`). Absent or
+             *     empty when online payment is off (the service operator assigns
+             *     paid plans by hand).
+             */
+            planOffers?: components["schemas"]["PlanOffer"][];
             limits?: {
                 /** @description Row limit of `/query` and `/export`; also the default `limit` of `/query`. */
                 queryMaxRows?: number;
@@ -1700,6 +1770,10 @@ export interface components {
             now: components["schemas"]["Timestamp"];
             offsetSeconds: number;
         };
+        TestPlanPaymentSettleInput: {
+            /** @enum {string} */
+            result: "succeeded" | "canceled";
+        };
         /** @example location */
         EntityKind: string;
         /**
@@ -1707,7 +1781,9 @@ export interface components {
          *     (`trial.start`). `available`: the stored plan is `free` and no Trial
          *     was started; `active`: the Trial lasts (until `endsAt`); `ended`: the
          *     Trial is over, the free plan applies again; `unavailable`: the stored
-         *     plan is not `free` (a paid plan always wins over a Trial).
+         *     plan is not `free` (a paid plan always wins over a Trial) or a Plan
+         *     payment of the business has succeeded (`paidPeriod.status` is not
+         *     `none`).
          */
         Trial: {
             /** @enum {string} */
@@ -1716,14 +1792,16 @@ export interface components {
         };
         /**
          * @description The effective plan of the Business. The stored plan is changed only by
-         *     the service operator; while a Trial lasts on the free plan the
-         *     effective plan is the trial plan (see `Trial`).
+         *     the service operator. The effective plan is, in this order: the
+         *     stored plan when it is not `free`; the paid plan while the Paid
+         *     period lasts (see `PaidPeriod`); the trial plan while the Trial lasts
+         *     (see `Trial`); otherwise the stored plan.
          */
         Plan: {
             /**
              * @description Known values: `free` (the free plan of every new Business),
-             *     `trial` (the Trial), `paid` (the paid plan); the operator may use
-             *     other ids for paid plans.
+             *     `trial` (the Trial), `paid` (the paid plan, also during a Paid
+             *     period); the operator may use other ids for paid plans.
              * @example free
              */
             id?: string;
@@ -1758,11 +1836,81 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /**
+         * @description The time the Owner has prepaid the paid plan for (Plan payments).
+         *     `none`: no Plan payment of the business has succeeded; `active`: the
+         *     Paid period lasts until `endsAt` and the effective plan is the paid
+         *     plan (unless the operator assigned another plan); `ended`: the Paid
+         *     period is over, the free plan applies again.
+         */
+        PaidPeriod: {
+            /** @enum {string} */
+            status: "none" | "active" | "ended";
+            endsAt?: components["schemas"]["Timestamp"];
+        };
+        Price: {
+            /**
+             * @description In minor units (kopecks for RUB).
+             * @example 99000
+             */
+            amount: number;
+            /** @enum {string} */
+            currency: "RUB";
+        };
+        /** @description A Paid period the Owner can prepay; set by the service operator. */
+        PlanOffer: {
+            /** @example month */
+            id: string;
+            /**
+             * @description Length of the Paid period it buys, exactly `days` × 24 h.
+             * @example 30
+             */
+            days: number;
+            price: components["schemas"]["Price"];
+        };
+        PlanPaymentInput: {
+            offerId: string;
+        };
+        /**
+         * @description `pending` until the payment provider reports the outcome;
+         *     `succeeded`: the money is taken and the Paid period is extended;
+         *     `canceled`: the payment failed or the Owner gave up, nothing changed.
+         *     A settled Plan payment never changes again.
+         * @enum {string}
+         */
+        PlanPaymentStatus: "pending" | "succeeded" | "canceled";
+        /**
+         * @description One attempt of the Owner to prepay a Plan offer. Owner only, read-only
+         *     (`GET /entities/plan-payment`). The offer terms (`days`, `price`) are
+         *     copied at creation. On `succeeded` the server sets, in one step,
+         *     `paidFrom` = the later of now and the end of the current Paid period,
+         *     `paidUntil` = `paidFrom` + `days` × 24 h, and the Paid period of the
+         *     business ends at `paidUntil`; a Trial that still lasts ends at once.
+         */
+        PlanPayment: {
+            id: components["schemas"]["Id"];
+            offerId: string;
+            days: number;
+            price: components["schemas"]["Price"];
+            status: components["schemas"]["PlanPaymentStatus"];
+            /**
+             * @description The payment page of the provider; present only while `pending`.
+             *     In test builds it points to a simulated checkout.
+             */
+            confirmationUrl?: string;
+            paidFrom?: components["schemas"]["Timestamp"];
+            paidUntil?: components["schemas"]["Timestamp"];
+            /** @description The Owner who started the payment. */
+            staffId: components["schemas"]["Id"];
+            createdAt: components["schemas"]["Timestamp"];
+            settledAt?: components["schemas"]["Timestamp"];
+        };
         Business: {
             id: components["schemas"]["Id"];
             name: string;
             plan: components["schemas"]["Plan"];
             trial: components["schemas"]["Trial"];
+            paidPeriod: components["schemas"]["PaidPeriod"];
             logoImageId?: components["schemas"]["Id"];
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
@@ -1917,7 +2065,7 @@ export interface components {
             updatedAt?: components["schemas"]["Timestamp"];
         };
         /** @description One entity; the shape follows the `kind` of the request path. */
-        Entity: components["schemas"]["Business"] | components["schemas"]["Location"] | components["schemas"]["Register"] | components["schemas"]["StaffMember"] | components["schemas"]["ProgramEntity"] | components["schemas"]["CustomerEntity"] | components["schemas"]["Segment"] | components["schemas"]["Broadcast"] | components["schemas"]["Operation"] | components["schemas"]["Redemption"] | components["schemas"]["Image"] | components["schemas"]["CardImport"] | components["schemas"]["CustomEntity"];
+        Entity: components["schemas"]["Business"] | components["schemas"]["Location"] | components["schemas"]["Register"] | components["schemas"]["StaffMember"] | components["schemas"]["ProgramEntity"] | components["schemas"]["CustomerEntity"] | components["schemas"]["Segment"] | components["schemas"]["Broadcast"] | components["schemas"]["Operation"] | components["schemas"]["Redemption"] | components["schemas"]["Image"] | components["schemas"]["CardImport"] | components["schemas"]["PlanPayment"] | components["schemas"]["CustomEntity"];
         EntityPage: {
             items: components["schemas"]["Entity"][];
             /** @description Absent on the last page. */
@@ -2702,6 +2850,35 @@ export interface operations {
             501: components["responses"]["NotImplemented"];
         };
     };
+    testSettlePlanPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestPlanPaymentSettleInput"];
+            };
+        };
+        responses: {
+            /** @description The Plan payment after settling. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPayment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
     listEntities: {
         parameters: {
             query?: {
@@ -3475,6 +3652,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Business"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    createPlanPayment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanPaymentInput"];
+            };
+        };
+        responses: {
+            /** @description The pending Plan payment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPayment"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

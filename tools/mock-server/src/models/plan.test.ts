@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectivePlan, freePlan, paidPlan, startTrialPlan, trialDays, trialOf, type PlanHolder } from "./plan.ts";
+import { effectivePlan, extendPaidPeriod, freePlan, paidPeriodOf, paidPlan, parsePlanOffers, startTrialPlan, tooFarAhead, trialDays, trialOf, type PlanHolder } from "./plan.ts";
 
 const now = Date.parse("2026-12-09T12:00:00Z");
 const day = 86_400_000;
@@ -44,5 +44,52 @@ describe("effectivePlan and trialOf", () => {
 
   it("returns the stored plan itself when no trial applies", () => {
     expect(effectivePlan(free, now)).toBe(free.plan);
+  });
+});
+
+describe("the Paid period", () => {
+  const paidUntil = now + 30 * day;
+  const prepaid: PlanHolder = { plan: freePlan(), paidPlan: paidPlan(), paidUntil };
+
+  it("gives the paid plan until paidUntil, then the free plan", () => {
+    expect(effectivePlan(prepaid, paidUntil - 1000).id).toBe("paid");
+    expect(effectivePlan(prepaid, paidUntil).id).toBe("free");
+    expect(paidPeriodOf(prepaid, paidUntil - 1000)).toEqual({ status: "active", endsAt: paidUntil });
+    expect(paidPeriodOf(prepaid, paidUntil)).toEqual({ status: "ended", endsAt: paidUntil });
+    expect(paidPeriodOf(free, now)).toEqual({ status: "none" });
+  });
+
+  it("wins over a lasting Trial and loses to an operator plan", () => {
+    expect(effectivePlan({ ...active, paidPlan: paidPlan(), paidUntil }, now + day).id).toBe("paid");
+    expect(effectivePlan({ ...prepaid, plan: { ...paid, id: "gold" } }, now).id).toBe("gold");
+  });
+
+  it("makes the Trial unavailable once a payment succeeded", () => {
+    expect(trialOf(prepaid, now)).toEqual({ status: "unavailable" });
+    expect(trialOf(prepaid, paidUntil + day)).toEqual({ status: "unavailable" });
+  });
+
+  it("is extended from its end, or from now when it has ended", () => {
+    expect(extendPaidPeriod(free, now, 30)).toEqual({ paidFrom: now, paidUntil: now + 30 * day });
+    expect(extendPaidPeriod(prepaid, now, 30)).toEqual({ paidFrom: paidUntil, paidUntil: paidUntil + 30 * day });
+    expect(extendPaidPeriod(prepaid, paidUntil + day, 30)).toEqual({ paidFrom: paidUntil + day, paidUntil: paidUntil + 31 * day });
+  });
+
+  it("refuses to prepay more than 365 days ahead", () => {
+    expect(tooFarAhead(free, now)).toBe(false);
+    expect(tooFarAhead({ ...prepaid, paidUntil: now + 365 * day }, now)).toBe(false);
+    expect(tooFarAhead({ ...prepaid, paidUntil: now + 365 * day + 1 }, now)).toBe(true);
+  });
+});
+
+describe("parsePlanOffers", () => {
+  it("reads id:days:amount lists and turns off on an empty value", () => {
+    expect(parsePlanOffers("month:30:99000, year:365:990000")).toEqual([
+      { id: "month", days: 30, price: { amount: 99000, currency: "RUB" } },
+      { id: "year", days: 365, price: { amount: 990000, currency: "RUB" } },
+    ]);
+    expect(parsePlanOffers("")).toEqual([]);
+    expect(() => parsePlanOffers("month:0:100")).toThrow(/MOCK_PLAN_OFFERS/);
+    expect(() => parsePlanOffers("month:30:1,month:60:2")).toThrow(/MOCK_PLAN_OFFERS/);
   });
 });

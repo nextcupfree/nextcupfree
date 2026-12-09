@@ -2,7 +2,7 @@
 import type { App } from "../app.ts";
 import { visibleAttrs, type Viewer } from "../models/attrs.ts";
 import { statusOf } from "../models/card-import.ts";
-import { brandingFeature, effectivePlan, hasFeature, trialOf } from "../models/plan.ts";
+import { brandingFeature, effectivePlan, hasFeature, paidPeriodOf, trialOf } from "../models/plan.ts";
 import type {
   Attrs,
   BroadcastRec,
@@ -13,6 +13,7 @@ import type {
   ImageRec,
   LocationRec,
   OperationRec,
+  PlanPaymentRec,
   ProgramRec,
   RedemptionRec,
   RegisterRec,
@@ -81,12 +82,17 @@ export function publicBusiness(b: BusinessRec, now: number): S["PublicBusiness"]
   return withAttrs(optional({ id: b.id, name: b.name, branding }, { logoImageId: branding ? b.logoImageId : undefined }), b.attrs, "guest");
 }
 
-/** The business for staff: the effective plan and the Trial state at `now`. */
+/** The business for staff: the effective plan, the Trial and the Paid period at `now`. */
 export function business(b: BusinessRec, viewer: Viewer, now: number): S["Business"] {
   const t = trialOf(b, now);
   const trial: S["Trial"] = optional({ status: t.status }, { endsAt: t.endsAt === undefined ? undefined : iso(t.endsAt) });
+  const p = paidPeriodOf(b, now);
+  const paidPeriod: S["PaidPeriod"] = optional({ status: p.status }, { endsAt: p.endsAt === undefined ? undefined : iso(p.endsAt) });
   return withAttrs(
-    optional({ id: b.id, name: b.name, plan: structuredClone(effectivePlan(b, now)), trial, createdAt: iso(b.createdAt) }, { logoImageId: b.logoImageId }),
+    optional(
+      { id: b.id, name: b.name, plan: structuredClone(effectivePlan(b, now)), trial, paidPeriod, createdAt: iso(b.createdAt) },
+      { logoImageId: b.logoImageId },
+    ),
     b.attrs,
     viewer,
   );
@@ -152,6 +158,20 @@ export function cardImport(c: CardImportRec, now: number): S["CardImport"] {
   return optional(
     { id: c.id, programId: c.programId, counter: c.counter, amount: c.amount, status: statusOf(c, now), expiresAt: iso(c.expiresAt), createdAt: iso(c.createdAt) },
     { label: c.label, claimedAt: c.claimedAt === undefined ? undefined : iso(c.claimedAt), customerId: c.customerId },
+  );
+}
+
+/** A Plan payment: `confirmationUrl` only while pending, the period only when succeeded. */
+export function planPayment(p: PlanPaymentRec, confirmationUrl: string): S["PlanPayment"] {
+  const at = (ms: number | undefined) => (ms === undefined ? undefined : iso(ms));
+  return optional(
+    { id: p.id, offerId: p.offerId, days: p.days, price: { ...p.price }, status: p.status, staffId: p.staffId, createdAt: iso(p.createdAt) },
+    {
+      confirmationUrl: p.status === "pending" ? confirmationUrl : undefined,
+      paidFrom: at(p.paidFrom),
+      paidUntil: at(p.paidUntil),
+      settledAt: at(p.settledAt),
+    },
   );
 }
 

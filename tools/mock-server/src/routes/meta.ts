@@ -9,5 +9,6 @@ export const metaHandlers: Handlers = {
       supports: `>=${PROTOCOL_VERSION} <0.2.0`,
       vapidPublicKey: app.vapidPublicKey,
       limits: { queryMaxRows },
+      ...(app.config.planOffers.length > 0 ? { planOffers: structuredClone(app.config.planOffers) } : {}),
     }),
 };
