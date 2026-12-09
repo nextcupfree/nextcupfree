@@ -36,6 +36,8 @@ export function RedemptionBlock({ customer, program, registerId, redemption, onR
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [resent, setResent] = useState(false);
+  // The confirmed discount whose paid part was already sent to the bill form: offered once.
+  const [restTaken, setRestTaken] = useState<string | null>(null);
   const title = (reward: Reward | undefined) => (reward && rewardTitle(reward)) ?? t("reward.fallback");
   const rewardOf = (r: Redemption) => program.rewards.find((reward) => reward.id === r.rewardId);
   const rubles = (kopecks: number) => formatRubles(kopecks, locale);
@@ -94,8 +96,14 @@ export function RedemptionBlock({ customer, program, registerId, redemption, onR
         <Notice tone="success">
           <Stack gap={2}>
             <span>{t("confirmed.discount", { discount: redemption.cost })}</span>
-            {onAccrueRest && earns && paid > 0 ? (
-              <Button variant="secondary" onClick={() => onAccrueRest(paid)}>
+            {onAccrueRest && earns && paid > 0 && restTaken !== redemption.id ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setRestTaken(redemption.id);
+                  onAccrueRest(paid);
+                }}
+              >
                 {t("discount.accrueRest", { paid: rubles(paid) })}
               </Button>
             ) : null}

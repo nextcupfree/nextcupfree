@@ -88,5 +88,6 @@ describe("Customer panel: points discount", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add points for the paid 560 ₽" }));
     expect((screen.getByLabelText("Bill, ₽") as HTMLInputElement).value).toBe("560");
     expect(screen.getByText("+28 points")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add points for the paid 560 ₽" })).toBeNull();
   });
 });
