@@ -135,7 +135,9 @@ describe("plan payments", () => {
           code: "VALIDATION_FAILED",
           details: { field: "plan", reason: "tooFarAhead", limit: 365 },
         });
-        expect((await businessOf()).paidPeriod).toEqual({ status: "active", endsAt: new Date(endsAt).toISOString() });
+        const { paidPeriod } = await businessOf();
+        expect(paidPeriod.status).toBe("active");
+        expect(at(paidPeriod.endsAt)).toBe(endsAt);
       }));
   });
 
