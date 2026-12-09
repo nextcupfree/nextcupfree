@@ -27,3 +27,15 @@ test("the Owner sees customers, visits, Stamps and top guests", async ({ mock, s
   await expect(top).toHaveCount(1);
   await expect(top).toHaveText(`${marker}1 visits`);
 });
+
+test("a free plan shows the breakdowns and the builder locked", async ({ mock, staff }) => {
+  await mock.seedOwner(staff);
+  await staff.goto("/reports");
+  await expect(staff.getByRole("heading", { level: 1, name: "Statistics" })).toBeVisible();
+  for (const name of ["Visits by location", "Guests by location", "Stamps by cashier", "Rewards by cashier"]) {
+    await expect(staff.getByRole("region", { name, exact: true }).getByText(/Available on a paid plan/)).toBeVisible();
+  }
+  await expect(staff.getByRole("link", { name: "Report builder 🔒" })).toBeVisible();
+  await staff.getByRole("link", { name: "Report builder 🔒" }).click();
+  await expect(staff.getByText(/The report builder is available on a paid plan/)).toBeVisible();
+});

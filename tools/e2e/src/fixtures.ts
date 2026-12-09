@@ -33,8 +33,8 @@ export type Mock = {
   notifications(customerId?: string): Promise<Notification[]>;
   /** A Business with one Location, Register and `seededProgram` unless `input` says otherwise. */
   seedBusiness(input?: Body<"testCreateBusiness">): Promise<SeededBusiness>;
-  /** Seeds a Business and signs `page`'s context in as its Owner; returns the Business and its first Register. */
-  seedOwner(page: Page): Promise<{ business: SeededBusiness; registerId: string; registerCode: string }>;
+  /** Seeds a Business (`input` as for `seedBusiness`, e.g. a `plan`) and signs `page`'s context in as its Owner; returns the Business and its first Register. */
+  seedOwner(page: Page, input?: Body<"testCreateBusiness">): Promise<{ business: SeededBusiness; registerId: string; registerCode: string }>;
   /** Signs `context` in as a Staff member: the session cookie lands in that browser context. */
   signInStaff(context: BrowserContext, businessId: string, role: StaffRole, locationIds?: string[]): Promise<void>;
 };
@@ -88,8 +88,8 @@ export const test = base.extend<Fixtures>({
         },
         seedBusiness,
         signInStaff,
-        async seedOwner(page) {
-          const business = await seedBusiness();
+        async seedOwner(page, input) {
+          const business = await seedBusiness(input);
           await signInStaff(page.context(), business.businessId, "owner");
           const register = business.locations[0];
           if (!register) throw new Error("the mock seeded a Business without a Register");
