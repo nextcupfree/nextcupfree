@@ -6,6 +6,8 @@ import {
   admin,
   advance,
   advanceToLocal,
+  freshEmail,
+  lastEmail,
   type NotificationKind,
   makePushReady,
   query,
@@ -203,6 +205,26 @@ describe("reminders", () => {
         const { customerId } = await readyGuest("g1", 5);
         await advance(38 * day);
         expect(await remindersAfterDispatch(customerId)).toEqual([]);
+      }));
+
+    it("starts a balance occasion again when guests merge", (ctx) =>
+      skipIfNotImplemented(ctx, async () => {
+        await setReminders({ almostThere: { afterDays: 7 } });
+        const email = freshEmail("guest");
+        const { guest } = await readyGuest("g1", 3);
+        await guest.client.guest.recovery.requestEmail({ email });
+        await guest.client.guest.recovery.verifyEmail({ token: (await lastEmail(email, "guest-recovery")).token });
+        await advance(5 * day);
+        const phone = (await readyGuest("phone", 2)).guest;
+        await advance(3 * day);
+        await phone.client.guest.recovery.requestEmail({ email });
+        const merged = await phone.client.guest.recovery.verifyEmail({ token: (await lastEmail(email, "guest-recovery")).token });
+        const kept = merged.cards[0]?.customer.id ?? "";
+        // 5 stamps since the merge (day 8): not due on day 12, due on day 15.
+        await advance(4 * day);
+        expect(await remindersAfterDispatch(kept)).toEqual([]);
+        await advance(3 * day);
+        expect((await waitForReminders(kept))[0]?.payload).toMatchObject({ kind: "reminder.almostThere" });
       }));
 
     it("sends nothing to a deleted guest", (ctx) =>

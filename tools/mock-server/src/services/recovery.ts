@@ -48,10 +48,10 @@ export function mergeGuests(app: App, sourceId: string, targetId: string): void 
       const changed = (t.balanceChangedAt[programId] ??= {});
       for (const [counter, value] of Object.entries(counters)) {
         into[counter] = (into[counter] ?? 0) + value;
-        changed[counter] = Math.max(changed[counter] ?? 0, c.balanceChangedAt[programId]?.[counter] ?? 0);
+        // The merge changes the balance: a Reminder occasion starts again, as on the server.
+        changed[counter] = app.clock.now();
       }
     }
-    for (const r of app.store.reminders.values()) if (r.customerId === c.id) r.customerId = t.id;
     if (!t.consent && c.consent) t.consent = c.consent;
     t.lastSeenAt = Math.max(t.lastSeenAt, c.lastSeenAt);
     app.store.customers.delete(c.id);
