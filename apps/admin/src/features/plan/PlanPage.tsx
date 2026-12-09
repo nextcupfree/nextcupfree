@@ -1,5 +1,6 @@
 import { Button, Card, Notice, Spinner, Stack, useFormatters, useT } from "@nextcupfree/ui";
 import { useCallback, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useSession, useSignedIn } from "../../app/session.tsx";
 import { useConfirm } from "../../shared/ConfirmDialog.tsx";
@@ -13,6 +14,9 @@ import { quotaLimit, type QuotaKey } from "../../shared/quota.ts";
 import type { Business } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
 import { planMessages } from "./messages.ts";
+import { PaymentHistory } from "./PaymentHistory.tsx";
+import { PaymentReturn } from "./PaymentReturn.tsx";
+import { PaymentSection } from "./PaymentSection.tsx";
 import "./plan.css";
 
 const paidFeatures = [broadcastsFeature, broadcastSegments, broadcastScheduled, remindersFeature, reportsBuilder, exportFeature, brandingFeature] as const;
@@ -26,11 +30,30 @@ const quotas: { key: QuotaKey; kind: string; counts?: (item: { active?: boolean 
 
 type Usage = Record<QuotaKey, number>;
 
-/** `/plan` (Owner): the effective plan, its paid features and quotas, and the Trial. */
+/**
+ * `/plan` (Owner): the effective plan, the Trial, the Paid period and its payment, paid features
+ * and quotas. The payment provider returns the Owner here with `?payment=<id>`.
+ */
 export function PlanPage() {
   const t = useT(planMessages);
+  const { formatDate } = useFormatters();
   const sdk = useSdk();
   const { business } = useSignedIn();
+  const [search, setSearch] = useSearchParams();
+  // Kept after the query parameter is dropped, so the outcome stays on the page.
+  const [returned] = useState(() => search.get("payment"));
+  const [payments, setPayments] = useState(0);
+  const paymentDone = useCallback(() => {
+    setPayments((n) => n + 1);
+    setSearch(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("payment");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearch]);
   const load = useCallback(async (): Promise<Usage> => {
     const counts = await Promise.all(
       quotas.map(async (q) => {
@@ -45,12 +68,18 @@ export function PlanPage() {
   return (
     <Stack gap={3}>
       <h1>{t("plan.title")}</h1>
+      {returned ? <PaymentReturn id={returned} onDone={paymentDone} /> : null}
       <Card>
         <Stack gap={2}>
-          <strong>{planName(business, t)}</strong>
+          <strong>{planName(business, t, formatDate)}</strong>
+          {business.paidPeriod.status === "ended" && business.paidPeriod.endsAt ? <p>{t("paid.ended", { date: formatDate(business.paidPeriod.endsAt) })}</p> : null}
           <TrialSection business={business} />
         </Stack>
       </Card>
+      <Card>
+        <PaymentSection business={business} />
+      </Card>
+      <PaymentHistory version={payments} />
       <section aria-label={t("features.title")}>
         <Stack gap={2}>
           <h2>{t("features.title")}</h2>
@@ -82,7 +111,10 @@ export function PlanPage() {
   );
 }
 
-function planName(business: Business, t: ReturnType<typeof useT<(typeof planMessages)["ru"]>>): string {
+function planName(business: Business, t: ReturnType<typeof useT<(typeof planMessages)["ru"]>>, formatDate: (value: string) => string): string {
+  if (business.plan.id === "paid" && business.paidPeriod.status === "active" && business.paidPeriod.endsAt) {
+    return t("plan.paidUntil", { date: formatDate(business.paidPeriod.endsAt) });
+  }
   if (business.plan.id === "trial") return t("plan.trial");
   if (business.plan.id === "free" || business.plan.id === undefined) return t("plan.free");
   return t("plan.paid");
@@ -139,7 +171,7 @@ function TrialSection({ business }: { business: Business }) {
       ) : null}
       {trial.status === "active" && trial.endsAt && days !== undefined ? <p>{t("trial.active", { count: days, date: formatDate(trial.endsAt) })}</p> : null}
       {trial.status === "ended" && trial.endsAt ? <p>{t("trial.ended", { date: formatDate(trial.endsAt) })}</p> : null}
-      {trial.status === "unavailable" ? <p>{t("trial.paid")}</p> : null}
+      {trial.status === "unavailable" && business.plan.id !== "free" && business.plan.id !== undefined ? <p>{t("trial.paid")}</p> : null}
       {refusal ? <Notice tone="warning">{refusal}</Notice> : error ? <ErrorNotice error={error} onRetry={() => void startNow()} /> : null}
       {dialog}
     </Stack>

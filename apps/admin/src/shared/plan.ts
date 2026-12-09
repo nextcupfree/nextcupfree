@@ -1,5 +1,5 @@
 // Plan features (`business.plan.features`): the UI marks locked actions before the server refuses them.
-import type { Business, Trial } from "./types.ts";
+import type { Business, PaidPeriod, PlanOffer, Price, Trial } from "./types.ts";
 
 /** Sending and delivering Broadcasts at all (drafts and Segments can be saved on any plan). */
 export const broadcastsFeature = "broadcasts";
@@ -27,4 +27,22 @@ export function trialDaysLeft(trial: Trial, now: number): number | undefined {
   if (trial.status !== "active" || trial.endsAt === undefined) return undefined;
   const left = Date.parse(trial.endsAt) - now;
   return left > 0 ? Math.ceil(left / dayMs) : undefined;
+}
+
+/** Whole days left of an active Paid period, a started day counted as a day; `undefined` otherwise. */
+export function paidDaysLeft(paidPeriod: PaidPeriod, now: number): number | undefined {
+  if (paidPeriod.status !== "active" || paidPeriod.endsAt === undefined) return undefined;
+  const left = Date.parse(paidPeriod.endsAt) - now;
+  return left > 0 ? Math.ceil(left / dayMs) : undefined;
+}
+
+/** A price in whole rubles, e.g. «990 ₽» (amounts are kopecks). */
+export function formatPrice(price: Price): string {
+  return new Intl.NumberFormat("ru-RU", { style: "currency", currency: price.currency, maximumFractionDigits: 0 }).format(price.amount / 100);
+}
+
+/** How a Plan offer's period is named: the month and year offers by name, others by days. */
+export function offerPeriod(offer: Pick<PlanOffer, "id" | "days">): "month" | "year" | number {
+  if (offer.id === "month" || offer.id === "year") return offer.id;
+  return offer.days;
 }
