@@ -320,13 +320,15 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | Набор | Строки | Поля |
 |---|---|---|
 | `customers` | живые клиенты бизнеса (удалённые гости не входят) | `id` (id), `marker` (текст), `pushReady`, `marketingConsent` (да/нет), `lastSeenAt`, `createdAt` (время), `attrs.<область>.<путь>` |
-| `operations` | все операции | `id`, `kind` (текст), `customerId`, `programId` (id), `counter` (текст), `amount` (число), `staffId`, `registerId` (id), `createdAt` (время) |
-| `scans` | все сканы | `id`, `customerId`, `registerId` (id), `createdAt` (время скана) |
-| `redemptions` | все списания | `id`, `customerId`, `programId` (id), `rewardId`, `counter`, `status` (текст), `cost` (число), `staffId`, `registerId` (id), `requestedAt`, `expiresAt`, `confirmedAt`, `createdAt` (= `requestedAt`) (время) |
+| `operations` | все операции | `id`, `kind` (текст), `customerId`, `programId` (id), `counter` (текст), `amount` (число), `staffId`, `registerId`, `locationId` (id), `createdAt` (время) |
+| `scans` | все сканы | `id`, `customerId`, `registerId`, `locationId` (id), `createdAt` (время скана) |
+| `redemptions` | все списания | `id`, `customerId`, `programId` (id), `rewardId`, `counter`, `status` (текст), `cost` (число), `staffId`, `registerId`, `locationId` (id), `requestedAt`, `expiresAt`, `confirmedAt`, `createdAt` (= `requestedAt`) (время) |
 | `notifications` | служебные уведомления, уведомления рассылок и напоминания клиентам бизнеса | `id`, `kind` (текст: `redemption.confirm`, `broadcast`, `reminder.almostThere`, `reminder.rewardWaiting`, `reminder.winBack`), `customerId`, `broadcastId` (id), `createdAt` (время) |
 | `entities:x-<вид>` | пользовательские сущности этого вида | `id`, `createdAt`, `updatedAt` (время), `attrs.<область>.<путь>` |
 
 `customerId` — действующий клиент (после объединения карт при восстановлении), как в журнале операций. Строки удалённых гостей остаются во всех наборах, кроме `customers`, обезличенными. Owner читает все области attrs.
+
+`locationId` — точка кассы строки на момент запроса: если кассу перенести в другую точку, её история переходит вместе с ней. У строки без кассы (например, `adjustment`) — `null`. Это поле есть только в отчётах, в списках сущностей его нет.
 
 - **Операторы фильтров:** `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, `contains`, `exists`. Время — абсолютное (RFC 3339) или относительное от момента запроса: `-12h`, `-30d`, `-2w` (неделя — 7 дней), `-1m` (30 дней), `-1y` (365 дней).
 - **Меры:** `count`; `countDistinct:<поле>` — для любого поля, кроме attrs; `sum:` и `avg:` — только для чисел; `min:` и `max:` — для чисел и времени. Без `measures` (или с пустым списком) мера одна — `count`. Повтор меры — ошибка.
@@ -334,7 +336,35 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 - **Результат:** `columns` — сначала разрезы, потом меры, в порядке запроса и с именами из запроса. Типы колонок: id и текст — `string`, число — `number`, да/нет — `boolean`, время — `time`, attrs — `json`; `count`, `countDistinct`, `sum`, `avg` — `number`, `min` и `max` — тип поля. Без разрезов строка ровно одна: на пустых данных `count` равен 0, остальные меры — `null`. Время в строках — момент в формате RFC 3339, сравнивать его нужно как момент, а не как строку. Id — с префиксом (`cus_…`).
 - **Порядок и предел:** сначала `order` (только по колонкам результата), затем по всем разрезам по возрастанию. `null` всегда в конце, текст сравнивается по кодам символов. `limit` по умолчанию и максимум — `limits.queryMaxRows`; `truncated: true` значит, что строк было больше.
 - **Ошибки:** `VALIDATION_FAILED`, в `details.field` — часть запроса: `dataset`, `measures.<i>`, `dimensions` (больше трёх), `dimensions.<i>`, `filters.<i>`, `order.<i>`, `timeGrain`, `timeZone`. Если запрос не уложился в предел времени — `details.field: "query"`: нужно сузить фильтры.
-- `POST /export` — тот же запрос, без `measures`. Возвращает строки в CSV или JSON (функция тарифа `export`).
+
+### Выгрузка
+
+`POST /export` — строки набора данных в CSV или JSON, по одной на строку набора, без группировки. Только Owner (кассиру — `FORBIDDEN`), затем функция тарифа `export` (`FEATURE_NOT_IN_PLAN`, `details.feature: "export"`), затем проверка запроса.
+
+```json
+{
+  "dataset": "scans",
+  "fields": ["createdAt", "locationId", "registerId", "customerId"],
+  "filters": [{ "field": "createdAt", "op": "gte", "value": "-30d" }],
+  "order": [{ "field": "createdAt", "dir": "desc" }],
+  "format": "csv",
+  "delimiter": ";",
+  "timeZone": "Europe/Moscow"
+}
+```
+
+- **Поля** `fields` — колонки в этом порядке, с именами как в запросе. Допустимы поля набора из таблицы выше, включая `attrs.<область>.<путь>`. Без `fields` выгружаются все поля набора, кроме attrs, в порядке таблицы; attrs — только если перечислены. Пустой список — ошибка `fields`, неизвестное или повторное поле — `fields.<i>`.
+- **Фильтры** — как в `/query`.
+- **Порядок:** сначала `order` (только по выгружаемым колонкам), затем по `createdAt` и по `id` по возрастанию, поэтому порядок строк всегда один и тот же.
+- **Предел:** `limit` по умолчанию и максимум — `limits.queryMaxRows`. В JSON обрезку показывает `truncated`; в CSV такого признака нет: если важно общее число строк, сначала посчитайте его через `/query`.
+- **JSON** (`format: "json"`) — `QueryResult`, как у `/query`. Время — момент RFC 3339 в UTC, `timeZone` на него не влияет.
+- **CSV** (`format: "csv"`): `text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="<набор>.csv"` (для `entities:x-<вид>` — `x-<вид>.csv`), `Cache-Control: no-store`.
+  - Файл начинается с UTF-8 BOM, первая запись — заголовок (имена колонок), записи заканчиваются CRLF.
+  - Разделитель `delimiter` — `,` (по умолчанию) или `;` (удобнее для Excel с русскими настройками).
+  - Ячейка берётся в кавычки `"`, если в ней есть разделитель, `"`, CR, LF, пробел в начале или в конце; `"` внутри удваивается.
+  - Значения: текст и id — как есть (id с префиксом); число — десятичная запись с точкой, без экспоненты; да/нет — `true`/`false`; `null` — пустая ячейка; время — `ГГГГ-ММ-ДД ЧЧ:ММ:СС` в часовом поясе `timeZone` (имя IANA, по умолчанию `UTC`), без смещения; строка из attrs — как текст, другие значения attrs — компактный JSON.
+  - Защита от формул в таблицах: перед текстом (в том числе из attrs), который начинается с `=`, `+`, `-`, `@`, TAB или CR, ставится `'`. Числа не меняются, поэтому корректировка `-2` остаётся `-2`.
+- **Ошибки:** `VALIDATION_FAILED`, в `details.field` — первая неверная часть по порядку: `dataset`, `fields` или `fields.<i>`, `filters.<i>`, `order.<i>`, `limit`, `format`, `delimiter`, `timeZone`. Если выгрузка не уложилась в предел времени — `query`. Выгрузка делит с `/query` предел времени и очередь запросов.
 
 Описание отчёта во фронтенде (`packages/reports/<id>.json`, схема `packages/protocol/schemas/report-definition.schema.json`):
 
@@ -358,6 +388,17 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | `promoUrl` | ссылка промо-баннера (`https:`), необязательно |
 | `promoUntil` | последний день показа баннера (`ГГГГ-ММ-ДД`, по местной дате гостя), необязательно |
 | `reviewUrl` | Review link: страница бизнеса в Яндекс Картах, Google Картах или 2ГИС (`https:`) |
+
+### Сохранённые отчёты
+
+Соглашение фронтенда, сервер его не разбирает. Saved report — пользовательская сущность `x-report`. Owner создаёт её в конструкторе отчётов админки; описание лежит в `attrs.owner`, поэтому его видит только владелец. Кассир может увидеть, что такие записи есть (id и время), но не их содержимое.
+
+| Ключ `attrs.owner` | Что значит |
+|---|---|
+| `title` | название отчёта, 1–80 символов |
+| `report` | `{ "v": 1, "query": {…}, "view": {…} }` — запрос и вид, как в описании отчёта выше; `v` — версия формата |
+
+Размер ограничен квотой `attrs.maxBytes`. Админка меняет отчёт одним `PATCH .../attrs` с JSON Merge Patch, где удалённые ключи равны `null`.
 
 ## Квоты (проверяет сервер)
 

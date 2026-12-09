@@ -21,6 +21,10 @@ export const layout: readonly string[] = [
   "stamps",
   "redemptions",
   "busiest-days",
+  "visits-by-location",
+  "guests-by-location",
+  "stamps-by-cashier",
+  "redemptions-by-cashier",
   "top-guests",
 ];
 

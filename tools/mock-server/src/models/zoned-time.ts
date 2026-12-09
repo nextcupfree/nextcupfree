@@ -27,7 +27,8 @@ function formatter(timeZone: string): Intl.DateTimeFormat {
 }
 
 /** Local calendar parts of an instant; `weekday` is 1 (Monday) … 7 (Sunday). */
-function localParts(ms: number, timeZone: string): Parts {
+/** Local calendar parts of `ms` in a time zone. */
+export function localParts(ms: number, timeZone: string): Parts {
   const parts = formatter(timeZone).formatToParts(ms);
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return {

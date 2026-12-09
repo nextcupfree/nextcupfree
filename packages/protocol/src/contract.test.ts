@@ -210,6 +210,12 @@ describe("representative documents", () => {
     expect(validate(query), JSON.stringify(validate.errors)).toBe(true);
   });
 
+  it("validates the export example of docs/protocol.md against ExportInput", () => {
+    const validate = componentValidator("ExportInput");
+    const input = jsonBlockAfter("### Выгрузка");
+    expect(validate(input), JSON.stringify(validate.errors)).toBe(true);
+  });
+
   it("validates the report definition example against report-definition.schema.json", () => {
     const validate = schemaValidator("report-definition.schema.json");
     const definition = jsonBlockAfter("Описание отчёта во фронтенде") as Record<string, unknown>;

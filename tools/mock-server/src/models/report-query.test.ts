@@ -10,7 +10,11 @@ describe("datasetFields", () => {
     expect(datasetFields("customers")?.attrs).toBe(true);
     expect(datasetFields("operations")?.fields).toMatchObject({ amount: "number", kind: "text", customerId: "id" });
     expect(datasetFields("operations")?.attrs).toBe(false);
-    expect(Object.keys(datasetFields("scans")?.fields ?? {})).toEqual(["id", "customerId", "registerId", "createdAt"]);
+    expect(Object.keys(datasetFields("scans")?.fields ?? {})).toEqual(["id", "customerId", "registerId", "locationId", "createdAt"]);
+    expect(Object.keys(datasetFields("operations")?.fields ?? {})).toEqual(["id", "kind", "customerId", "programId", "counter", "amount", "staffId", "registerId", "locationId", "createdAt"]);
+    expect(datasetFields("redemptions")?.fields).toMatchObject({ registerId: "id", locationId: "id" });
+    expect(datasetFields("notifications")?.fields).not.toHaveProperty("locationId");
+    expect(datasetFields("customers")?.fields).not.toHaveProperty("locationId");
     expect(datasetFields("redemptions")?.fields).toMatchObject({ cost: "number", confirmedAt: "time", status: "text" });
     expect(datasetFields("notifications")?.fields).toMatchObject({ kind: "text", broadcastId: "id" });
     expect(datasetFields("entities:x-promo")).toEqual({ fields: { id: "id", createdAt: "time", updatedAt: "time" }, attrs: true });
@@ -35,6 +39,9 @@ describe("checkQuery", () => {
     ["an unknown dimension", { dataset: "scans", dimensions: ["kind"] }, "dimensions.0"],
     ["attrs on a dataset without attrs", { dataset: "scans", dimensions: ["attrs.owner.x"] }, "dimensions.0"],
     ["an unknown filter field", { dataset: "customers", filters: [{ field: "amount", op: "gt", value: 1 }] }, "filters.0"],
+    ["locationId of scans", { dataset: "scans", dimensions: ["locationId"], measures: ["countDistinct:customerId"], filters: [{ field: "locationId", op: "in", value: ["loc_a"] }] }, undefined],
+    ["locationId of notifications", { dataset: "notifications", dimensions: ["locationId"] }, "dimensions.0"],
+    ["gt on locationId", { dataset: "operations", filters: [{ field: "locationId", op: "gt", value: "loc_a" }] }, "filters.0"],
     ["a bad attrs key", { dataset: "customers", filters: [{ field: "marker", op: "exists" }, { field: "attrs.owner.bad key", op: "exists" }] }, "filters.1"],
     ["an unknown attrs scope", { dataset: "customers", filters: [{ field: "attrs.secret.x", op: "exists" }] }, "filters.0"],
     ["gt on a bool", { dataset: "customers", filters: [{ field: "pushReady", op: "gt", value: false }] }, "filters.0"],

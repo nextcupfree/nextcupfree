@@ -8,9 +8,11 @@ import {
   fakeServer,
   filterOf,
   location,
+  owner,
   ownerSession,
   renderApp,
   renderWithProviders,
+  sessionWithFeatures,
   type Handler,
   type ServerCall,
 } from "../../test-utils.tsx";
@@ -21,6 +23,11 @@ type Body = { dataset: string; dimensions?: string[]; filters?: { field: string;
 const count = [{ name: "count", type: "number" }];
 const byTime = (name = "count") => [
   { name: "createdAt", type: "time" },
+  { name, type: "number" },
+];
+
+const byId = (field: string, name = "count") => [
+  { name: field, type: "string" },
   { name, type: "number" },
 ];
 
@@ -56,13 +63,18 @@ function answer(call: ServerCall) {
             ["cus_gone", 2],
           ],
         );
+      if (q.dimensions?.[0] === "locationId") return result(byId("locationId"), [["loc_2", 8], ["loc_1", 5], [null, 1]]);
       if (since === "-30d") return result(byTime(), [["2026-12-07T21:00:00Z", 3]]);
       return result(byTime(), [
         ["2026-12-06T21:00:00Z", 2],
         ["2026-12-13T21:00:00Z", 5],
       ]);
     case "operations":
+      if (q.dimensions?.[0] === "staffId") return result(byId("staffId", "sum:amount"), [["stf_owner", 30], ["stf_2", 12]]);
       return result(byTime("sum:amount"), []);
+    case "redemptions":
+      if (q.dimensions?.[0] === "staffId") return result(byId("staffId"), [["stf_owner", 2]]);
+      return result(byTime(), [["2026-11-30T00:00:00Z", 1]]);
     default:
       return result(byTime(), [["2026-11-30T00:00:00Z", 1]]);
   }
@@ -70,8 +82,9 @@ function answer(call: ServerCall) {
 
 function server(extra: Record<string, Handler> = {}) {
   return fakeServer({
-    "GET /entities/location": () => ({ body: { items: [location(), location({ id: "loc_2", timezone: "Europe/Moscow" })] } }),
+    "GET /entities/location": () => ({ body: { items: [location(), location({ id: "loc_2", name: "Тверская, 7", timezone: "Europe/Moscow" })] } }),
     "GET /entities/customer": () => ({ body: { items: [customerEntity(), customerEntity({ id: "cus_2", marker: "🐻 12" })] } }),
+    "GET /entities/staff": () => ({ body: { items: [owner(), owner({ id: "stf_2", role: "cashier", displayName: "Вера" })] } }),
     "POST /query": answer,
     ...extra,
   });
@@ -79,8 +92,10 @@ function server(extra: Record<string, Handler> = {}) {
 
 const card = (name: string) => screen.getByRole("region", { name });
 
-async function openPage(s = server()) {
-  const view = renderApp({ route: "/reports", session: ownerSession(), server: s });
+const paid = sessionWithFeatures(["reports.builder"]);
+
+async function openPage(s = server(), session = ownerSession()) {
+  const view = renderApp({ route: "/reports", session, server: s });
   await screen.findByRole("heading", { level: 1, name: "Statistics" });
   await waitFor(() => expect(screen.queryAllByRole("status")).toHaveLength(0));
   return view;
@@ -102,11 +117,45 @@ describe("ReportsPage", () => {
       "Stamps given",
       "Rewards redeemed",
       "Busiest days",
+      "Visits by location",
+      "Guests by location",
+      "Stamps by cashier",
+      "Rewards by cashier",
       "Top guests",
+      "Saved reports",
     ]);
     const queries = s.find("POST /query");
     expect(queries).toHaveLength(15);
     expect(queries.every((c) => (c.body as Body).timeZone === "Europe/Moscow")).toBe(true);
+  });
+
+  it("locks the breakdowns on the free plan and runs nothing for them", async () => {
+    const s = server();
+    await openPage(s);
+    for (const name of ["Visits by location", "Guests by location", "Stamps by cashier", "Rewards by cashier"]) {
+      expect(within(card(name)).getByText(/Available on a paid plan/)).toBeTruthy();
+    }
+    const dims = s.find("POST /query").map((c) => (c.body as Body).dimensions?.[0]);
+    expect(dims).not.toContain("locationId");
+    expect(dims).not.toContain("staffId");
+    expect(s.find("GET /entities/staff")).toHaveLength(0);
+    expect(screen.getByRole("link", { name: /Report builder/ }).textContent).toContain("🔒");
+  });
+
+  it("labels the breakdowns with Location and Staff names", async () => {
+    const s = server();
+    await openPage(s, paid);
+    const rows = (name: string) =>
+      within(within(card(name)).getByRole("table"))
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => r.textContent);
+    expect(rows("Visits by location")).toEqual(["Тверская, 7" + "8", "Ленина, 1" + "5", "No location" + "1"]);
+    expect(rows("Stamps by cashier")).toEqual(["Анна30", "Вера12"]);
+    expect(rows("Rewards by cashier")).toEqual(["Анна2"]);
+    expect(s.find("GET /entities/staff")).toHaveLength(1);
+    expect(s.find("GET /entities/location")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /Report builder/ }).textContent).not.toContain("🔒");
   });
 
   it("shows numbers and ratios", async () => {
@@ -167,6 +216,82 @@ describe("ReportsPage", () => {
     await userEvent.click(within(redemptions).getByRole("button", { name: "Retry" }));
     expect(await within(redemptions).findByRole("table")).toBeTruthy();
     expect(s.find("POST /query").length).toBe(before + 1);
+  });
+});
+
+const savedReport = (id: string, owner: unknown, createdAt = "2026-12-01T09:00:00Z") => ({ id, attrs: { owner }, createdAt });
+const visitsByLocation = {
+  v: 1,
+  query: { dataset: "scans", measures: ["count"], dimensions: ["locationId"], filters: [{ field: "createdAt", op: "gte", value: "-30d" }] },
+  view: { type: "bar", x: "locationId", y: "count" },
+};
+
+function withSaved(extra: Record<string, Handler> = {}) {
+  return server({
+    "GET /entities/x-report": () => ({
+      body: {
+        items: [savedReport("ent_2", { title: "Сломанный" }, "2026-12-02T00:00:00Z"), savedReport("ent_1", { title: "Мои визиты", report: visitsByLocation })],
+      },
+    }),
+    "DELETE /entities/x-report/ent_1": () => ({ status: 204 }),
+    ...extra,
+  });
+}
+
+describe("Saved reports", () => {
+  const section = () => screen.getByRole("region", { name: "Saved reports" });
+
+  it("shows each Saved report with its chart, oldest first", async () => {
+    await openPage(withSaved(), paid);
+    const mine = within(section()).getByRole("region", { name: "Мои визиты" });
+    const rows = within(within(mine).getByRole("table")).getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.textContent)).toEqual(["Тверская, 78", "Ленина, 15", "No location1"]);
+    expect(within(mine).getByRole("link", { name: "Edit" }).getAttribute("href")).toBe("/reports/builder/ent_1");
+    const names = within(section())
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent);
+    expect(names).toEqual(["Мои визиты", "Сломанный"]);
+    expect(within(section()).getByText("This report cannot be shown")).toBeTruthy();
+  });
+
+  it("deletes a Saved report after a confirmation", async () => {
+    const s = withSaved();
+    await openPage(s, paid);
+    const mine = within(section()).getByRole("region", { name: "Мои визиты" });
+    await userEvent.click(within(mine).getByRole("button", { name: "Delete" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(within(section()).queryByRole("region", { name: "Мои визиты" })).toBeNull());
+    expect(s.find("DELETE /entities/x-report/ent_1")).toHaveLength(1);
+    expect(s.find("DELETE /entities/x-report/ent_1")[0]?.headers.get("Idempotency-Key")).toBeTruthy();
+  });
+
+  it("locks Saved reports on a plan without the builder but still deletes them", async () => {
+    const s = withSaved();
+    await openPage(s);
+    const mine = within(section()).getByRole("region", { name: "Мои визиты" });
+    expect(within(mine).getByText(/Available on a paid plan/)).toBeTruthy();
+    expect(s.find("POST /query").filter((c) => (c.body as Body).dimensions?.[0] === "locationId")).toHaveLength(0);
+    expect(within(mine).getByRole("button", { name: "Delete" })).toBeTruthy();
+  });
+
+  it("keeps Statistics when the Saved reports fail to load and retries them", async () => {
+    let failures = 1;
+    const s = withSaved({
+      "GET /entities/x-report": () =>
+        failures-- > 0
+          ? { status: 500, body: errorBody("INTERNAL") }
+          : { body: { items: [savedReport("ent_1", { title: "Мои визиты", report: visitsByLocation })] } },
+    });
+    await openPage(s, paid);
+    expect(within(card("Customers")).getByText("42")).toBeTruthy();
+    await userEvent.click(within(section()).getByRole("button", { name: "Retry" }));
+    expect(await within(section()).findByRole("region", { name: "Мои визиты" })).toBeTruthy();
+    expect(within(card("Customers")).getByText("42")).toBeTruthy();
+  });
+
+  it("invites to build the first report", async () => {
+    await openPage(server(), paid);
+    expect(within(section()).getByText(/No saved reports yet/)).toBeTruthy();
   });
 });
 

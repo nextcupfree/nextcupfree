@@ -217,6 +217,41 @@ describe("reports", () => {
       expect(tea.rows).toEqual([[1]]);
     }));
 
+  it("groups Scans by the Location of their Register", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await scanIn(w.a, w.guest, 0);
+      await scanIn(w.a, w.guest, 1);
+      await scanIn(w.a, new Actor("second"), 1);
+      await scanIn(w.b, new Actor("other business"));
+      const r = await query(w.ownerA, { dataset: "scans", dimensions: ["locationId"], measures: ["count", "countDistinct:customerId"] });
+      expect(r.columns).toEqual([
+        { name: "locationId", type: "string" },
+        { name: "count", type: "number" },
+        { name: "countDistinct:customerId", type: "number" },
+      ]);
+      const expected: unknown[][] = [
+        [loc(w.a, 0).locationId, 1, 1],
+        [loc(w.a, 1).locationId, 2, 2],
+      ];
+      // ordered by the dimension ascending, text by code points
+      expected.sort((x, y) => (String(x[0]) < String(y[0]) ? -1 : 1));
+      expect(r.rows).toEqual(expected);
+    }));
+
+  it("gives null locationId to rows without a Register and moves history with a moved Register", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const customerId = await scanIn(w.a, w.guest, 1);
+      await w.ownerA.client.commands.operationAdjust({ customerId, programId: w.a.programId, counter: "stamps", amount: 2, reason: "перенос с бумажной карты" });
+      const adjustments = await query(w.ownerA, { dataset: "operations", dimensions: ["locationId"], filters: [{ field: "kind", op: "eq", value: "adjustment" }] });
+      expect(adjustments.rows).toEqual([[null, 1]]);
+
+      await w.ownerA.client.entities.update("register", loc(w.a, 1).registerId, { locationId: loc(w.a, 0).locationId });
+      const scans = await query(w.ownerA, { dataset: "scans", dimensions: ["locationId"] });
+      expect(scans.rows).toEqual([[loc(w.a, 0).locationId, 1]]);
+      const inFirst = await query(w.ownerA, { dataset: "redemptions", filters: [{ field: "locationId", op: "eq", value: loc(w.a, 0).locationId }] });
+      expect(inFirst.rows).toEqual([[0]]);
+    }));
+
   const invalid: Array<[string, Query, string]> = [
     ["an unknown filter field", { dataset: "customers", filters: [{ field: "amount", op: "gt", value: 1 }] }, "filters.0"],
     ["an attrs path with a bad key", { dataset: "customers", filters: [{ field: "attrs.owner.bad key", op: "exists" }] }, "filters.0"],
@@ -232,6 +267,8 @@ describe("reports", () => {
     ["timeGrain without a time dimension", { dataset: "scans", dimensions: ["registerId"], timeGrain: "day" }, "timeGrain"],
     ["order by a field that is not a column", { dataset: "scans", dimensions: ["registerId"], order: [{ field: "createdAt" }] }, "order.0"],
     ["an unknown time zone", { dataset: "scans", dimensions: ["createdAt"], timeGrain: "day", timeZone: "Mars/Olympus" }, "timeZone"],
+    ["locationId of notifications", { dataset: "notifications", dimensions: ["locationId"] }, "dimensions.0"],
+    ["locationId of customers", { dataset: "customers", filters: [{ field: "locationId", op: "eq", value: "loc_x" }] }, "filters.0"],
   ];
 
   it.for(invalid)("refuses %s", ([, q, field], ctx) =>

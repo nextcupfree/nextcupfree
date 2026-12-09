@@ -39,4 +39,22 @@ describe("report definitions", () => {
       expect(d.denominator?.timeZone, d.id).toBeUndefined();
     }
   });
+
+  it("adds the paid breakdowns by Location and Cashier after the busiest days", () => {
+    const ids = ["visits-by-location", "guests-by-location", "stamps-by-cashier", "redemptions-by-cashier"];
+    const at = layout.indexOf("busiest-days");
+    expect(layout.slice(at + 1, at + 5)).toEqual(ids);
+    for (const id of ids) {
+      const d = allDefinitions.find((x) => x.id === id);
+      expect(d?.requiresFeature, id).toBe("reports.builder");
+      expect(d?.view.type, id).toBe("bar");
+      expect(d?.query.filters, id).toContainEqual({ field: "createdAt", op: "gte", value: "-30d" });
+    }
+    expect(allDefinitions.find((x) => x.id === "guests-by-location")?.query).toMatchObject({
+      dataset: "scans",
+      measures: ["countDistinct:customerId"],
+      dimensions: ["locationId"],
+    });
+    expect(allDefinitions.find((x) => x.id === "stamps-by-cashier")?.query).toMatchObject({ dataset: "operations", measures: ["sum:amount"], dimensions: ["staffId"] });
+  });
 });
