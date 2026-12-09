@@ -20,3 +20,20 @@
     top: var(--ncf-space-3);
   }
 }
+
+.ncf-reminders {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.ncf-reminders legend {
+  font-weight: 600;
+  margin-bottom: var(--ncf-space-2);
+}
+
+.ncf-reminders__hint {
+  margin: 0;
+  color: var(--ncf-color-text-muted);
+}

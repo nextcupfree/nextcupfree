@@ -108,7 +108,7 @@ describe("ProgramEditorPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Saved.")).toBeTruthy();
     const body = server.find("PATCH /entities/program/prg_1")[0]?.body as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(["active", "assetPack", "counters", "locationIds", "mechanic", "rewards"]);
+    expect(Object.keys(body).sort()).toEqual(["active", "assetPack", "counters", "locationIds", "mechanic", "reminders", "rewards"]);
     expect(body["counters"]).toMatchObject({ visits: { maxPerDay: 1 } });
     expect(body["rewards"]).toContainEqual({ id: "visit-gift", counter: "visits", cost: 10 });
     expect(body["locationIds"]).toEqual(["loc_1"]);
@@ -164,6 +164,78 @@ describe("ProgramEditorPage", () => {
     await setRewardTitle("Кофе");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText(/The plan limit is reached \(1 active\)/)).toBeTruthy();
+  });
+
+  describe("reminders", () => {
+    it("creates a Program with every Reminder off and sends no rules", async () => {
+      const server = programServer({ "POST /entities/program": () => created, "GET /entities/program/prg_9": () => ({ body: docsProgram({ id: "prg_9" }) }) });
+      await openNew(server);
+      expect(screen.getByRole("switch", { name: "One stamp left" }).getAttribute("aria-checked")).toBe("false");
+      expect(screen.getByRole("switch", { name: "Reward is waiting" }).getAttribute("aria-checked")).toBe("false");
+      expect(screen.getByRole("switch", { name: "We miss you" }).getAttribute("aria-checked")).toBe("false");
+      await setRewardTitle("Кофе");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(server.find("POST /entities/program")).toHaveLength(1));
+      expect(server.find("POST /entities/program")[0]?.body).not.toHaveProperty("reminders");
+    });
+
+    it("creates a Program with the Reminders turned on", async () => {
+      const server = programServer({ "POST /entities/program": () => created, "GET /entities/program/prg_9": () => ({ body: docsProgram({ id: "prg_9" }) }) });
+      await openNew(server);
+      await setRewardTitle("Кофе");
+      await userEvent.click(screen.getByRole("switch", { name: "We miss you" }));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(server.find("POST /entities/program")).toHaveLength(1));
+      expect(server.find("POST /entities/program")[0]?.body).toMatchObject({ reminders: { winBack: { afterDays: 30 } } });
+    });
+
+    it("saves only the rules that are on, and {} when all are off", async () => {
+      const program = docsProgram({ reminders: { almostThere: { afterDays: 5 }, winBack: { afterDays: 60 } } });
+      const server = programServer({
+        "GET /entities/program/prg_1": () => ({ body: program }),
+        "PATCH /entities/program/prg_1": ({ body }) => ({ body: { ...program, ...(body as object) } }),
+      });
+      renderApp({ route: "/programs/prg_1", session: ownerSession(), server });
+      await screen.findByRole("form", { name: "Program" });
+      expect((screen.getByLabelText("“One stamp left” after, days") as HTMLInputElement).value).toBe("5");
+      const days = screen.getByLabelText("“We miss you” after, days");
+      await userEvent.clear(days);
+      await userEvent.type(days, "45");
+      await userEvent.click(screen.getByRole("switch", { name: "Reward is waiting" }));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await screen.findByText("Saved.");
+      expect(server.find("PATCH /entities/program/prg_1")[0]?.body).toMatchObject({
+        reminders: { almostThere: { afterDays: 5 }, rewardWaiting: { afterDays: 3 }, winBack: { afterDays: 45 } },
+      });
+
+      for (const name of ["One stamp left", "Reward is waiting", "We miss you"]) await userEvent.click(screen.getByRole("switch", { name }));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(server.find("PATCH /entities/program/prg_1")).toHaveLength(2));
+      expect((server.find("PATCH /entities/program/prg_1")[1]?.body as Record<string, unknown>)["reminders"]).toEqual({});
+    });
+
+    it("blocks saving days out of range", async () => {
+      const server = programServer({ "POST /entities/program": () => created });
+      await openNew(server);
+      await setRewardTitle("Кофе");
+      await userEvent.click(screen.getByRole("switch", { name: "We miss you" }));
+      const days = screen.getByLabelText("“We miss you” after, days");
+      await userEvent.clear(days);
+      await userEvent.type(days, "400");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(screen.getByText("A whole number from 7 to 365")).toBeTruthy();
+      expect(screen.getByText("Fix the errors in the form.")).toBeTruthy();
+      expect(server.find("POST /entities/program")).toHaveLength(0);
+    });
+
+    it("marks the days the server refused", async () => {
+      const server = programServer({ "POST /entities/program": () => ({ status: 400, body: errorBody("VALIDATION_FAILED", { field: "reminders.winBack.afterDays" }) }) });
+      await openNew(server);
+      await setRewardTitle("Кофе");
+      await userEvent.click(screen.getByRole("switch", { name: "We miss you" }));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(screen.getByLabelText("“We miss you” after, days").getAttribute("aria-invalid")).toBe("true"));
+    });
   });
 
   it("previews the guest's card", async () => {
