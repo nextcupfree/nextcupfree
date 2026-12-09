@@ -91,6 +91,7 @@ const expected: Record<string, string> = {
   "POST /commands/operation.adjust": "operationAdjust",
   "POST /commands/staff.invite": "staffInvite",
   "POST /commands/broadcast.send": "broadcastSend",
+  "POST /commands/trial.start": "startTrial",
   // Reports
   "POST /query": "runQuery",
   "POST /export": "runExport",

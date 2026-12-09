@@ -1083,14 +1083,48 @@ paths:
           $ref: "#/components/responses/NotFound"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /commands/trial.start:
+    post:
+      tags: [commands]
+      operationId: startTrial
+      summary: Start the Trial of the paid features
+      description: |
+        Owner only (a Cashier gets `FORBIDDEN`). Starts the Trial once per
+        Business: `business.trial.status` must be `available`, otherwise
+        `VALIDATION_FAILED` with `details.field: trial` and `details.reason`
+        `used` (status `active` or `ended`) or `paidPlan` (status
+        `unavailable`). The Trial lasts exactly 14 days (14 × 24 h) from now;
+        while it lasts the effective plan is the trial plan (`id: trial`, every
+        paid feature). The response is the updated Business. A replay with the
+        same `Idempotency-Key` returns the same body.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The Business with the Trial started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /commands/broadcast.send:
     post:
       tags: [commands]
       operationId: broadcastSend
       summary: Queue a Broadcast
       description: |
-        Owner only. Checks, in this order: the broadcast exists in the
-        business (`NOT_FOUND`); it is a `draft` (`VALIDATION_FAILED`,
+        Owner only. Checks, in this order: plan feature `broadcasts`
+        (`FEATURE_NOT_IN_PLAN`, `details.feature: broadcasts`); the broadcast
+        exists in the business (`NOT_FOUND`); it is a `draft` (`VALIDATION_FAILED`,
         `details.field: status`); plan feature `broadcasts.segments` when the
         segment has at least one filter and `broadcasts.scheduled` when
         `scheduledAt` is set (`FEATURE_NOT_IN_PLAN`, `details.feature`);
@@ -1113,8 +1147,10 @@ paths:
         `timezone` of the Location of the Customer's latest Scan,
         `Europe/Moscow` without one. At the due time the server checks the
         recipient again (broadcast not cancelled, Customer alive, consent
-        and a subscription still present) and only then sends the
-        notification; otherwise the recipient is skipped.
+        and a subscription still present, the effective plan of the business
+        still has `broadcasts` and, for a scheduled broadcast,
+        `broadcasts.scheduled`) and only then sends the notification;
+        otherwise the recipient is skipped.
       security:
         - staffSession: []
       parameters:
@@ -2306,8 +2342,11 @@ components:
       description: |
         Reminders of the Program: advertising notifications the server sends
         by itself. A missing kind is off; no `reminders` or `{}` turns all of
-        them off (the default). Owner only, free on every plan; not shown to
-        guests and Cashiers.
+        them off (the default). Owner only; not shown to guests and Cashiers.
+        The rules can be saved on any plan, but the server queues and
+        delivers Reminders only while the effective plan of the business has
+        the feature `reminders`; a queued Reminder is skipped if the feature
+        is gone at delivery time.
 
         Occasions, for alive Customers of an active Program:
         - for every counter with rewards and balance `b > 0`: `b` ≥ the
@@ -2564,8 +2603,13 @@ components:
         plan:
           type: object
           additionalProperties: false
-          description: Changes to the free plan; `features` replace its features, `quotas` are merged into its quotas.
+          description: |
+            Changes to the free plan; `id` replaces the stored plan id (default
+            `free`; another id makes a paid plan, so no Trial is available),
+            `features` replace its features, `quotas` are merged into its quotas.
           properties:
+            id:
+              type: string
             features:
               type: array
               items:
@@ -2632,24 +2676,48 @@ components:
       type: string
       pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|x-[a-z][a-z0-9-]{0,31})$"
       example: location
+    Trial:
+      type: object
+      required: [status]
+      additionalProperties: false
+      description: |
+        The Trial of the paid features, once per Business, 14 days
+        (`trial.start`). `available`: the stored plan is `free` and no Trial
+        was started; `active`: the Trial lasts (until `endsAt`); `ended`: the
+        Trial is over, the free plan applies again; `unavailable`: the stored
+        plan is not `free` (a paid plan always wins over a Trial).
+      properties:
+        status:
+          type: string
+          enum: [available, active, ended, unavailable]
+        endsAt:
+          $ref: "#/components/schemas/Timestamp"
     Plan:
       type: object
       required: [features, quotas]
-      description: Changed only by the service operator.
+      description: |
+        The effective plan of the Business. The stored plan is changed only by
+        the service operator; while a Trial lasts on the free plan the
+        effective plan is the trial plan (see `Trial`).
       properties:
         id:
           type: string
+          description: |
+            Known values: `free` (the free plan of every new Business),
+            `trial` (the Trial), `paid` (the paid plan); the operator may use
+            other ids for paid plans.
           example: free
         features:
           type: array
           description: |
-            Plan features. Known: `broadcasts.segments` (send a broadcast to a
+            Plan features. Known: `broadcasts` (send Broadcasts at all),
+            `broadcasts.segments` (send a broadcast to a
             segment with filters), `broadcasts.scheduled` (send with
             `scheduledAt`), `reports.builder` (report builder screen of the
             admin; `/query` itself is available on every plan), `export`
             (`/export`), `branding` (upload images, set the logo; the guest
             app shows the logo, brand color and custom images and hides the
-            service mark).
+            service mark), `reminders` (the server sends Reminders).
           items:
             type: string
           example: [broadcasts.segments, broadcasts.scheduled]
@@ -2667,7 +2735,7 @@ components:
             registers.max: 2
     Business:
       type: object
-      required: [id, name, plan, createdAt]
+      required: [id, name, plan, trial, createdAt]
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -2675,6 +2743,8 @@ components:
           type: string
         plan:
           $ref: "#/components/schemas/Plan"
+        trial:
+          $ref: "#/components/schemas/Trial"
         logoImageId:
           $ref: "#/components/schemas/Id"
         attrs:
