@@ -41,11 +41,11 @@ Every business starts on the free plan. `POST /api/v1/_test/businesses` takes `p
 
 `POST /query` runs report queries over the in-memory data of the caller's business: every dataset, measure, time bucket and validation rule of docs/protocol.md («Язык отчётов»), at most `limits.queryMaxRows` (10 000) rows. A deleted guest leaves `customers` but its Scans, Operations, Redemptions and notifications stay.
 
+`POST /export` (plan feature `export`) writes the rows of a dataset as JSON or CSV with the rules of docs/protocol.md («Выгрузка»): default columns, order by `createdAt` and `id`, BOM, `,` or `;`, local time in `timeZone`, quoting and the `'` prefix against spreadsheet formulas. The datasets `operations`, `scans` and `redemptions` have `locationId`, the current Location of the row's Register.
+
 ## Not implemented
 
-This operation answers HTTP 501 `NOT_IMPLEMENTED` with `details.operation`:
-
-- `runExport` (`POST /export`)
+Nothing: the mock answers every operation of the protocol. `notImplementedOperations` in `src/platform/router.ts` stays for future protocol operations, which answer HTTP 501 `NOT_IMPLEMENTED` with `details.operation` until the mock covers them.
 
 ## Passkeys
 

@@ -1,7 +1,9 @@
 // Report queries (`POST /query`): rows of a dataset for the caller's business, filtered and aggregated.
 import type { App } from "../app.ts";
+import { checkExport, type Delimiter, exportFileName, selectRows, toCsv } from "../models/export.ts";
+import { hasFeature } from "../models/plan.ts";
 import { checkQuery, customKindOf, datasetFields, queryMaxRows, runQuery, type Row } from "../models/report-query.ts";
-import { invalid } from "../platform/errors.ts";
+import { featureNotInPlan, invalid } from "../platform/errors.ts";
 import { logger } from "../platform/log.ts";
 import type { S } from "../store/store.ts";
 import type { StaffCaller } from "./access.ts";
@@ -15,6 +17,10 @@ const relative = /^-\d+[hdwmy]$/;
 /** Rows of a dataset for one business, shaped like the dataset fields of docs/protocol.md. */
 function rowsOf(app: App, businessId: string, dataset: string): Row[] {
   const { store } = app;
+  /** The current Location of a Register (archived ones included); null without a Register. */
+  const locationOf = (registerId: unknown): string | null =>
+    typeof registerId === "string" ? (store.registers.get(registerId)?.locationId ?? null) : null;
+  const withLocation = (row: Row): Row => ({ ...row, locationId: locationOf(row["registerId"]) });
   const ofBusiness = <T extends { businessId: string }>(items: Iterable<T>) => [...items].filter((x) => x.businessId === businessId);
   const kind = customKindOf(dataset);
   if (kind !== undefined) {
@@ -26,13 +32,13 @@ function rowsOf(app: App, businessId: string, dataset: string): Row[] {
     case "customers":
       return ofBusiness(store.customers.values()).map((c) => staffCustomer(app, c, "owner") as Row);
     case "operations":
-      return ofBusiness(store.operations.values()).map((o) => operation(o) as Row);
+      return ofBusiness(store.operations.values()).map((o) => withLocation(operation(o) as Row));
     case "scans":
-      return ofBusiness(store.scans.values()).map((s) => ({ id: s.id, customerId: s.customerId, registerId: s.registerId, createdAt: iso(s.scannedAt) }));
+      return ofBusiness(store.scans.values()).map((s) => withLocation({ id: s.id, customerId: s.customerId, registerId: s.registerId, createdAt: iso(s.scannedAt) }));
     case "redemptions":
       return ofBusiness(store.redemptions.values()).map((r) => {
         const view = redemption(r);
-        return { ...view, createdAt: view.requestedAt } as Row;
+        return withLocation({ ...view, createdAt: view.requestedAt } as Row);
       });
     case "notifications":
       return store.notifications
@@ -71,4 +77,27 @@ export function query(app: App, caller: StaffCaller, q: S["Query"]): S["QueryRes
   const result = runQuery(rows, q, queryMaxRows);
   log.debug("query", { dataset: q.dataset, dimensions: q.dimensions?.length ?? 0, filters: q.filters?.length ?? 0, rows: result.rows.length, truncated: result.truncated });
   return result;
+}
+
+const featureExport = "export";
+
+export type ExportOutput = { json: S["QueryResult"] } | { csv: string; fileName: string };
+
+/** `POST /export`: the plan feature first, then the input, then the rows (docs/protocol.md «Выгрузка»). */
+export function exportRows(app: App, caller: StaffCaller, input: S["ExportInput"]): ExportOutput {
+  if (!hasFeature(caller.business.plan, featureExport)) {
+    log.debug("export refused", { reason: "feature" });
+    throw featureNotInPlan(featureExport);
+  }
+  const problem = checkExport(input, queryMaxRows);
+  if (problem) {
+    log.debug("export refused", { reason: `validation:${problem.field}` });
+    throw invalid(problem.field, problem.message);
+  }
+  const rows = applyFilters(app, rowsOf(app, caller.business.id, input.dataset), normalizeFilters(input.dataset, input.filters ?? []));
+  const result = selectRows(rows, input, queryMaxRows);
+  log.debug("export", { dataset: input.dataset, format: input.format, fields: result.columns.length, filters: input.filters?.length ?? 0, rows: result.rows.length, truncated: result.truncated });
+  if (input.format === "json") return { json: result };
+  const delimiter: Delimiter = input.delimiter ?? ",";
+  return { csv: toCsv(result, { delimiter, timeZone: input.timeZone ?? "UTC" }), fileName: exportFileName(input.dataset) };
 }

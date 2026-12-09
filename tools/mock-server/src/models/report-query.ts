@@ -23,10 +23,10 @@ const datasets: Record<string, Dataset> = {
     attrs: true,
   },
   operations: {
-    fields: { id: "id", kind: "text", customerId: "id", programId: "id", counter: "text", amount: "number", staffId: "id", registerId: "id", createdAt: "time" },
+    fields: { id: "id", kind: "text", customerId: "id", programId: "id", counter: "text", amount: "number", staffId: "id", registerId: "id", locationId: "id", createdAt: "time" },
     attrs: false,
   },
-  scans: { fields: { id: "id", customerId: "id", registerId: "id", createdAt: "time" }, attrs: false },
+  scans: { fields: { id: "id", customerId: "id", registerId: "id", locationId: "id", createdAt: "time" }, attrs: false },
   redemptions: {
     fields: {
       id: "id",
@@ -38,6 +38,7 @@ const datasets: Record<string, Dataset> = {
       status: "text",
       staffId: "id",
       registerId: "id",
+      locationId: "id",
       requestedAt: "time",
       expiresAt: "time",
       confirmedAt: "time",
@@ -63,9 +64,10 @@ export function customKindOf(dataset: string): string | undefined {
   return customKind.exec(dataset)?.[1];
 }
 
-type Field = { kind: FieldKind } | { kind: "attrs"; path: string[] };
+export type Field = { kind: FieldKind } | { kind: "attrs"; path: string[] };
 
-function resolveField(ds: Dataset, name: string): Field | undefined {
+/** A field of a dataset (plain or `attrs.<scope>.<path>`); undefined when the dataset has no such field. */
+export function resolveField(ds: Dataset, name: string): Field | undefined {
   const kind = ds.fields[name];
   if (kind) return { kind };
   if (!ds.attrs) return undefined;
@@ -103,6 +105,16 @@ function measuresOf(q: Query): string[] {
   return q.measures && q.measures.length > 0 ? q.measures : ["count"];
 }
 
+/** The first unknown field or operator of filters (`filters.<i>`); shared with `/export`. */
+export function checkFilters(ds: Dataset, filters: Query["filters"] & object): QueryError | undefined {
+  for (const [i, filter] of filters.entries()) {
+    const f = resolveField(ds, filter.field);
+    if (!f) return { field: `filters.${i}`, message: `unknown field ${filter.field}` };
+    if (!opsByKind[f.kind].has(filter.op)) return { field: `filters.${i}`, message: `${filter.op} does not apply to ${filter.field}` };
+  }
+  return undefined;
+}
+
 /**
  * The first problem of a query, in the order: dataset, measures, dimensions,
  * filters, timeGrain, timeZone, order. Undefined when the query is valid.
@@ -128,11 +140,8 @@ export function checkQuery(q: Query): QueryError | undefined {
     if (f.kind === "time") timeDimension = true;
   }
 
-  for (const [i, filter] of (q.filters ?? []).entries()) {
-    const f = resolveField(ds, filter.field);
-    if (!f) return { field: `filters.${i}`, message: `unknown field ${filter.field}` };
-    if (!opsByKind[f.kind].has(filter.op)) return { field: `filters.${i}`, message: `${filter.op} does not apply to ${filter.field}` };
-  }
+  const filterProblem = checkFilters(ds, q.filters ?? []);
+  if (filterProblem) return filterProblem;
 
   if (timeDimension && q.timeGrain === undefined) return { field: "timeGrain", message: "a time dimension needs timeGrain" };
   if (!timeDimension && q.timeGrain !== undefined) return { field: "timeGrain", message: "timeGrain needs a time dimension" };
@@ -145,7 +154,8 @@ export function checkQuery(q: Query): QueryError | undefined {
   return undefined;
 }
 
-function pick(row: Row, path: string[]): unknown {
+/** The value at an attrs path of a row; undefined when missing. */
+export function pick(row: Row, path: string[]): unknown {
   let cur: unknown = row["attrs"];
   for (const part of path) {
     if (cur === null || typeof cur !== "object" || Array.isArray(cur)) return undefined;
@@ -154,7 +164,7 @@ function pick(row: Row, path: string[]): unknown {
   return cur;
 }
 
-function columnType(kind: FieldKind | "attrs"): ColumnType {
+export function columnType(kind: FieldKind | "attrs"): ColumnType {
   switch (kind) {
     case "id":
     case "text":
@@ -170,7 +180,7 @@ function columnType(kind: FieldKind | "attrs"): ColumnType {
   }
 }
 
-function compareCodePoints(a: string, b: string): number {
+export function compareCodePoints(a: string, b: string): number {
   const x = [...a];
   const y = [...b];
   for (let i = 0; i < Math.min(x.length, y.length); i++) {
@@ -191,7 +201,7 @@ function jsonRank(v: unknown): number {
 }
 
 /** Compares two non-missing values. */
-function compareValues(a: unknown, b: unknown): number {
+export function compareValues(a: unknown, b: unknown): number {
   const ra = jsonRank(a);
   const rb = jsonRank(b);
   if (ra !== rb) return ra - rb;
