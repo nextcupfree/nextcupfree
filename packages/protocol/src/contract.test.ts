@@ -390,6 +390,9 @@ describe("representative documents", () => {
     expect(guest({ returnTo: "/c/biz_1" }), JSON.stringify(guest.errors)).toBe(true);
     expect(guest({ returnTo: "//evil.example" })).toBe(false);
     expect(guest({ returnTo: "https://evil.example" })).toBe(false);
+    // Browsers read a backslash as a slash.
+    expect(guest({ returnTo: "/\\evil.example" })).toBe(false);
+    expect(guest({ returnTo: "/c/a\\b" })).toBe(false);
     const complete = componentValidator("SocialCompleteInput");
     expect(complete({ state: "s".repeat(43), params: { code: "abc", device_id: "d1" } }), JSON.stringify(complete.errors)).toBe(true);
     expect(complete({ state: "s".repeat(43), params: { code: 1 } })).toBe(false);

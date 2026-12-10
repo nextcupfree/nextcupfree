@@ -243,6 +243,7 @@ export function staffIdentities(ctx: Ctx): S["SocialIdentities"] {
 
 export function unlinkStaff(ctx: Ctx, provider: string): void {
   const { staff } = staffOf(ctx);
+  requireEnabled(ctx.app, provider);
   const before = staff.social?.length ?? 0;
   staff.social = (staff.social ?? []).filter((l) => l.provider !== provider);
   log.debug("staff account unlinked", { staffId: staff.id, provider, removed: before - staff.social.length });
@@ -310,7 +311,8 @@ export function moveGuestLinks(source: GuestRec, target: GuestRec): void {
   }
 }
 
-export function unlinkGuest(guest: GuestRec, provider: string): void {
+export function unlinkGuest(app: App, guest: GuestRec, provider: string): void {
+  requireEnabled(app, provider);
   const before = guest.social?.length ?? 0;
   guest.social = (guest.social ?? []).filter((l) => l.provider !== provider);
   log.debug("guest account unlinked", { guestId: guest.id, provider, removed: before - guest.social.length });

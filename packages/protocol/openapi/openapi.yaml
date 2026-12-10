@@ -4266,7 +4266,7 @@ components:
         returnTo:
           type: string
           maxLength: 200
-          pattern: "^/([^/].*)?$"
+          pattern: "^/([^/\\\\][^\\\\]*)?$"
           description: Path of the guest app to open after `complete`.
     SocialCompleteInput:
       type: object

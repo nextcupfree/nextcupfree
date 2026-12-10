@@ -49,7 +49,7 @@ export const guestHandlers: Handlers = {
   guestSocialStart: (ctx) => startGuest(ctx, ctx.params["provider"] ?? "", ctx.body as S["GuestSocialStartInput"] | undefined),
   guestSocialComplete: (ctx) => completeGuest(ctx, ctx.body as S["SocialCompleteInput"]),
   guestSocialUnlink: (ctx) => {
-    unlinkGuest(guestOf(ctx).guest, ctx.params["provider"] ?? "");
+    unlinkGuest(ctx.app, guestOf(ctx).guest, ctx.params["provider"] ?? "");
     return noContent();
   },
   guestRecoveryEmailRequest: (ctx) => {
