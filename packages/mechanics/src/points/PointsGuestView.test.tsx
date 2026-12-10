@@ -62,3 +62,12 @@ describe("tiers on the points card", () => {
     expect(screen.getByText(/^До «Золото» ещё 400 ₽$/)).toBeTruthy();
   });
 });
+
+describe("happy hours on the points card", () => {
+  it("the guest view shows the schedule when the program has happy hours", () => {
+    const happy: ProgramLike = { ...program, happyHours: { windows: [{ days: [1, 2, 3, 4, 5, 6, 7], from: "00:00", to: "24:00", bonusPercent: 50 }] } };
+    renderWithI18n(<PointsGuestView program={happy} balances={{ points: 10 }} />, "ru");
+    expect(screen.getByText("Каждый день 00:00–24:00 · +50 %")).toBeTruthy();
+    expect(screen.getByText("Сейчас счастливые часы: +50 % до 24:00")).toBeTruthy();
+  });
+});

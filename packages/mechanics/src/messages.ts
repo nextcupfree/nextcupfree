@@ -54,6 +54,8 @@ export const mechanicsMessages = defineMessages({
       other: "До «{level}» ещё {count} визита",
     },
     "tier.toNextReceipts": "До «{level}» ещё {amount}",
+    "happyHours.window": "{days} {from}–{to} · +{percent} %",
+    "happyHours.now": "Сейчас счастливые часы: +{percent} % до {to}",
     "points.rate": "1 балл = 1 ₽ скидки",
     "points.ready": "«{reward}» — можно забрать",
     "points.toReward": {
@@ -124,6 +126,8 @@ export const mechanicsMessages = defineMessages({
     "tier.level": "“{level}” level: +{percent}% on every accrual",
     "tier.toNextVisits": { one: "{count} more visit to “{level}”", other: "{count} more visits to “{level}”" },
     "tier.toNextReceipts": "{amount} more to “{level}”",
+    "happyHours.window": "{days} {from}–{to} · +{percent}%",
+    "happyHours.now": "Happy hours now: +{percent}% until {to}",
     "points.rate": "1 point = 1 ₽ off your bill",
     "points.ready": "“{reward}” is yours",
     "points.toReward": { one: "{count} point more to “{reward}”", other: "{count} points more to “{reward}”" },

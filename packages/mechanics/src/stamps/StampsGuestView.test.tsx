@@ -127,3 +127,17 @@ describe("tiers on the stamps card", () => {
   });
 });
 
+
+describe("happy hours on the stamps card", () => {
+  it("the guest view shows the schedule and the current window when the program has happy hours", () => {
+    const happy: ProgramLike = { ...program, happyHours: { windows: [{ days: [1, 2, 3, 4, 5, 6, 7], from: "00:00", to: "24:00", bonusPercent: 100 }] } };
+    renderWithI18n(<StampsGuestView program={happy} balances={{ stamps: 1 }} assetPack={coffee} />, "ru");
+    expect(screen.getByText("Каждый день 00:00–24:00 · +100 %")).toBeTruthy();
+    expect(screen.getByText("Сейчас счастливые часы: +100 % до 24:00")).toBeTruthy();
+  });
+
+  it("nothing about happy hours without the block", () => {
+    renderWithI18n(<StampsGuestView program={program} balances={{ stamps: 1 }} assetPack={coffee} />, "ru");
+    expect(screen.queryByText(/счастливые часы/)).toBeNull();
+  });
+});
