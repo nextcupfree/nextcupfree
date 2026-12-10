@@ -1,7 +1,7 @@
-import { resolveMechanic, type ConfigErrors, type ProgramLike } from "@nextcupfree/mechanics";
+import { mechanics, resolveMechanic, type ConfigErrors, type ProgramLike } from "@nextcupfree/mechanics";
 import { Button, Card, Notice, Spinner, Stack, Switch, useT } from "@nextcupfree/ui";
 import { useCallback, useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useSignedIn } from "../../app/session.tsx";
 import { useConfirm } from "../../shared/ConfirmDialog.tsx";
@@ -32,6 +32,7 @@ type EditorNavigationState = { saved?: boolean } | null;
 /** `/programs/new` and `/programs/:programId` (Owner). */
 export function ProgramEditorPage() {
   const { programId } = useParams();
+  const [search] = useSearchParams();
   const sdk = useSdk();
   const load = useCallback(async (): Promise<LoadedEditorData> => {
     const [program, locations] = await Promise.all([
@@ -46,7 +47,13 @@ export function ProgramEditorPage() {
   // useLoad keeps the previous data while it reloads; after "/programs/new" → "/programs/<id>"
   // that data belongs to the old route, and the editor's state is initialized only once.
   if (state.data.programId !== programId) return <Spinner />;
-  return <ProgramEditor key={programId ?? "new"} program={state.data.program} locations={state.data.locations} />;
+  // A new Program of another mechanic starts a fresh form.
+  return <ProgramEditor key={programId ?? `new-${newMechanic(search.get("mechanic"))}`} program={state.data.program} locations={state.data.locations} />;
+}
+
+/** The mechanic of a new Program from `?mechanic=`; stamps when it is missing or unknown. */
+function newMechanic(requested: string | null): string {
+  return requested && Object.hasOwn(mechanics, requested) ? requested : "stamps";
 }
 
 function ProgramEditor({ program, locations }: EditorData) {
@@ -54,8 +61,9 @@ function ProgramEditor({ program, locations }: EditorData) {
   const sdk = useSdk();
   const navigate = useNavigate();
   const navigationState = useLocation().state as EditorNavigationState;
+  const [search] = useSearchParams();
   const { confirm, dialog } = useConfirm();
-  const m = resolveMechanic(program?.mechanic ?? "stamps");
+  const m = resolveMechanic(program?.mechanic ?? newMechanic(search.get("mechanic")));
   const [config, setConfig] = useState(() => (program ? m.fromProgramConfig(program) : m.defaultConfig));
   const [active, setActive] = useState(program?.active ?? true);
   const [scope, setScope] = useState<string[] | undefined>(program?.locationIds);
@@ -87,10 +95,13 @@ function ProgramEditor({ program, locations }: EditorData) {
   const shownErrors: ConfigErrors = serverField?.config && !errors[serverField.config] ? { ...errors, [serverField.config]: "error.server" } : errors;
   // Without the plan feature the rules are shown read-only and never sent.
   const remindersLocked = !hasFeature(business, remindersFeature);
-  const invalid =
-    Object.keys(errors).length > 0 || (scope !== undefined && scope.length === 0) || (!remindersLocked && Object.keys(reminderErrors(reminders)).length > 0);
   const preview = m.toProgramConfig(config);
   const previewCounter = mainCounter(preview) ?? "stamps";
+  // The mechanic's rules; "Expiring soon" only while some counter expires.
+  const expires = Object.values(preview.counters).some((counter) => counter.expireAfterDays !== undefined);
+  const kinds = m.reminderKinds.filter((kind) => kind !== "expiring" || expires);
+  const invalid =
+    Object.keys(errors).length > 0 || (scope !== undefined && scope.length === 0) || (!remindersLocked && Object.keys(reminderErrors(reminders, kinds)).length > 0);
 
   /** Which part of the form a VALIDATION_FAILED of `submitted` points at. */
   const refusedField = (cause: unknown, submitted: ProgramLike | undefined) => {
@@ -127,7 +138,7 @@ function ProgramEditor({ program, locations }: EditorData) {
     if (invalid) return;
     if (!current) {
       const program = m.toProgramConfig(config);
-      const rules = remindersLocked ? {} : toReminders(reminders);
+      const rules = remindersLocked ? {} : toReminders(reminders, kinds);
       const attrs = Object.keys(images).length > 0 ? { attrs: { public: { assetImages: images } } } : {};
       const body = { ...program, ...(Object.keys(rules).length > 0 ? { reminders: rules } : {}), active, ...scopeBody(scope), ...attrs };
       const created = await run("save", () => sdk.entities.create("program", body), program);
@@ -141,7 +152,7 @@ function ProgramEditor({ program, locations }: EditorData) {
       ...(assetPack !== undefined ? { assetPack } : {}),
       counters,
       rewards,
-      ...(remindersLocked ? {} : { reminders: toReminders(reminders) }),
+      ...(remindersLocked ? {} : { reminders: toReminders(reminders, kinds) }),
       active,
       ...scopePatch(scope, current.locationIds, locations),
     };
@@ -177,7 +188,7 @@ function ProgramEditor({ program, locations }: EditorData) {
         <form onSubmit={(event) => void save(event)} noValidate aria-label={current ? t("editor.editTitle") : t("editor.newTitle")}>
           <Stack gap={3}>
             <m.ConfigEditor value={config} onChange={editConfig} errors={shownErrors} />
-            <Notice tone="info">{t("editor.restart")}</Notice>
+            {m.type === "stamps" ? <Notice tone="info">{t("editor.restart")}</Notice> : null}
             <LocationScope
               legend={t("editor.where")}
               locations={locations}
@@ -187,7 +198,7 @@ function ProgramEditor({ program, locations }: EditorData) {
             />
             <CustomImages value={images} onChange={setImages} assetPack={preview.assetPack} locked={!hasFeature(business, brandingFeature)} />
             {remindersLocked ? <PlanLock>{t("reminders.locked")}</PlanLock> : null}
-            <RemindersSection value={reminders} onChange={editReminders} refused={serverField?.reminder} locked={remindersLocked} />
+            <RemindersSection value={reminders} onChange={editReminders} kinds={kinds} refused={serverField?.reminder} locked={remindersLocked} />
             <Switch label={t("editor.active")} hint={t("editor.activeHint")} checked={active} onChange={setActive} />
             {tried && invalid ? <Notice tone="warning">{t("editor.invalid")}</Notice> : null}
             {quotaLimit !== undefined ? <Notice tone="warning">

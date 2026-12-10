@@ -1,4 +1,5 @@
 import { useT } from "@nextcupfree/ui";
+import { ExpiryLine } from "../ExpiryLine.tsx";
 import { FallbackView } from "../fallback/FallbackViews.tsx";
 import { mechanicsMessages } from "../messages.ts";
 import type { ViewProps } from "../types.ts";
@@ -26,6 +27,7 @@ export function StampsAdminView(props: ViewProps) {
             {t("stamps.rewardBadge", { reward: reward.title ?? t("stamps.rewardFallback") })}
           </span>
         ))}
+      <ExpiryLine expiresAt={props.balanceExpiresAt?.[stampsCounter]} />
     </div>
   );
 }

@@ -19,7 +19,7 @@
 | `UNAUTHENTICATED` / `FORBIDDEN` | нет сессии / нет прав (роль, область attrs, чужой бизнес) |
 | `NOT_FOUND` | сущность не найдена или принадлежит другому бизнесу |
 | `VALIDATION_FAILED` | тело не прошло проверку, в том числе по зарегистрированной JSON Schema |
-| `INSUFFICIENT_BALANCE` | на счётчике меньше, чем стоит награда |
+| `INSUFFICIENT_BALANCE` | на счётчике меньше, чем стоит награда или чем списывается скидкой баллами |
 | `LIMIT_EXCEEDED` | нарушен `maxPerOperation`, `carryOver`, `cooldownMinutes` или `maxPerDay` программы; в `details` — `limit`, `allowed` (сколько ещё можно начислить) и, если поможет ожидание, `retryAfterSeconds` |
 | `PUSH_REQUIRED` | для списания клиент должен быть push-ready |
 | `FEATURE_NOT_IN_PLAN` | функции нет в тарифе |
@@ -73,7 +73,7 @@
 | `register` | `locationId`, `name`, `code` (Register code, выдаёт сервер) |
 | `staff` | `role: owner\|cashier`, `locationIds?`, `displayName` |
 | `program` | `mechanic`, `counters`, `rewards`, `reminders?`, `locationIds?`, `assetPack`, `active` |
-| `customer` | `marker`, `pushReady`, `balances: { [programId]: { [counter]: number } }`, `lastSeenAt` |
+| `customer` | `marker`, `pushReady`, `balances: { [programId]: { [counter]: number } }`, `balanceExpiresAt?: { [programId]: { [counter]: время } }` (когда сгорит баланс, см. «Баллы, чеки и сгорание»), `lastSeenAt` |
 | `segment` | `query` (язык отчётов, набор данных `customers`) |
 | `broadcast` | `title`, `body`, `imageUrl?`, `url?`, `segmentId`, `scheduledAt?`, `status` |
 | `image` | `contentType`, `bytes`, `width`, `height`, `url` (загружается через `POST /images`, см. «Картинки и брендинг») |
@@ -96,7 +96,24 @@
 }
 ```
 
-Сервер использует только `counters` (лимиты, `welcome`, `carryOver`), `rewards[].counter`, `rewards[].cost`, `reminders` и название награды `rewards[].attrs.public.title` в тексте напоминаний. `mechanic`, `assetPack` и `attrs` он хранит, не разбирая. Гость получает программу (скан, карты гостя) с `attrs` только области `public`.
+### Пример программы с баллами
+
+```json
+{
+  "mechanic": "points",
+  "counters": {
+    "points": { "carryOver": true, "earn": { "basisPoints": 500 }, "spend": { "maxPercent": 30 }, "expireAfterDays": 180 }
+  },
+  "rewards": [
+    { "id": "reward-1", "counter": "points", "cost": 150, "attrs": { "public": { "title": "Капучино" } } }
+  ],
+  "reminders": { "rewardWaiting": { "afterDays": 7 }, "expiring": { "beforeDays": 7 } }
+}
+```
+
+Кэшбэк 5 % с чека, оплата баллами до 30 % чека, витрина с одной наградой, баланс сгорает через 180 дней без изменений, напоминание за 7 дней до сгорания (см. «Баллы, чеки и сгорание»).
+
+Сервер использует только `counters` (лимиты, `welcome`, `carryOver`, `earn`, `spend`, `expireAfterDays`), `rewards[].counter`, `rewards[].cost`, `reminders` и название награды `rewards[].attrs.public.title` в тексте напоминаний. `mechanic`, `assetPack` и `attrs` он хранит, не разбирая. Гость получает программу (скан, карты гостя) с `attrs` только области `public`.
 
 ### Пользовательские сущности
 
@@ -135,8 +152,8 @@ DELETE /entity-schemas/{kind}
 
 | Команда | Кто | Что делает |
 |---|---|---|
-| `accrual.create` `{customerId, programId, counter, amount, registerId?}` | Cashier, Owner | начисление с проверкой лимитов. Создаёт Operation. Если указан `registerId`, касса получает событие `accrual.created` |
-| `redemption.request` `{customerId, programId, rewardId, registerId?}` | Cashier, Owner | проверяет баланс и push-ready. Создаёт Redemption `pending` и отправляет служебное уведомление с одноразовым `confirmToken`. У клиента в программе может быть только одно ожидающее списание: новый запрос отменяет прежнее |
+| `accrual.create` `{customerId, programId, counter, amount \| receiptAmount, registerId?}` | Cashier, Owner | начисление с проверкой лимитов: `amount` единиц или баллы за сумму чека `receiptAmount` (см. «Баллы, чеки и сгорание»). Создаёт Operation. Если указан `registerId`, касса получает событие `accrual.created` |
+| `redemption.request` `{customerId, programId, rewardId \| (counter, amount, receiptAmount), registerId?}` | Cashier, Owner | награда или скидка баллами (см. «Баллы, чеки и сгорание»). Проверяет баланс и push-ready. Создаёт Redemption `pending` и отправляет служебное уведомление с одноразовым `confirmToken`. У клиента в программе может быть только одно ожидающее списание: новый запрос отменяет прежнее |
 | `redemption.resend` `{redemptionId}` | гость, Cashier | повторно отправляет уведомление с новым `confirmToken` (старый перестаёт действовать), срок не продлевает |
 | `redemption.cancel` `{redemptionId}` | Cashier, Owner | отменяет ожидающее списание: статус `cancelled`, касса и гость получают `redemption.expired` |
 | `operation.adjust` `{customerId, programId, counter, amount, reason}` | Owner | ручная корректировка. Создаёт Operation `adjustment`. Лимиты и `carryOver` не действуют, баланс не может стать отрицательным (`INSUFFICIENT_BALANCE`) |
@@ -174,13 +191,15 @@ DELETE /entity-schemas/{kind}
 | `almostThere` | `reminder.almostThere` | до следующей награды осталась одна отметка | 1–90 |
 | `rewardWaiting` | `reminder.rewardWaiting` | отметок хватает на награду | 1–90 |
 | `winBack` | `reminder.winBack` | клиент давно не сканировал | 7–365 |
+| `expiring` | `reminder.expiring` | баланс скоро сгорит | `beforeDays` 1–30 |
 
-Нет ключа — правило выключено; `{}` или нет `reminders` — выключены все. `afterDays` вне диапазона — `VALIDATION_FAILED`, `details.field: "reminders.<правило>.afterDays"`. `PATCH` с `reminders` заменяет блок целиком.
+Нет ключа — правило выключено; `{}` или нет `reminders` — выключены все. `afterDays` вне диапазона — `VALIDATION_FAILED`, `details.field: "reminders.<правило>.afterDays"`. `expiring` можно включить, только если у какого-нибудь счётчика программы задан `expireAfterDays` (иначе `details.field: "reminders.expiring"`), и `beforeDays` должен быть меньше самого маленького `expireAfterDays` (`details.field: "reminders.expiring.beforeDays"`). `PATCH` с `reminders` заменяет блок целиком.
 
 **Повод.** Сервер смотрит живых клиентов активных программ:
 
 - по каждому счётчику с наградами и балансом `b > 0`: если `b` не меньше стоимости самой дешёвой награды — повод `rewardWaiting`, иначе если следующая награда стоит ровно `b + 1` — повод `almostThere` (если подходят оба, например награды за 6 и 10 при `b = 9`, — `rewardWaiting`). Время повода — последнее изменение этого баланса;
-- `winBack`: время повода — последний скан клиента (`lastSeenAt`). Если `winBack` включён в нескольких активных программах, действует наименьший `afterDays`; на один повод клиент получает один `winBack`, а не по одному на программу.
+- `winBack`: время повода — последний скан клиента (`lastSeenAt`). Если `winBack` включён в нескольких активных программах, действует наименьший `afterDays`; на один повод клиент получает один `winBack`, а не по одному на программу;
+- `expiring`: по каждому счётчику с `expireAfterDays` и балансом больше 0. Время повода — последнее изменение баланса; повод наступает за `beforeDays` дней до сгорания (`balanceExpiresAt`) и остаётся свежим до самого сгорания, а не 30 дней.
 
 Повод наступает через `afterDays` дней после своего времени и остаётся свежим ещё 30 дней. По устаревшему поводу напоминание не отправляется: если владелец включит напоминания, гости, ушедшие год назад, их не получат.
 
@@ -195,7 +214,7 @@ DELETE /entity-schemas/{kind}
 
 **Доставка** — как у рассылок: время в тихие часы (22:00–9:00 по часовому поясу точки последнего скана, без него — `Europe/Moscow`) переносится на 9:00. Перед доставкой сервер проверяет ещё раз: клиент жив и готов к уведомлениям, программа активна и правило включено, повод тот же. Иначе напоминание пропускается. Пропускается оно и тогда, когда в действующем тарифе бизнеса больше нет `reminders`.
 
-**Текст** пишет сервер на языке владельца бизнеса, с названием бизнеса и награды. В уведомлении `kind` — вид напоминания и `businessId`, ссылки нет: нажатие открывает карту гостя в этом бизнесе.
+**Текст** пишет сервер на языке владельца бизнеса, с названием бизнеса и награды (в `expiring` — с балансом и датой сгорания). В уведомлении `kind` — вид напоминания и `businessId`, ссылки нет: нажатие открывает карту гостя в этом бизнесе.
 
 ### Функции тарифа
 
@@ -335,10 +354,10 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | Набор | Строки | Поля |
 |---|---|---|
 | `customers` | живые клиенты бизнеса (удалённые гости не входят) | `id` (id), `marker` (текст), `pushReady`, `marketingConsent` (да/нет), `lastSeenAt`, `createdAt` (время), `attrs.<область>.<путь>` |
-| `operations` | все операции | `id`, `kind` (текст), `customerId`, `programId` (id), `counter` (текст), `amount` (число), `staffId`, `registerId`, `locationId` (id), `createdAt` (время) |
+| `operations` | все операции | `id`, `kind` (текст), `customerId`, `programId` (id), `counter` (текст), `amount`, `receiptAmount` (число; сумма чека в копейках, `null`, если её нет), `staffId`, `registerId`, `locationId` (id), `createdAt` (время) |
 | `scans` | все сканы | `id`, `customerId`, `registerId`, `locationId` (id), `createdAt` (время скана) |
-| `redemptions` | все списания | `id`, `customerId`, `programId` (id), `rewardId`, `counter`, `status` (текст), `cost` (число), `staffId`, `registerId`, `locationId` (id), `requestedAt`, `expiresAt`, `confirmedAt`, `createdAt` (= `requestedAt`) (время) |
-| `notifications` | служебные уведомления, уведомления рассылок и напоминания клиентам бизнеса | `id`, `kind` (текст: `redemption.confirm`, `broadcast`, `reminder.almostThere`, `reminder.rewardWaiting`, `reminder.winBack`), `customerId`, `broadcastId` (id), `createdAt` (время) |
+| `redemptions` | все списания | `id`, `customerId`, `programId` (id), `kind` (текст: `reward`, `discount`), `rewardId` (у скидки `null`), `counter`, `status` (текст), `cost`, `receiptAmount` (число), `staffId`, `registerId`, `locationId` (id), `requestedAt`, `expiresAt`, `confirmedAt`, `createdAt` (= `requestedAt`) (время) |
+| `notifications` | служебные уведомления, уведомления рассылок и напоминания клиентам бизнеса | `id`, `kind` (текст: `redemption.confirm`, `broadcast`, `reminder.almostThere`, `reminder.rewardWaiting`, `reminder.winBack`, `reminder.expiring`), `customerId`, `broadcastId` (id), `createdAt` (время) |
 | `entities:x-<вид>` | пользовательские сущности этого вида | `id`, `createdAt`, `updatedAt` (время), `attrs.<область>.<путь>` |
 
 `customerId` — действующий клиент (после объединения карт при восстановлении), как в журнале операций. Строки удалённых гостей остаются во всех наборах, кроме `customers`, обезличенными. Owner читает все области attrs.
@@ -389,7 +408,7 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
   "requiresFeature": "reports.builder" }
 ```
 
-Вид `view.type`: `number`, `line`, `bar`, `table` или `ratio` — доля: первая мера `query`, делённая на первую меру запроса `denominator`. `view.fold: "weekday"` сворачивает дни в дни недели. Часовой пояс админка подставляет сама, в описании его нет.
+Вид `view.type`: `number`, `line`, `bar`, `table` или `ratio` — доля: первая мера `query`, делённая на первую меру запроса `denominator`. `view.fold: "weekday"` сворачивает дни в дни недели, `view.format: "money"` показывает значения (копейки) в рублях. Описание с `mechanic` админка показывает, только пока есть включённая программа с этой механикой (например, отчёты по баллам и чекам — `"mechanic": "points"`). Часовой пояс админка подставляет сама, в описании его нет.
 
 ### Атрибуты карты гостя
 
@@ -651,7 +670,40 @@ GET  /images/{imageId}   байты картинки, без входа
 
 **Новая карта после награды** начинается всегда: списание вычитает стоимость награды, и карта продолжается с остатка (без переноса — с нуля). Отдельной настройки нет.
 
-Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка), `import` (перенос карты: гость забрал отметки по Claim link). У `adjustment` есть поле `reason` — причина, которую указал владелец. У `import` `staffId` — владелец, создавший перенос, кассы нет.
+Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка), `import` (перенос карты: гость забрал отметки по Claim link), `expiry` (сгорание баланса, пишет сервер). У `adjustment` есть поле `reason` — причина, которую указал владелец. У `import` `staffId` — владелец, создавший перенос, кассы нет. У `expiry` нет ни сотрудника, ни кассы. У начисления за чек и у списания скидкой есть `receiptAmount`.
+
+## Баллы, чеки и сгорание
+
+Три настройки счётчика программы. Их можно задать любому счётчику, механика `points` (баллы) использует все три, механика `stamps` — только сгорание.
+
+**Кэшбэк** `earn: { basisPoints }` (1–10000, сотые доли процента: `500` — 5 %). Кассир передаёт в `accrual.create` вместо `amount` сумму чека `receiptAmount` в копейках (1–100 000 000, то есть до 1 000 000 ₽), сервер сам считает баллы: `floor(receiptAmount × basisPoints / 1 000 000)`. Например, 5 % с чека 500 ₽: `50000 × 500 / 1 000 000 = 25` баллов. Проверки по порядку:
+
+1. ровно одно из `amount` и `receiptAmount` — иначе `VALIDATION_FAILED`, `details.field: "amount"`;
+2. счётчик есть в программе (как сейчас);
+3. у счётчика есть `earn` — иначе `VALIDATION_FAILED`, `details.field: "receiptAmount"`, `details.reason: "noEarnRule"`;
+4. получается хотя бы 1 балл — иначе `VALIDATION_FAILED`, `details.field: "receiptAmount"`, `details.reason: "tooSmall"`;
+5. лимиты программы (`maxPerOperation`, `carryOver`, `cooldownMinutes`, `maxPerDay`) — как для `amount`, по посчитанным баллам.
+
+В операции сохраняется `receiptAmount`, поэтому отчёты видят суммы чеков. Счётчик с `earn` по-прежнему принимает и `amount` (например, бонус от кассира).
+
+**Скидка баллами** `spend: { maxPercent }` (1–100). Гость оплачивает баллами часть чека, 1 балл = 1 ₽, но не больше `maxPercent` процентов чека. Это вторая форма `redemption.request`: `{ customerId, programId, counter, amount, receiptAmount, registerId? }` без `rewardId`. Обе формы сразу или неполная скидка — `VALIDATION_FAILED`, `details.field: "rewardId"`. Проверки по порядку:
+
+1. программа активна (как для награды);
+2. счётчик есть (`details.field: "counter"`) и у него есть `spend` (`details.field: "counter"`, `details.reason: "noSpendRule"`);
+3. `amount ≤ floor(receiptAmount × maxPercent / 10 000)` — иначе `VALIDATION_FAILED`, `details.field: "amount"`, `details.reason: "overMaxPercent"`, `details.allowed` — сколько можно;
+4. баланс не меньше `amount` (`INSUFFICIENT_BALANCE`, `details.balance`, `details.cost`);
+5. клиент push-ready (`PUSH_REQUIRED`).
+
+Дальше всё как у награды: Redemption `pending`, служебное уведомление (текст: «Скидка 120 ₽ баллами на чек 800 ₽»), подтверждение гостем, Operation `redemption` с `amount = −cost` и `receiptAmount`. У Redemption есть `kind`: `reward` (награда, есть `rewardId`) или `discount` (скидка, есть `receiptAmount`, нет `rewardId`); `cost` — сколько баллов списывается. Одно ожидающее списание на клиента и программу — общее для обеих форм. Баллы за оплаченную часть чека кассир начисляет отдельным `accrual.create`, сервер эти две команды не связывает.
+
+`earn` и `spend` требуют `carryOver: true`, иначе начисления по чекам упирались бы в стоимость самой дорогой награды: `VALIDATION_FAILED`, `details.field: "counters.<счётчик>.carryOver"`.
+
+**Сгорание** `expireAfterDays` (7–730). Весь баланс счётчика сгорает, если он не менялся столько дней (любая операция: начисление, списание, корректировка, перенос карты). Время сгорания — последнее изменение баланса + `expireAfterDays × 24` часа; оно есть в `Customer.balanceExpiresAt`, пока баланс больше 0. В момент сгорания баланс становится 0: сервер пишет Operation `expiry` с `amount = −баланс`, без сотрудника, с `createdAt` = время сгорания. Сервер делает это:
+
+- в любой команде с этим балансом (`accrual.create`, `redemption.request`, подтверждение списания, `operation.adjust`, забор переноса карты) до её собственных проверок: начисление после срока идёт уже с нуля, подтверждение списания после срока получает `INSUFFICIENT_BALANCE`;
+- фоновым обходом в течение минуты после срока.
+
+Поэтому чтение может ещё до минуты показывать старый баланс после времени сгорания. Счётчик без `expireAfterDays` не сгорает. Выключение сгорания в программе останавливает его сразу и для старых балансов. Напоминание о сгорании — правило `expiring` (см. «Напоминания»).
 
 ## Тестовое расширение
 
@@ -662,7 +714,7 @@ GET  /images/{imageId}   байты картинки, без входа
 | `POST /_test/reset` | удаляет все данные и сбрасывает сдвиг времени |
 | `POST /_test/businesses` | создаёт бизнес с точками, кассами и программой; `plan` меняет бесплатный тариф (`id` заменяет id тарифа, по умолчанию `free`: другой id делает тариф платным, и пробный период недоступен; `features` заменяют функции, `quotas` дополняют квоты) |
 | `POST /_test/staff-sessions` | создаёт сотрудника и выдаёт ему сессию (cookie) |
-| `POST /_test/clock` | сдвигает время сервера, чтобы проверять лимиты |
+| `POST /_test/clock` | сдвигает время сервера, чтобы проверять лимиты и сроки (сгорание, напоминания) |
 | `POST /_test/plan-payments/{id}/settle` | сообщает результат оплаты тарифа вместо платёжного провайдера (`succeeded` или `canceled`); уже завершённая оплата не меняется (см. «Оплата тарифа») |
 | `GET /_test/notifications?customerId=` | уведомления, которые сервер отправил бы (в тестовой сборке ничего не доставляется), с payload и `confirmToken`; рассылка появляется, когда наступило время доставки получателю, напоминание — когда оно доставлено |
 | `GET /_test/emails?to=` | письма, которые сервер отправил бы: вход, регистрация, приглашение, восстановление — с токенами |

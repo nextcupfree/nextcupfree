@@ -24,12 +24,28 @@ describe("report definitions", () => {
       dataset: "notifications",
       measures: ["count"],
       filters: [
-        { field: "kind", op: "in", value: ["reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack"] },
+        { field: "kind", op: "in", value: ["reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack", "reminder.expiring"] },
         { field: "createdAt", op: "gte", value: "-30d" },
       ],
     });
     expect(d?.view).toEqual({ type: "number", y: "count" });
     expect(layout.indexOf("reminders-sent")).toBe(layout.indexOf("subscribers") + 1);
+  });
+
+  it("adds points and bills after the stamps, only for points Programs", () => {
+    const at = layout.indexOf("stamps");
+    expect(layout.slice(at + 1, at + 4)).toEqual(["points", "receipts", "average-receipt"]);
+    const points = allDefinitions.find((d) => d.id === "points");
+    expect(points?.mechanic).toBe("points");
+    expect(points?.query.filters).toContainEqual({ field: "counter", op: "eq", value: "points" });
+    for (const id of ["receipts", "average-receipt"]) {
+      const d = allDefinitions.find((x) => x.id === id);
+      expect(d?.mechanic, id).toBe("points");
+      expect(d?.view.format, id).toBe("money");
+      expect(d?.query.filters, id).toContainEqual({ field: "receiptAmount", op: "exists" });
+    }
+    expect(allDefinitions.find((d) => d.id === "average-receipt")?.query.measures).toEqual(["avg:receiptAmount"]);
+    for (const id of ["stamps", "stamps-by-cashier"]) expect(allDefinitions.find((d) => d.id === id)?.mechanic, id).toBe("stamps");
   });
 
   it("gives every ratio a denominator and leaves the time zone to the app", () => {

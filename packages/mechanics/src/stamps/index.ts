@@ -7,6 +7,8 @@ import { StampsGuestView } from "./StampsGuestView.tsx";
 /** Stamps mechanic: a card of Stamps shown with the Program's Asset pack. */
 export const stamps: MechanicDefinition<StampsConfig> = {
   type: "stamps",
+  unitsKey: "units.stamps",
+  reminderKinds: ["almostThere", "rewardWaiting", "winBack", "expiring"],
   GuestView: StampsGuestView,
   AdminView: StampsAdminView,
   ConfigEditor: StampsConfigEditor,

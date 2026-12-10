@@ -66,7 +66,14 @@ export function MyCardsPage() {
                     .filter((program) => program.active)
                     .map((program) => {
                       const { AdminView } = resolveMechanic(program.mechanic);
-                      return <AdminView key={program.id} program={program} balances={card.customer.balances[program.id] ?? {}} />;
+                      return (
+                        <AdminView
+                          key={program.id}
+                          program={program}
+                          balances={card.customer.balances[program.id] ?? {}}
+                          balanceExpiresAt={card.customer.balanceExpiresAt?.[program.id]}
+                        />
+                      );
                     })}
                   {card.customer.pushReady ? <span className="ncf-muted">🔔 {t("myCards.pushReady")}</span> : null}
                 </Stack>

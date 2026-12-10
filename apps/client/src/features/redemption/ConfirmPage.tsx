@@ -1,5 +1,5 @@
 import { ProtocolError } from "@nextcupfree/sdk";
-import { Notice, Spinner, Stack, useT } from "@nextcupfree/ui";
+import { Notice, Spinner, Stack, useLocale, useT } from "@nextcupfree/ui";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
@@ -7,7 +7,7 @@ import { useCards, useCardsActions } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import type { Redemption } from "../../shared/types.ts";
 import { redemptionMessages } from "./messages.ts";
-import { cardOfCustomer, rewardTitle } from "./reward.ts";
+import { cardOfCustomer, redemptionTexts } from "./reward.ts";
 
 type Result = { redemption: Redemption };
 
@@ -23,6 +23,7 @@ const expiredCodes = new Set(["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "VALI
  */
 export function ConfirmPage() {
   const t = useT(redemptionMessages);
+  const { locale } = useLocale();
   const sdk = useSdk();
   const navigate = useNavigate();
   const location = useLocation();
@@ -86,10 +87,9 @@ export function ConfirmPage() {
     );
   }
   if (result) {
-    const reward = rewardTitle(list, result) ?? t("redemption.rewardFallback");
     return (
       <Stack gap={3}>
-        <Notice tone="success">{t("redemption.confirmed", { reward })}</Notice>
+        <Notice tone="success">{redemptionTexts(t, locale, list, result).confirmed}</Notice>
         {back}
       </Stack>
     );

@@ -19,6 +19,12 @@ export type CounterConfigLike = {
   cooldownMinutes?: number;
   welcome?: number;
   carryOver?: boolean;
+  /** Cashback: hundredths of a percent of the receipt (500 = 5 %). */
+  earn?: { basisPoints: number };
+  /** Points discount: at most this percent of the receipt, 1 unit = 1 ruble. */
+  spend?: { maxPercent: number };
+  /** The whole balance expires this many days after its last change. */
+  expireAfterDays?: number;
 };
 
 export type RewardLike = {
@@ -42,7 +48,12 @@ export type ViewProps = {
   balances: Readonly<Record<string, number>>;
   /** Resolved Asset pack; when omitted the view resolves `program.assetPack` (unknown → default pack). */
   assetPack?: AssetPack;
+  /** When balances expire: `customer.balanceExpiresAt[programId]` (counter → timestamp). */
+  balanceExpiresAt?: Readonly<Record<string, string>> | undefined;
 };
+
+/** Reminder rules of a Program (`Reminders` keys of the protocol). */
+export type ReminderKind = "almostThere" | "rewardWaiting" | "winBack" | "expiring";
 
 /** Field → message key in `mechanicsMessages`. Empty means valid. */
 export type ConfigErrors = Partial<Record<string, MechanicsMessageKey>>;
@@ -57,6 +68,10 @@ export type ConfigEditorProps<C> = {
 export type MechanicDefinition<C> = {
   /** `program.mechanic` value. */
   type: string;
+  /** Plural message of the mechanic's units («{count} отметок», «{count} баллов»); see `formatUnits`. */
+  unitsKey: MechanicsMessageKey;
+  /** Reminder rules that make sense for the mechanic; the admin offers only these. */
+  reminderKinds: readonly ReminderKind[];
   /** The guest's card. */
   GuestView: ComponentType<ViewProps>;
   /** Compact balance for the Customer card on the register page. */

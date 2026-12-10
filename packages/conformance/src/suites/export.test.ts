@@ -68,6 +68,7 @@ describe("export", () => {
         { name: "programId", type: "string" },
         { name: "counter", type: "string" },
         { name: "amount", type: "number" },
+        { name: "receiptAmount", type: "number" },
         { name: "staffId", type: "string" },
         { name: "registerId", type: "string" },
         { name: "locationId", type: "string" },

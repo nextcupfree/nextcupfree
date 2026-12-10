@@ -4,7 +4,7 @@ import { act } from "@testing-library/react";
 import { useCardsActions } from "../../shared/cards-store.tsx";
 import { PendingRedemption } from "./PendingRedemption.tsx";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { card, cardsState, customer, errorBody, fakeServer, renderApp, sseResponse } from "../../test-utils.tsx";
+import { card, cardsState, customer, errorBody, fakeServer, pointsProgram, renderApp, sseResponse } from "../../test-utils.tsx";
 import type { Redemption } from "../../shared/types.ts";
 
 function redemption(status: Redemption["status"], overrides: Partial<Redemption> = {}): Redemption {
@@ -12,6 +12,7 @@ function redemption(status: Redemption["status"], overrides: Partial<Redemption>
     id: "rdm_1",
     customerId: "cus_1",
     programId: "prg_1",
+    kind: "reward",
     rewardId: "free-coffee",
     counter: "stamps",
     cost: 6,
@@ -23,6 +24,30 @@ function redemption(status: Redemption["status"], overrides: Partial<Redemption>
 }
 
 const ready = card({ customer: customer({ pushReady: true, balances: { prg_1: { stamps: 6 } } }), marketingConsent: true });
+
+const pointsCard = card({ customer: customer({ pushReady: true, balances: { prg_1: { points: 500 } } }), programs: [pointsProgram], marketingConsent: true });
+function discount(status: Redemption["status"]): Redemption {
+  const { rewardId: _reward, ...rest } = redemption(status, { kind: "discount", counter: "points", cost: 240, receiptAmount: 80000 });
+  return rest;
+}
+
+describe("PendingRedemption: points", () => {
+  it("asks to confirm a points discount", async () => {
+    renderApp({ route: "/cards/bus_1", cards: cardsState([pointsCard], { redemptions: { cus_1: discount("pending") } }) });
+    expect(await screen.findByText("We sent you a notification. Tap it to confirm 240 ₽ off a 800 ₽ bill with points.")).toBeTruthy();
+  });
+
+  it("asks to confirm a reward for points in points", async () => {
+    const reward = redemption("pending", { rewardId: "reward-1", counter: "points", cost: 150 });
+    renderApp({ route: "/cards/bus_1", cards: cardsState([pointsCard], { redemptions: { cus_1: reward } }), locale: "ru" });
+    expect(await screen.findByText("Мы отправили уведомление. Нажмите на него, чтобы подтвердить списание на «Капучино»: 150 баллов.")).toBeTruthy();
+  });
+
+  it("shows a confirmed discount", async () => {
+    renderApp({ route: "/cards/bus_1", cards: cardsState([pointsCard], { redemptions: { cus_1: discount("confirmed") } }) });
+    expect(await screen.findByText("Discount confirmed: 240 ₽ off a 800 ₽ bill with points. Show this screen to the cashier.")).toBeTruthy();
+  });
+});
 
 describe("PendingRedemption", () => {
   it("shows the waiting banner and resends with a cooldown", async () => {

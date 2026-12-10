@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { business, card, cardsState, customer, docsProgram, fakeServer, renderApp, sseResponse } from "../../test-utils.tsx";
+import { business, card, cardsState, customer, docsProgram, fakeServer, pointsProgram, renderApp, sseResponse } from "../../test-utils.tsx";
 import { localDate } from "./promo.ts";
 
 describe("CardPage", () => {
@@ -215,5 +215,22 @@ describe("Branding", () => {
     await screen.findByRole("heading", { name: "Кофейня A" });
     expect(icon()).toBe("/icons/apple-touch-icon.png");
     plain.unmount();
+  });
+});
+
+describe("CardPage: points and expiry", () => {
+  it("shows a points card with the showcase and the expiry date", async () => {
+    const guest = customer({ balances: { prg_1: { points: 200 } }, balanceExpiresAt: { prg_1: { points: "2027-03-08T10:00:00Z" } } });
+    renderApp({ route: "/cards/bus_1", cards: cardsState([card({ customer: guest, programs: [pointsProgram] })]) });
+    expect(await screen.findByText("200 points")).toBeTruthy();
+    expect(screen.getByText("1 point = 1 ₽ off your bill")).toBeTruthy();
+    expect(screen.getByText("“Капучино” is yours")).toBeTruthy();
+    expect(screen.getByText("Expire on March 8")).toBeTruthy();
+  });
+
+  it("shows when the stamps expire", async () => {
+    const guest = customer({ balanceExpiresAt: { prg_1: { stamps: "2027-03-08T10:00:00Z" } } });
+    renderApp({ route: "/cards/bus_1", cards: cardsState([card({ customer: guest })]), locale: "ru" });
+    expect(await screen.findByText("Сгорят 8 марта")).toBeTruthy();
   });
 });

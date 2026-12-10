@@ -24,10 +24,12 @@
         "x": { "type": "string" },
         "y": { "type": "string" },
         "series": { "type": "string" },
-        "fold": { "enum": ["weekday"], "description": "Fold the day buckets of `x` into days of the week (Monday first)." }
+        "fold": { "enum": ["weekday"], "description": "Fold the day buckets of `x` into days of the week (Monday first)." },
+        "format": { "enum": ["money"], "description": "`money`: the values are kopecks (minor units), shown in rubles." }
       }
     },
-    "requiresFeature": { "type": "string", "description": "Plan feature; without it the report is shown locked." }
+    "requiresFeature": { "type": "string", "description": "Plan feature; without it the report is shown locked." },
+    "mechanic": { "type": "string", "minLength": 1, "description": "Shown only while an active Program uses this mechanic (`program.mechanic`)." }
   },
   "if": { "type": "object", "properties": { "view": { "type": "object", "properties": { "type": { "const": "ratio" } } } } },
   "then": { "type": "object", "properties": { "denominator": true }, "required": ["denominator"] },

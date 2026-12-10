@@ -1,0 +1,18 @@
+{
+  "id": "points",
+  "title": { "ru": "Начисленные баллы", "en": "Points given" },
+  "description": { "ru": "По дням за 30 дней, с приветственными", "en": "Per day, last 30 days, welcome points included" },
+  "mechanic": "points",
+  "query": {
+    "dataset": "operations",
+    "measures": ["sum:amount"],
+    "dimensions": ["createdAt"],
+    "timeGrain": "day",
+    "filters": [
+      { "field": "kind", "op": "in", "value": ["accrual", "welcome"] },
+      { "field": "counter", "op": "eq", "value": "points" },
+      { "field": "createdAt", "op": "gte", "value": "-30d" }
+    ]
+  },
+  "view": { "type": "line", "x": "createdAt", "y": "sum:amount" }
+}

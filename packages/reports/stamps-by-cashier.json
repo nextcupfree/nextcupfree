@@ -2,6 +2,7 @@
   "id": "stamps-by-cashier",
   "title": { "ru": "Отметки по кассирам", "en": "Stamps by cashier" },
   "description": { "ru": "Начисленные отметки за 30 дней", "en": "Stamps given, last 30 days" },
+  "mechanic": "stamps",
   "query": {
     "dataset": "operations",
     "measures": ["sum:amount"],

@@ -41,7 +41,8 @@ export class Failure extends Error {
 export const unauthenticated = (message = "no session") => new Failure("UNAUTHENTICATED", message);
 export const forbidden = (message: string) => new Failure("FORBIDDEN", message);
 export const notFound = (what: string) => new Failure("NOT_FOUND", `${what} not found`);
-export const invalid = (field: string, message: string) => new Failure("VALIDATION_FAILED", message, { field });
+export const invalid = (field: string, message: string, details: Record<string, unknown> = {}) =>
+  new Failure("VALIDATION_FAILED", message, { field, ...details });
 export const quotaExceeded = (quota: string, limit: number) =>
   new Failure("QUOTA_EXCEEDED", `quota ${quota} exceeded`, { quota, limit });
 export const featureNotInPlan = (feature: string) =>

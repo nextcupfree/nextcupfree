@@ -12,6 +12,8 @@ export type StampsConfig = {
   maxPerDay?: number;
   /** "One Stamp per N hours" is N·60. */
   cooldownMinutes: number;
+  /** `null` — Stamps never expire. */
+  expireAfterDays: number | null;
 };
 
 export type StampsConfigField =
@@ -21,7 +23,8 @@ export type StampsConfigField =
   | "welcome"
   | "maxPerOperation"
   | "maxPerDay"
-  | "cooldownMinutes";
+  | "cooldownMinutes"
+  | "expireAfterDays";
 
 /** Defaults for a new Program: the docs/protocol.md example (one welcome Stamp, limits 3 per accrual and 5 per 24 hours). */
 export const defaultStampsConfig: StampsConfig = {
@@ -32,6 +35,7 @@ export const defaultStampsConfig: StampsConfig = {
   maxPerOperation: 3,
   maxPerDay: 5,
   cooldownMinutes: 0,
+  expireAfterDays: null,
 };
 
 function firstStampsReward(program: ProgramLike): RewardLike | undefined {
@@ -58,6 +62,7 @@ export function fromProgramConfig(program: ProgramLike): StampsConfig {
     welcome: counter.welcome ?? 0,
     carryOver: counter.carryOver ?? false,
     cooldownMinutes: counter.cooldownMinutes ?? 0,
+    expireAfterDays: counter.expireAfterDays ?? null,
   };
   if (counter.maxPerOperation !== undefined) config.maxPerOperation = counter.maxPerOperation;
   if (counter.maxPerDay !== undefined) config.maxPerDay = counter.maxPerDay;
@@ -69,7 +74,12 @@ export function fromProgramConfig(program: ProgramLike): StampsConfig {
  * else of `base` is kept: other counters, other rewards, unknown keys and attrs.
  */
 export function toProgramConfig(config: StampsConfig, base?: ProgramLike): ProgramLike {
-  const { maxPerOperation: _maxPerOperation, maxPerDay: _maxPerDay, ...baseCounter } = base?.counters[stampsCounter] ?? {};
+  const {
+    maxPerOperation: _maxPerOperation,
+    maxPerDay: _maxPerDay,
+    expireAfterDays: _expireAfterDays,
+    ...baseCounter
+  } = base?.counters[stampsCounter] ?? {};
   const counter: CounterConfigLike = {
     ...baseCounter,
     welcome: config.welcome,
@@ -78,6 +88,7 @@ export function toProgramConfig(config: StampsConfig, base?: ProgramLike): Progr
   };
   if (config.maxPerOperation !== undefined) counter.maxPerOperation = config.maxPerOperation;
   if (config.maxPerDay !== undefined) counter.maxPerDay = config.maxPerDay;
+  if (config.expireAfterDays !== null) counter.expireAfterDays = config.expireAfterDays;
 
   const baseRewards = base?.rewards ?? [];
   const edited = baseRewards.find((reward) => reward.counter === stampsCounter && reward.id === config.reward.id);
@@ -117,10 +128,13 @@ export function validateStampsConfig(config: StampsConfig): ConfigErrors {
   }
   if (config.maxPerDay !== undefined && !isPositiveInteger(config.maxPerDay)) errors.maxPerDay = "error.positiveInteger";
   if (!Number.isInteger(config.cooldownMinutes) || config.cooldownMinutes < 0) errors.cooldownMinutes = "error.nonNegative";
+  if (config.expireAfterDays !== null && !(Number.isInteger(config.expireAfterDays) && config.expireAfterDays >= 7 && config.expireAfterDays <= 730)) {
+    errors.expireAfterDays = "error.expireAfterDays";
+  }
   return errors;
 }
 
-const counterFields = new Set<StampsConfigField>(["welcome", "maxPerOperation", "maxPerDay", "cooldownMinutes"]);
+const counterFields = new Set<StampsConfigField>(["welcome", "maxPerOperation", "maxPerDay", "cooldownMinutes", "expireAfterDays"]);
 
 /** Editor field of a server `VALIDATION_FAILED` path; only the counter and the Reward this editor owns map. */
 export function stampsProtocolField(path: string, program: ProgramLike): StampsConfigField | undefined {

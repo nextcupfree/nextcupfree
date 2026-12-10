@@ -3,7 +3,7 @@ import { defineMessages } from "@nextcupfree/ui";
 export const installMessages = defineMessages({
   ru: {
     "install.title": "Установите приложение на экран «Домой»",
-    "install.why": "На iPhone уведомления работают только в установленном приложении. Ваши карты и отметки перейдут в него.",
+    "install.why": "На iPhone уведомления работают только в установленном приложении. Ваши карты и баланс перейдут в него.",
     "install.step1": "Нажмите «Поделиться» внизу экрана.",
     "install.step2": "Выберите «На экран „Домой“» и нажмите «Добавить».",
     "install.step3": "Откройте nextcupfree с экрана «Домой» и включите уведомления там.",
@@ -17,7 +17,7 @@ export const installMessages = defineMessages({
   },
   en: {
     "install.title": "Add the app to your Home Screen",
-    "install.why": "On iPhone, notifications work only in the installed app. Your cards and stamps move into it.",
+    "install.why": "On iPhone, notifications work only in the installed app. Your cards and balance move into it.",
     "install.step1": "Tap “Share” at the bottom of the screen.",
     "install.step2": "Choose “Add to Home Screen” and tap “Add”.",
     "install.step3": "Open nextcupfree from the Home Screen and turn on notifications there.",

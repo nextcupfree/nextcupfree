@@ -15,6 +15,7 @@ describe("fromProgramConfig", () => {
       maxPerOperation: 3,
       maxPerDay: 5,
       cooldownMinutes: 0,
+      expireAfterDays: null,
     });
   });
 
@@ -26,6 +27,7 @@ describe("fromProgramConfig", () => {
       welcome: 0,
       carryOver: false,
       cooldownMinutes: 0,
+      expireAfterDays: null,
     });
     expect("maxPerDay" in config).toBe(false);
   });
@@ -75,6 +77,16 @@ describe("toProgramConfig", () => {
   });
 });
 
+describe("expiry", () => {
+  it("reads, writes and removes expireAfterDays", () => {
+    const base: ProgramLike = { ...example, counters: { stamps: { ...example.counters["stamps"], expireAfterDays: 90 } } };
+    const config = fromProgramConfig(base);
+    expect(config.expireAfterDays).toBe(90);
+    expect(toProgramConfig(config, base)).toEqual(base);
+    expect(toProgramConfig({ ...config, expireAfterDays: null }, base).counters["stamps"]).toEqual(example.counters["stamps"]);
+  });
+});
+
 describe("validateStampsConfig", () => {
   const valid: StampsConfig = fromProgramConfig(example);
   const check = (patch: Partial<StampsConfig>) => validateStampsConfig({ ...valid, ...patch });
@@ -96,6 +108,8 @@ describe("validateStampsConfig", () => {
     [{ maxPerDay: 2.5 }, { maxPerDay: "error.positiveInteger" }],
     [{ cooldownMinutes: -60 }, { cooldownMinutes: "error.nonNegative" }],
     [{ cooldownMinutes: 90 }, {}],
+    [{ expireAfterDays: 6 }, { expireAfterDays: "error.expireAfterDays" }],
+    [{ expireAfterDays: 730 }, {}],
   ] as const)("%j → %j", (patch, errors) => {
     expect(check(patch as Partial<StampsConfig>)).toEqual(errors);
   });
@@ -131,6 +145,7 @@ describe("stampsProtocolField", () => {
   it("maps the stamps counter, the edited Reward and the Asset pack", () => {
     expect(stampsProtocolField("counters.stamps.welcome", program)).toBe("welcome");
     expect(stampsProtocolField("counters.stamps.cooldownMinutes", program)).toBe("cooldownMinutes");
+    expect(stampsProtocolField("counters.stamps.expireAfterDays", program)).toBe("expireAfterDays");
     expect(stampsProtocolField("rewards.1.cost", program)).toBe("reward.cost");
     expect(stampsProtocolField("rewards.1.attrs.public.title", program)).toBe("reward.title");
     expect(stampsProtocolField("assetPack", program)).toBe("assetPack");

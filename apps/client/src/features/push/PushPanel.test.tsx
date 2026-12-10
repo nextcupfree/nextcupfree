@@ -128,7 +128,7 @@ describe("PushPanel", () => {
     });
     renderWithProviders(<PushPanel card={ready} env={env(android)} />, { server, cards: cardsState([ready]) });
     await userEvent.click(screen.getByRole("switch"));
-    expect(screen.getByText("Without notifications you cannot get a reward. Your stamps stay.")).toBeTruthy();
+    expect(screen.getByText("Without notifications you cannot get a reward. Your balance stays.")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Unsubscribe" }));
     await waitFor(() => expect(server.find("DELETE /guest/consents/bus_1")).toHaveLength(1));
     await waitFor(() => expect(server.find("GET /guest/cards")).toHaveLength(1));

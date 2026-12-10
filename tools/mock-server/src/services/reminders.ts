@@ -6,8 +6,10 @@ import { deliveryTime, weekMs } from "../models/broadcast.ts";
 import { effectivePlan, hasFeature, quotaOf, remindersFeature } from "../models/plan.ts";
 import {
   balanceOccasions,
+  expiringOccasions,
+  expiringTexts,
+  freshDays,
   occasionKind,
-  occasionStage,
   type ReminderKind,
   type ReminderRule,
   reminderReward,
@@ -26,7 +28,16 @@ import { isPushReady } from "./views.ts";
 const log = logger("reminders");
 const tickMs = 1000;
 
-type Occasion = { programId: string; counter: string; kind: ReminderKind; at: number; afterDays: number };
+/** An occasion: its time `at` (part of its identity), due from `dueFrom`, stale from `staleFrom`. */
+type Occasion = { programId: string; counter: string; kind: ReminderKind; at: number; dueFrom: number; staleFrom: number };
+
+const dayMs = 86400_000;
+
+/** Due and stale times of an `afterDays` rule. */
+function window(at: number, afterDays: number): Pick<Occasion, "dueFrom" | "staleFrom"> {
+  const dueFrom = at + afterDays * dayMs;
+  return { dueFrom, staleFrom: dueFrom + freshDays * dayMs };
+}
 
 const ruleOf = (kind: ReminderKind) => kind.slice("reminder.".length) as ReminderRule;
 
@@ -41,13 +52,20 @@ function occasionsOf(app: App, customer: CustomerRec): Occasion[] {
   const programs = app.store.activePrograms(customer.businessId);
   const out: Occasion[] = [];
   for (const p of programs) {
-    for (const o of balanceOccasions(p, customer.balances[p.id] ?? {}, customer.balanceChangedAt[p.id] ?? {})) {
-      out.push({ programId: p.id, counter: o.counter, kind: `reminder.${o.kind}`, at: o.at, afterDays: o.afterDays });
+    const balances = customer.balances[p.id] ?? {};
+    const changedAt = customer.balanceChangedAt[p.id] ?? {};
+    for (const o of balanceOccasions(p, balances, changedAt)) {
+      out.push({ programId: p.id, counter: o.counter, kind: `reminder.${o.kind}`, at: o.at, ...window(o.at, o.afterDays) });
+    }
+    for (const o of expiringOccasions(p, balances, changedAt)) {
+      out.push({ programId: p.id, counter: o.counter, kind: "reminder.expiring", at: o.at, dueFrom: o.dueFrom, staleFrom: o.staleFrom });
     }
   }
   const days = winBackDays(programs);
   const winBack = programs.find((p) => p.reminders?.winBack?.afterDays === days);
-  if (days !== undefined && winBack) out.push({ programId: winBack.id, counter: "", kind: "reminder.winBack", at: customer.lastSeenAt, afterDays: days });
+  if (days !== undefined && winBack) {
+    out.push({ programId: winBack.id, counter: "", kind: "reminder.winBack", at: customer.lastSeenAt, ...window(customer.lastSeenAt, days) });
+  }
   return out;
 }
 
@@ -79,7 +97,7 @@ export function scanReminders(app: App): void {
     }
     if (!ok) continue;
     for (const o of occasionsOf(app, customer)) {
-      if (occasionStage(o.at, o.afterDays, now) !== "due") continue;
+      if (now < o.dueFrom || now >= o.staleFrom) continue;
       const key = keyOf(customer.id, o);
       if (app.store.reminders.has(key)) continue;
       const hold = holdOf(app, customer, now);
@@ -112,7 +130,13 @@ function stillValid(app: App, r: ReminderRec, customer: CustomerRec, program: Pr
   }
   if (!program?.active || !program.reminders?.[ruleOf(r.kind)]) return false;
   const balance = customer.balances[program.id]?.[r.counter] ?? 0;
-  return customer.balanceChangedAt[program.id]?.[r.counter] === r.occasionAt && occasionKind(program.rewards, r.counter, balance) === ruleOf(r.kind);
+  const changedAt = customer.balanceChangedAt[program.id]?.[r.counter];
+  if (changedAt !== r.occasionAt) return false;
+  if (r.kind === "reminder.expiring") {
+    const at = expiringOccasions(program, { [r.counter]: balance }, { [r.counter]: changedAt })[0];
+    return at !== undefined && app.clock.now() < at.staleFrom;
+  }
+  return occasionKind(program.rewards, r.counter, balance) === ruleOf(r.kind);
 }
 
 function dispatch(app: App, r: ReminderRec): void {
@@ -130,6 +154,14 @@ function dispatch(app: App, r: ReminderRec): void {
   }
   const rule = ruleOf(r.kind);
   const business = app.store.businesses.get(r.businessId);
+  if (rule === "expiring") {
+    const balance = customer.balances[r.programId]?.[r.counter] ?? 0;
+    const expiry = program && expiringOccasions(program, { [r.counter]: balance }, { [r.counter]: r.occasionAt })[0];
+    const { title, body } = expiringTexts("ru", business?.name ?? "", balance, expiry?.staleFrom ?? 0, timeZoneOf(app, customer.id));
+    recordNotification(app, customer.id, { kind: r.kind, title, body, businessId: r.businessId }, { businessId: r.businessId });
+    r.state = "dispatched";
+    return;
+  }
   let rewardTitle: string | undefined;
   if (rule !== "winBack" && program) {
     const reward = reminderReward(program.rewards, r.counter, customer.balances[program.id]?.[r.counter] ?? 0, rule);

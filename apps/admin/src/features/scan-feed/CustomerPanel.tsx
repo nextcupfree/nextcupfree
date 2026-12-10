@@ -1,10 +1,11 @@
 import { resolveMechanic } from "@nextcupfree/mechanics";
 import { Button, Card, GuestMarker, Stack, useT } from "@nextcupfree/ui";
-import type { Dispatch } from "react";
-import { AccrualButtons } from "../accrual/index.ts";
+import { useState, type Dispatch } from "react";
+import { AccrualButtons, ReceiptAccrualForm } from "../accrual/index.ts";
 import { AdjustmentForm } from "../adjustment/index.ts";
 import { useIsOwner } from "../../app/session.tsx";
 import { RedemptionBlock } from "../redemption/index.ts";
+import { mainCounter } from "../../shared/programs.ts";
 import type { Customer, ProgramEntity, Redemption, Register } from "../../shared/types.ts";
 import { withBalance } from "./customer-update.ts";
 import type { FeedAction } from "./feed-store.ts";
@@ -24,6 +25,8 @@ export type CustomerPanelProps = {
 export function CustomerPanel({ customer, register, programs, redemptions, dispatch, onClose }: CustomerPanelProps) {
   const t = useT(scanFeedMessages);
   const owner = useIsOwner();
+  // The paid part of a bill after a points discount, per Program; `n` remounts the bill form with it.
+  const [rest, setRest] = useState<Record<string, { receiptAmount: number; n: number }>>({});
   return (
     <Card className="ncf-customer-panel" aria-label={t("panel.title", { marker: customer.marker })} role="region">
       <Stack gap={3}>
@@ -36,21 +39,32 @@ export function CustomerPanel({ customer, register, programs, redemptions, dispa
         <span className={customer.pushReady ? "ncf-customer-panel__push" : "ncf-muted"}>{customer.pushReady ? t("panel.pushReady") : t("panel.noPush")}</span>
         {programs.map((program) => {
           const { AdminView } = resolveMechanic(program.mechanic);
+          const counter = mainCounter(program);
+          const onAccrued = (accrued: string, balance: number) => dispatch({ type: "customer", customer: withBalance(customer, program.id, accrued, balance) });
+          const prefill = rest[program.id];
           return (
             <Stack key={program.id} gap={2}>
-              <AdminView program={program} balances={customer.balances[program.id] ?? {}} />
-              <AccrualButtons
-                customer={customer}
-                program={program}
-                registerId={register.id}
-                onAccrued={(counter, balance) => dispatch({ type: "customer", customer: withBalance(customer, program.id, counter, balance) })}
-              />
+              <AdminView program={program} balances={customer.balances[program.id] ?? {}} balanceExpiresAt={customer.balanceExpiresAt?.[program.id]} />
+              {counter && program.counters[counter]?.earn ? (
+                <ReceiptAccrualForm
+                  key={prefill?.n ?? 0}
+                  customer={customer}
+                  program={program}
+                  counter={counter}
+                  registerId={register.id}
+                  initialReceipt={prefill?.receiptAmount}
+                  onAccrued={onAccrued}
+                />
+              ) : (
+                <AccrualButtons customer={customer} program={program} registerId={register.id} onAccrued={onAccrued} />
+              )}
               <RedemptionBlock
                 customer={customer}
                 program={program}
                 registerId={register.id}
                 redemption={redemptions[program.id]}
                 onRedemption={(redemption) => dispatch({ type: "redemption", redemption })}
+                onAccrueRest={(receiptAmount) => setRest({ ...rest, [program.id]: { receiptAmount, n: (prefill?.n ?? 0) + 1 } })}
               />
             </Stack>
           );

@@ -314,6 +314,56 @@ describe("representative documents", () => {
     expect(payment({ ...pending, status: "refunded" })).toBe(false);
   });
 
+  it("validates the points program example of docs/protocol.md against ProgramConfig", () => {
+    const validate = componentValidator("ProgramConfig");
+    const example = jsonBlockAfter("### Пример программы с баллами");
+    expect(validate(example), JSON.stringify(validate.errors)).toBe(true);
+    expect(example).toMatchObject({
+      counters: { points: { carryOver: true, earn: { basisPoints: 500 }, spend: { maxPercent: 30 }, expireAfterDays: 180 } },
+      reminders: { expiring: { beforeDays: 7 } },
+    });
+    const bad = (counter: object) => ({ mechanic: "points", counters: { points: { carryOver: true, ...counter } }, rewards: [] });
+    expect(validate(bad({ earn: { basisPoints: 0 } }))).toBe(false);
+    expect(validate(bad({ earn: { basisPoints: 10001 } }))).toBe(false);
+    expect(validate(bad({ spend: { maxPercent: 101 } }))).toBe(false);
+    expect(validate(bad({ expireAfterDays: 6 }))).toBe(false);
+    expect(validate(bad({ expireAfterDays: 731 }))).toBe(false);
+    expect(validate({ ...bad({}), reminders: { expiring: { beforeDays: 31 } } })).toBe(false);
+  });
+
+  it("accrues by units or by receipt amount and records the receipt", () => {
+    const input = componentValidator("AccrualCreateInput");
+    const base = { customerId: "cus_1", programId: "prg_1", counter: "points" };
+    expect(input({ ...base, amount: 3 }), JSON.stringify(input.errors)).toBe(true);
+    expect(input({ ...base, receiptAmount: 50000 }), JSON.stringify(input.errors)).toBe(true);
+    expect(input({ ...base, receiptAmount: 100000001 })).toBe(false);
+    const operation = componentValidator("Operation");
+    const op = { id: "op_1", customerId: "cus_1", programId: "prg_1", counter: "points", kind: "accrual", amount: 25, receiptAmount: 50000, createdAt: "2026-12-10T10:00:00Z" };
+    expect(operation(op), JSON.stringify(operation.errors)).toBe(true);
+    expect(operation({ ...op, kind: "expiry", amount: -25 }), JSON.stringify(operation.errors)).toBe(true);
+  });
+
+  it("requests a Reward or a Points discount and tells them apart by kind", () => {
+    const input = componentValidator("RedemptionRequestInput");
+    expect(input({ customerId: "cus_1", programId: "prg_1", rewardId: "free-coffee" }), JSON.stringify(input.errors)).toBe(true);
+    expect(input({ customerId: "cus_1", programId: "prg_1", counter: "points", amount: 240, receiptAmount: 80000 }), JSON.stringify(input.errors)).toBe(true);
+    expect(input({ customerId: "cus_1", programId: "prg_1", other: 1 })).toBe(false);
+    const redemption = componentValidator("Redemption");
+    const discount = { id: "red_1", customerId: "cus_1", programId: "prg_1", kind: "discount", counter: "points", cost: 240, receiptAmount: 80000, status: "pending", requestedAt: "2026-12-10T10:00:00Z", expiresAt: "2026-12-10T10:05:00Z" };
+    expect(redemption(discount), JSON.stringify(redemption.errors)).toBe(true);
+    const { kind: _kind, ...withoutKind } = discount;
+    expect(redemption(withoutKind)).toBe(false);
+  });
+
+  it("tells when balances expire and knows the expiring Reminder", () => {
+    const customer = componentValidator("Customer");
+    const c = { id: "cus_1", marker: "🦊 47", pushReady: true, balances: { prg_1: { points: 40 } }, balanceExpiresAt: { prg_1: { points: "2027-06-08T10:00:00Z" } } };
+    expect(customer(c), JSON.stringify(customer.errors)).toBe(true);
+    const payload = deref(spec.components.schemas["NotificationPayload"] as Schema & { $ref?: string });
+    const kinds = (payload["properties"] as Record<string, Schema>)["kind"]?.["enum"];
+    expect(kinds).toContain("reminder.expiring");
+  });
+
   it("validates the report definition example against report-definition.schema.json", () => {
     const validate = schemaValidator("report-definition.schema.json");
     const definition = jsonBlockAfter("Описание отчёта во фронтенде") as Record<string, unknown>;

@@ -1,11 +1,14 @@
 // Program config invariants (docs/protocol.md, "Лимиты программы").
 import { invalid as invalidField } from "../platform/errors.ts";
 import type { S } from "../store/store.ts";
-import { validateReminders } from "./reminder.ts";
+import { validateExpiring, validateReminders } from "./reminder.ts";
 
 type Config = Pick<S["ProgramConfig"], "counters" | "rewards" | "reminders">;
 
-/** Checks rewards reference counters, reward ids are unique, `welcome` < cheapest reward and Reminder ranges. */
+/**
+ * Checks rewards reference counters, reward ids are unique, `welcome` < cheapest reward, `earn`
+ * and `spend` come with `carryOver`, and the Reminder rules (`expiring` needs an expiring counter).
+ */
 export function validateProgramConfig(config: Config, prefix = ""): void {
   validateReminders(config.reminders, prefix);
   const invalid = (field: string, message: string) => invalidField(`${prefix}${field}`, message);
@@ -23,6 +26,13 @@ export function validateProgramConfig(config: Config, prefix = ""): void {
       throw invalid(`counters.${name}.welcome`, `welcome must be less than the cheapest reward (${cheapest})`);
     }
   }
+  for (const [name, counter] of Object.entries(config.counters)) {
+    if ((counter.earn || counter.spend) && counter.carryOver !== true) {
+      throw invalid(`counters.${name}.carryOver`, "earn and spend need carryOver: true");
+    }
+  }
+  const expiring = Object.values(config.counters).flatMap((c) => (c.expireAfterDays === undefined ? [] : [c.expireAfterDays]));
+  validateExpiring(config.reminders, expiring, prefix);
 }
 
 export function cheapestReward(rewards: S["Reward"][], counter: string): number | undefined {

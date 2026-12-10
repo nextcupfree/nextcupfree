@@ -3,9 +3,10 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { Session } from "../../shared/types.ts";
-import { docsProgram, errorBody, fakeServer, location, ownerSession, renderApp, sessionWithFeatures, type Handler } from "../../test-utils.tsx";
+import { docsProgram, errorBody, fakeServer, location, ownerSession, pointsProgram, renderApp, sessionWithFeatures, type Handler } from "../../test-utils.tsx";
 
 const stamps = resolveMechanic("stamps");
+const points = resolveMechanic("points");
 const locations = [location(), location({ id: "loc_2", name: "Мира, 5" })];
 
 function programServer(extra: Record<string, Handler> = {}) {
@@ -42,6 +43,57 @@ describe("ProgramsPage", () => {
     expect(await screen.findByRole("link", { name: /Бесплатный кофе.*Active · All locations/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Чай.*Off · 1 location/ })).toBeTruthy();
     expect(screen.getByText("🔒 Plan limit: 1 active")).toBeTruthy();
+  });
+
+  it("asks for the mechanic of a new Program", async () => {
+    renderApp({ route: "/programs", session: ownerSession(), server: fakeServer({ "GET /entities/program": () => ({ body: { items: [] } }) }) });
+    await userEvent.click(await screen.findByRole("button", { name: "New program" }));
+    expect(screen.getByRole("link", { name: /Stamps/ }).getAttribute("href")).toBe("/programs/new?mechanic=stamps");
+    expect(screen.getByRole("link", { name: /Points and cashback/ }).getAttribute("href")).toBe("/programs/new?mechanic=points");
+  });
+});
+
+describe("ProgramEditorPage: points", () => {
+  async function openNewPoints(server: ReturnType<typeof programServer>, session: Session = ownerSession()) {
+    renderApp({ route: "/programs/new?mechanic=points", session, server });
+    await screen.findByRole("form", { name: "New program" });
+  }
+
+  it("creates a points Program with cashback, discount and expiry", async () => {
+    const server = programServer({ "POST /entities/program": () => created, "GET /entities/program/prg_9": () => ({ body: pointsProgram({ id: "prg_9" }) }) });
+    await openNewPoints(server);
+    expect(screen.queryByText("After the reward the card starts over.")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Expiry, days without visits"), "90");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.find("POST /entities/program")).toHaveLength(1));
+    expect(server.find("POST /entities/program")[0]?.body).toEqual({ ...points.toProgramConfig({ ...points.defaultConfig, expireAfterDays: 90 }), active: true });
+  });
+
+  it("keeps the mechanic when editing a points Program", async () => {
+    const program = pointsProgram();
+    const server = programServer({
+      "GET /entities/program/prg_1": () => ({ body: program }),
+      "PATCH /entities/program/prg_1": ({ body }) => ({ body: { ...program, ...(body as object) } }),
+    });
+    renderApp({ route: "/programs/prg_1", session: ownerSession(), server });
+    await screen.findByRole("form", { name: "Program" });
+    expect((screen.getByLabelText("Reward 1") as HTMLInputElement).value).toBe("Капучино");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved.");
+    expect(server.find("PATCH /entities/program/prg_1")[0]?.body).toMatchObject({ mechanic: "points", counters: program.counters, rewards: program.rewards });
+  });
+
+  it("offers the reminders of the mechanic and the expiring one only with an expiry", async () => {
+    const server = programServer({ "POST /entities/program": () => created, "GET /entities/program/prg_9": () => ({ body: pointsProgram({ id: "prg_9" }) }) });
+    await openNewPoints(server, withReminders);
+    expect(screen.queryByRole("switch", { name: "One stamp left" })).toBeNull();
+    expect(screen.getByRole("switch", { name: "Reward is waiting" })).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "Expiring soon" })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Expiry, days without visits"), "90");
+    await userEvent.click(screen.getByRole("switch", { name: "Expiring soon" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.find("POST /entities/program")).toHaveLength(1));
+    expect(server.find("POST /entities/program")[0]?.body).toMatchObject({ reminders: { expiring: { beforeDays: 3 } } });
   });
 });
 

@@ -2,7 +2,9 @@ import { defineMessages } from "@nextcupfree/ui";
 
 export const redemptionMessages = defineMessages({
   ru: {
-    "redemption.pending": "Мы отправили уведомление. Нажмите на него, чтобы подтвердить списание {cost} отметок на «{reward}».",
+    "redemption.pending": "Мы отправили уведомление. Нажмите на него, чтобы подтвердить списание на «{reward}»: {units}.",
+    "redemption.pendingDiscount": "Мы отправили уведомление. Нажмите на него, чтобы подтвердить скидку {discount} ₽ баллами на чек {receipt}.",
+    "redemption.confirmedDiscount": "Скидка подтверждена: {discount} ₽ баллами на чек {receipt}. Покажите экран кассиру.",
     "redemption.timeLeft": "Осталось {time}",
     "redemption.notArrived": "Не пришло?",
     "redemption.resend": "Отправить снова",
@@ -19,7 +21,9 @@ export const redemptionMessages = defineMessages({
     "redemption.rewardFallback": "награду",
   },
   en: {
-    "redemption.pending": "We sent you a notification. Tap it to confirm redeeming {cost} stamps for “{reward}”.",
+    "redemption.pending": "We sent you a notification. Tap it to confirm redeeming {units} for “{reward}”.",
+    "redemption.pendingDiscount": "We sent you a notification. Tap it to confirm {discount} ₽ off a {receipt} bill with points.",
+    "redemption.confirmedDiscount": "Discount confirmed: {discount} ₽ off a {receipt} bill with points. Show this screen to the cashier.",
     "redemption.timeLeft": "{time} left",
     "redemption.notArrived": "Didn't get it?",
     "redemption.resend": "Send again",

@@ -2,6 +2,7 @@
   "id": "stamps",
   "title": { "ru": "Выданные отметки", "en": "Stamps given" },
   "description": { "ru": "По дням за 30 дней, с приветственными", "en": "Per day, last 30 days, welcome Stamps included" },
+  "mechanic": "stamps",
   "query": {
     "dataset": "operations",
     "measures": ["sum:amount"],

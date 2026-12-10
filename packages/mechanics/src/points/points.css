@@ -1,0 +1,119 @@
+.ncf-points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-4);
+}
+
+.ncf-points__balance {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ncf-space-1);
+  padding: var(--ncf-space-5) var(--ncf-space-4);
+  border-radius: var(--ncf-radius-l);
+  background: var(--ncf-color-surface-alt);
+  text-align: center;
+}
+
+.ncf-points__balance p {
+  margin: 0;
+}
+
+.ncf-points__amount {
+  font-size: var(--ncf-font-size-xl);
+  font-weight: 700;
+}
+
+.ncf-points__rate,
+.ncf-expiry {
+  margin: 0;
+  color: var(--ncf-color-text-muted);
+}
+
+.ncf-points__showcase {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ncf-points__reward {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-1);
+}
+
+.ncf-points__reward p {
+  margin: 0;
+}
+
+.ncf-points__reward--reached p {
+  font-weight: 700;
+  color: var(--ncf-color-success);
+}
+
+.ncf-points__bar,
+.ncf-points-admin__bar {
+  width: 100%;
+  height: 8px;
+}
+
+.ncf-points-admin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-2);
+}
+
+.ncf-points-admin__count {
+  font-size: var(--ncf-font-size-l);
+  font-weight: 700;
+}
+
+.ncf-points-admin__badge {
+  font-weight: 600;
+  color: var(--ncf-color-success);
+}
+
+.ncf-points-editor__rewards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-3);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.ncf-points-editor__legend {
+  margin-bottom: var(--ncf-space-1);
+  padding: 0;
+  font-weight: 600;
+}
+
+.ncf-points-editor__hint,
+.ncf-points-editor__error {
+  margin: 0;
+  font-size: var(--ncf-font-size-s);
+}
+
+.ncf-points-editor__hint {
+  color: var(--ncf-color-text-muted);
+}
+
+.ncf-points-editor__error {
+  color: var(--ncf-color-danger);
+}
+
+.ncf-points-editor__reward {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: var(--ncf-space-3);
+  align-items: end;
+}
+
+@media (max-width: 480px) {
+  .ncf-points-editor__reward {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

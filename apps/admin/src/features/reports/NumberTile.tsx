@@ -2,9 +2,10 @@
 import { useFormatters, useLocale, useT } from "@nextcupfree/ui";
 import { reportsMessages } from "./messages.ts";
 
-export function NumberTile({ value }: { value: number | null }) {
+/** `format` overrides the plain number (e.g. kopecks shown in rubles). */
+export function NumberTile({ value, format }: { value: number | null; format?: ((value: number) => string) | undefined }) {
   const { formatNumber } = useFormatters();
-  return <p className="ncf-report__number">{value === null ? "—" : formatNumber(value)}</p>;
+  return <p className="ncf-report__number">{value === null ? "—" : (format ?? formatNumber)(value)}</p>;
 }
 
 export function RatioTile({ value, numerator, denominator }: { value: number | null; numerator: number | null; denominator: number | null }) {

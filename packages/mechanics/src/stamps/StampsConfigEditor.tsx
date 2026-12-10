@@ -79,6 +79,13 @@ export function StampsConfigEditor({ value, onChange, errors }: ConfigEditorProp
         integer={false}
         onChange={(hours) => update({ cooldownMinutes: hoursToMinutes(hours ?? 0) })}
       />
+      <NumberField
+        label={t("editor.expireAfterDays")}
+        hint={t("editor.stampsExpireHint")}
+        error={error("expireAfterDays")}
+        value={value.expireAfterDays ?? undefined}
+        onChange={(days) => update({ expireAfterDays: days ?? null })}
+      />
       <fieldset className="ncf-stamps-editor__packs" aria-invalid={errors.assetPack ? true : undefined}>
         <legend className="ncf-stamps-editor__legend">{t("editor.assetPack")}</legend>
         <div className="ncf-stamps-editor__pack-list">

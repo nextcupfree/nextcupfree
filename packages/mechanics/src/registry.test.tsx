@@ -11,9 +11,9 @@ afterEach(() => {
 describe("resolveMechanic", () => {
   it("returns the fallback for an unknown type and warns", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(resolveMechanic("points")).toBe(fallbackMechanic);
+    expect(resolveMechanic("visits")).toBe(fallbackMechanic);
     expect(resolveMechanic("toString")).toBe(fallbackMechanic);
-    expect(warn).toHaveBeenCalledWith("[mechanics] unknown mechanic", { type: "points" });
+    expect(warn).toHaveBeenCalledWith("[mechanics] unknown mechanic", { type: "visits" });
   });
 });
 
@@ -45,5 +45,14 @@ describe("registry", () => {
     const { stamps } = await import("./index.ts");
     expect(resolveMechanic("stamps")).toBe(stamps);
     expect(stamps.validateConfig(stamps.defaultConfig)).toEqual({ "reward.title": "error.required" });
+  });
+
+  it("resolves the points mechanic with its units and reminder kinds", async () => {
+    const { points, stamps } = await import("./index.ts");
+    expect(resolveMechanic("points")).toBe(points);
+    expect(points.validateConfig(points.defaultConfig)).toEqual({});
+    expect(points.reminderKinds).toEqual(["rewardWaiting", "winBack", "expiring"]);
+    expect(stamps.reminderKinds).toEqual(["almostThere", "rewardWaiting", "winBack", "expiring"]);
+    expect(points.unitsKey).toBe("units.points");
   });
 });

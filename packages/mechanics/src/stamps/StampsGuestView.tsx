@@ -1,6 +1,7 @@
 import { resolveAssetPack } from "@nextcupfree/assets";
 import { useT } from "@nextcupfree/ui";
 import type { CSSProperties } from "react";
+import { ExpiryLine } from "../ExpiryLine.tsx";
 import { FallbackView } from "../fallback/FallbackViews.tsx";
 import { mechanicsMessages } from "../messages.ts";
 import type { ViewProps } from "../types.ts";
@@ -57,6 +58,7 @@ export function StampsGuestView(props: ViewProps) {
           <p className="ncf-stamps__next">{t("stamps.toReward", { count: card.next.missing, reward: title(card.next.reward) })}</p>
         ) : null}
         {card.extra > 0 ? <p className="ncf-stamps__extra">{t("stamps.extra", { count: card.extra })}</p> : null}
+        <ExpiryLine expiresAt={props.balanceExpiresAt?.[stampsCounter]} />
       </div>
     </div>
   );

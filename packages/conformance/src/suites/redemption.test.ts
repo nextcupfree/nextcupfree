@@ -53,7 +53,7 @@ describe("redemption", () => {
       try {
         await settle();
         const { redemption } = await requestFor(cid, w.cashierA, reg);
-        expect(redemption).toMatchObject({ status: "pending", customerId: cid, rewardId: "free-coffee", cost: 6, counter: "stamps", registerId: reg });
+        expect(redemption).toMatchObject({ status: "pending", kind: "reward", customerId: cid, rewardId: "free-coffee", cost: 6, counter: "stamps", registerId: reg });
         expect(Date.parse(redemption.expiresAt) - Date.parse(redemption.requestedAt)).toBe(5 * 60 * 1000);
         await register.waitFor(ofType("redemption.requested"));
         await guestStream.waitFor(ofType("redemption.requested"));

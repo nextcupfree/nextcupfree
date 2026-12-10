@@ -78,7 +78,13 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
         {programs
           .filter((program) => program.active)
           .map((program) => (
-            <ProgramCard key={program.id} program={program} balances={customer.balances[program.id] ?? {}} branding={branding} />
+            <ProgramCard
+              key={program.id}
+              program={program}
+              balances={customer.balances[program.id] ?? {}}
+              balanceExpiresAt={customer.balanceExpiresAt?.[program.id]}
+              branding={branding}
+            />
           ))}
 
         {customer.pushReady ? null : <Notice tone="info">{t("card.pushHint")}</Notice>}
@@ -105,7 +111,14 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
  * One program with the business's pack. A custom image that fails to load
  * (React propagates the image's error event) falls back to the built-in one of its slot.
  */
-function ProgramCard({ program, balances, branding }: { program: Program; balances: Record<string, number>; branding: Branding }) {
+type ProgramCardProps = {
+  program: Program;
+  balances: Record<string, number>;
+  balanceExpiresAt: Record<string, string> | undefined;
+  branding: Branding;
+};
+
+function ProgramCard({ program, balances, balanceExpiresAt, branding }: ProgramCardProps) {
   const { GuestView } = resolveMechanic(program.mechanic);
   const [failed, setFailed] = useState<ReadonlySet<ImageSlot>>(() => new Set());
   const pack = branding.packFor(program, failed);
@@ -123,7 +136,7 @@ function ProgramCard({ program, balances, branding }: { program: Program; balanc
   return (
     <Card padding="l">
       <div onError={onError}>
-        <GuestView program={program} balances={balances} assetPack={pack} />
+        <GuestView program={program} balances={balances} balanceExpiresAt={balanceExpiresAt} assetPack={pack} />
       </div>
     </Card>
   );
