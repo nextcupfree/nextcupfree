@@ -7,6 +7,7 @@ import { lazyPolicyPage, lazySettingsPage } from "../features/privacy/index.ts";
 import { lazyRecoverPage } from "../features/recovery/index.ts";
 import { ConfirmPage } from "../features/redemption/index.ts";
 import { ScanPage } from "../features/scan/index.ts";
+import { lazySocialCallbackPage } from "../features/social/index.ts";
 import { Spinner } from "@nextcupfree/ui";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Layout } from "./Layout.tsx";
@@ -14,7 +15,7 @@ import { NotFound } from "./NotFound.tsx";
 
 /**
  * All guest routes. Pages come from the slices' public `index.ts` only.
- * The scanner, recovery, Card import claim, settings and policy pages are split out of the main bundle (`lazy`).
+ * The scanner, recovery, social sign-in callback, Card import claim, settings and policy pages are split out of the main bundle (`lazy`).
  */
 export const routes: RouteObject[] = [
   {
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
       { path: "redemptions/:redemptionId", element: <ConfirmPage /> },
       { path: "recover", lazy: lazyRecoverPage },
       { path: "claim", lazy: lazyClaimPage },
+      { path: "social/:provider", lazy: lazySocialCallbackPage },
       { path: "settings", lazy: lazySettingsPage },
       { path: "privacy", lazy: lazyPolicyPage },
       { path: "*", element: <NotFound /> },

@@ -1,8 +1,10 @@
 import type { Schemas } from "@nextcupfree/sdk";
-import { Button, Card, Notice, Spinner, Stack, TextField, useT } from "@nextcupfree/ui";
+import { Button, Card, Notice, SocialButtons, Spinner, Stack, TextField, useLocale, useT } from "@nextcupfree/ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
+import { useMeta } from "../../app/meta-context.tsx";
 import { useSdk } from "../../app/sdk-context.tsx";
+import { providerName, RestoreWithAccount, socialMessages, useStartSocial } from "../social/index.ts";
 import { useCardsActions } from "../../shared/cards-store.tsx";
 import { describeError, isNoGuest } from "../../shared/errors.ts";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
@@ -54,14 +56,64 @@ export function RecoverySection() {
   );
 }
 
-function Methods({ recovery }: { recovery: Recovery }) {
+function Methods({ recovery, onChange }: { recovery: Recovery; onChange: () => void }) {
   const t = useT(recoveryMessages);
-  if (!recovery.email && recovery.passkeys.length === 0) return <p>{t("recovery.none")}</p>;
+  if (!recovery.email && recovery.passkeys.length === 0 && recovery.social.length === 0) return <p>{t("recovery.none")}</p>;
   return (
     <ul className="ncf-recovery__methods">
       {recovery.passkeys.length > 0 ? <li>{t("recovery.passkeyCount", { count: recovery.passkeys.length })}</li> : null}
       {recovery.email ? <li>{t("recovery.email", { email: recovery.email })}</li> : null}
+      {recovery.social.map((identity) => (
+        <LinkedAccount key={identity.provider} provider={identity.provider} onChange={onChange} />
+      ))}
     </ul>
+  );
+}
+
+/** A linked account with «Отвязать». */
+function LinkedAccount({ provider, onChange }: { provider: string; onChange: () => void }) {
+  const t = useT(socialMessages);
+  const { locale } = useLocale();
+  const sdk = useSdk();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const unlink = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await sdk.guest.recovery.social.unlink(provider);
+      onChange();
+    } catch (cause) {
+      setError(cause);
+      setBusy(false);
+    }
+  };
+  return (
+    <li>
+      <Stack direction="row" gap={2} align="center">
+        <span>{t("social.linked", { provider: providerName(provider, locale) })}</span>
+        <Button variant="ghost" loading={busy} onClick={() => void unlink()}>
+          {t("social.unlink")}
+        </Button>
+      </Stack>
+      {error ? <ErrorNotice error={error} /> : null}
+    </li>
+  );
+}
+
+/** Buttons of the enabled providers this guest has not linked yet. */
+function LinkMore({ recovery }: { recovery: Recovery }) {
+  const t = useT(socialMessages);
+  const linked = new Set(recovery.social.map((identity) => identity.provider));
+  const providers = (useMeta().meta?.socialProviders ?? []).filter((provider) => !linked.has(provider));
+  const { busy, error, start } = useStartSocial("/settings");
+  if (providers.length === 0) return null;
+  return (
+    <Stack gap={2} align="stretch">
+      <p className="ncf-muted">{t("social.title")}</p>
+      <SocialButtons providers={providers} label={t("social.title")} busy={busy} onSelect={start} />
+      {error ? <ErrorNotice error={error} /> : null}
+    </Stack>
   );
 }
 
@@ -90,7 +142,7 @@ function SaveCards({ recovery, onChange }: { recovery: Recovery; onChange: () =>
   return (
     <Card>
       <Stack gap={3} align="start">
-        <Methods recovery={recovery} />
+        <Methods recovery={recovery} onChange={onChange} />
         {passkeysSupported() ? (
           <Button loading={busy} onClick={() => void addPasskey()}>
             {t("recovery.addPasskey")}
@@ -101,6 +153,7 @@ function SaveCards({ recovery, onChange }: { recovery: Recovery; onChange: () =>
         {done ? <Notice tone="success">{t("recovery.passkeyAdded")}</Notice> : null}
         {error ? <ErrorNotice error={error} /> : null}
         {recovery.email ? null : <EmailForm submitLabel={t("recovery.linkEmail")} />}
+        <LinkMore recovery={recovery} />
       </Stack>
     </Card>
   );
@@ -140,6 +193,7 @@ function RestoreCards() {
         ) : null}
         {error ? <ErrorNotice error={error} /> : null}
         <EmailForm submitLabel={t("recovery.restoreEmail")} />
+        <RestoreWithAccount />
       </Stack>
     </Card>
   );

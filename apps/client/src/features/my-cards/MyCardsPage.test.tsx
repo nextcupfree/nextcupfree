@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { card, customer, errorBody, fakeServer, renderApp } from "../../test-utils.tsx";
+import { card, customer, errorBody, fakeServer, meta, renderApp } from "../../test-utils.tsx";
 
 const older = card({ customer: customer({ id: "cus_1", lastSeenAt: "2026-12-01T10:00:00Z" }) });
 const newer = card({
@@ -19,7 +19,7 @@ describe("MyCardsPage", () => {
   it("lists cards, most recently seen first", async () => {
     const server = fakeServer({
       "GET /guest/cards": () => ({ body: { cards: [older, newer] } }),
-      "GET /guest/recovery": () => ({ body: { passkeys: [{ id: "pk_1", createdAt: "2026-12-01T10:00:00Z" }] } }),
+      "GET /guest/recovery": () => ({ body: { passkeys: [{ id: "pk_1", createdAt: "2026-12-01T10:00:00Z" }], social: [] } }),
     });
     renderApp({ route: "/", server });
     const items = await screen.findAllByRole("listitem");
@@ -29,10 +29,28 @@ describe("MyCardsPage", () => {
     expect(within(items[1] as HTMLElement).getByRole("link").getAttribute("href")).toBe("/cards/bus_1");
   });
 
+  it("offers restoring through a linked account without cards", async () => {
+    const server = fakeServer({ "GET /meta": () => ({ body: { ...meta, socialProviders: ["telegram"] } }) });
+    renderApp({ route: "/", server });
+    expect(await screen.findByRole("group", { name: "Restore cards with" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Telegram" })).toBeTruthy();
+  });
+
+  it("does not nudge when an account is linked", async () => {
+    const server = fakeServer({
+      "GET /guest/cards": () => ({ body: { cards: [older] } }),
+      "GET /guest/recovery": () => ({ body: { passkeys: [], social: [{ provider: "vk", linkedAt: "2026-12-01T10:00:00Z" }] } }),
+    });
+    renderApp({ route: "/", server });
+    await screen.findByText("Кофейня A");
+    await waitFor(() => expect(server.find("GET /guest/recovery")).toHaveLength(1));
+    expect(screen.queryByRole("link", { name: "Save my cards" })).toBeNull();
+  });
+
   it("suggests saving cards when there are Stamps and no recovery method", async () => {
     const server = fakeServer({
       "GET /guest/cards": () => ({ body: { cards: [older] } }),
-      "GET /guest/recovery": () => ({ body: { passkeys: [] } }),
+      "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }),
     });
     renderApp({ route: "/", server });
     expect(await screen.findByRole("link", { name: "Save my cards" })).toBeTruthy();

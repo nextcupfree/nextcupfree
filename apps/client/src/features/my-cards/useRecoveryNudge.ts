@@ -1,4 +1,4 @@
-// Whether to suggest linking a passkey or email: the guest has Stamps and no recovery method.
+// Whether to suggest saving the cards: the guest has a balance and no recovery method (passkey, email or linked account).
 import { useEffect, useState } from "react";
 import { useSdk } from "../../app/sdk-context.tsx";
 import type { GuestCard } from "../../shared/types.ts";
@@ -20,7 +20,7 @@ export function useRecoveryNudge(cards: readonly GuestCard[]): boolean {
     let active = true;
     sdk.guest.recovery.get().then(
       (recovery) => {
-        if (active) setNudge(recovery.email === undefined && recovery.passkeys.length === 0);
+        if (active) setNudge(recovery.email === undefined && recovery.passkeys.length === 0 && recovery.social.length === 0);
       },
       // NOT_IMPLEMENTED or offline: no nudge rather than an error.
       () => {

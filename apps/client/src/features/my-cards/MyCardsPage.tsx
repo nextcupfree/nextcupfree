@@ -5,6 +5,7 @@ import { Link, useLocation } from "react-router";
 import { useCards, useCardsActions } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { InstallAppButton, useClaimInstall } from "../install/index.ts";
+import { RestoreWithAccount, SocialNotice } from "../social/index.ts";
 import type { GuestCard } from "../../shared/types.ts";
 import { myCardsMessages } from "./messages.ts";
 import { useRecoveryNudge } from "./useRecoveryNudge.ts";
@@ -37,6 +38,7 @@ export function MyCardsPage() {
     <Stack gap={4}>
       <h1>{t("myCards.title")}</h1>
       {deleted ? <Notice tone="success">{t("myCards.deleted")}</Notice> : null}
+      <SocialNotice />
       {claim === "claiming" ? <Spinner label={t("myCards.claiming")} /> : null}
       {claim === "failed" ? <Notice tone="warning">{t("myCards.claimFailed")}</Notice> : null}
       {nudge ? (
@@ -50,6 +52,7 @@ export function MyCardsPage() {
         <Stack gap={3} align="start">
           <p>{t("myCards.empty")}</p>
           <Link to="/settings#recovery">{t("myCards.restore")}</Link>
+          <RestoreWithAccount />
         </Stack>
       ) : null}
       <ul className="ncf-my-cards">

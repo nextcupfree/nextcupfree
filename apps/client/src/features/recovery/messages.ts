@@ -3,7 +3,7 @@ import { defineMessages } from "@nextcupfree/ui";
 export const recoveryMessages = defineMessages({
   ru: {
     "recovery.title": "Сохранить карты",
-    "recovery.why": "Если браузер очистит данные или вы смените телефон, карты можно будет вернуть с passkey или по email. Это необязательно.",
+    "recovery.why": "Если браузер очистит данные или вы смените телефон, карты можно будет вернуть с passkey, по email или через привязанный кабинет. Это необязательно.",
     "recovery.passkeyCount": "Passkey: {count}",
     "recovery.email": "Email: {email}",
     "recovery.none": "Способ восстановления не привязан.",
@@ -26,7 +26,7 @@ export const recoveryMessages = defineMessages({
   },
   en: {
     "recovery.title": "Save my cards",
-    "recovery.why": "If the browser clears its data or you change phones, you can restore your cards with a passkey or by email. This is optional.",
+    "recovery.why": "If the browser clears its data or you change phones, you can restore your cards with a passkey, by email or with a linked account. This is optional.",
     "recovery.passkeyCount": "Passkeys: {count}",
     "recovery.email": "Email: {email}",
     "recovery.none": "No recovery method is linked.",
