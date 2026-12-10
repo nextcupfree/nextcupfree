@@ -18,6 +18,7 @@ import type {
   Location,
   Meta,
   Operation,
+  Partner,
   ProgramEntity,
   Redemption,
   Register,
@@ -151,6 +152,18 @@ export function survey(overrides: Partial<Survey> = {}): Survey {
 
 export function surveyResponse(overrides: Partial<SurveyResponse> = {}): SurveyResponse {
   return { id: "srs_1", surveyId: "srv_1", customerId: "cus_1", answers: [{ questionId: "taste", rating: 5 }], createdAt, ...overrides };
+}
+
+/** A partnership seen from my side: «Пекарня B» with a logo, no offers, zero counters. */
+export function partner(overrides: Partial<Partner> = {}): Partner {
+  return {
+    id: "prt_1",
+    business: { id: "bus_2", name: "Пекарня B", branding: true, logoImageId: "img_logo" },
+    stats: { joined: 0, firstPurchases: 0 },
+    sent: 0,
+    createdAt,
+    ...overrides,
+  };
 }
 
 export function location(overrides: Partial<Location> = {}): Location {

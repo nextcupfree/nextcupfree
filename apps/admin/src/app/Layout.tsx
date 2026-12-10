@@ -18,6 +18,7 @@ const navItems: NavItem[] = [
   { to: "/staff", label: "nav.staff", ownerOnly: true },
   { to: "/broadcasts", label: "nav.broadcasts", ownerOnly: true },
   { to: "/surveys", label: "nav.surveys", ownerOnly: true },
+  { to: "/partners", label: "nav.partners", ownerOnly: true },
   { to: "/reports", label: "nav.reports", ownerOnly: true },
   { to: "/feedback", label: "nav.feedback", ownerOnly: true, unreadFeedback: true },
   { to: "/plan", label: "nav.plan", ownerOnly: true },

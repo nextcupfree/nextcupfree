@@ -68,6 +68,7 @@ export const planMessages = defineMessages({
     "quota.registers.max": "Кассы",
     "quota.programs.max": "Программы",
     "quota.images.max": "Картинки",
+    "quota.partners.max": "Партнёры",
   },
   en: {
     "plan.title": "Plan",
@@ -130,5 +131,6 @@ export const planMessages = defineMessages({
     "quota.registers.max": "Registers",
     "quota.programs.max": "Programs",
     "quota.images.max": "Images",
+    "quota.partners.max": "Partners",
   },
 });

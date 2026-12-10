@@ -64,6 +64,7 @@ export function cardsReducer(state: CardsState, action: CardsAction): CardsState
         ...(previous?.birthday ? { birthday: previous.birthday } : {}),
         ...(previous?.survey ? { survey: previous.survey } : {}),
         ...(previous?.surveyReward ? { surveyReward: previous.surveyReward } : {}),
+        ...(previous?.partnerOffers ? { partnerOffers: previous.partnerOffers } : {}),
       };
       return { ...state, cards: { ...state.cards, [business.id]: card } };
     }

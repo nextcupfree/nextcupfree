@@ -1,7 +1,7 @@
 // Plan quotas (`business.plan.quotas`, e.g. "locations.max"): the UI locks "Add" before the server refuses.
 import type { Business } from "./types.ts";
 
-export type QuotaKey = "locations.max" | "registers.max" | "programs.max" | "images.max";
+export type QuotaKey = "locations.max" | "registers.max" | "programs.max" | "images.max" | "partners.max";
 
 /** The limit, or `undefined` when the plan sets none. */
 export function quotaLimit(business: Pick<Business, "plan">, key: QuotaKey): number | undefined {

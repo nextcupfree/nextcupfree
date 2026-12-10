@@ -15,6 +15,7 @@ import { brandingOf, customImageSlot, type Branding, type ImageSlot } from "./br
 import { BirthdayBlock } from "./BirthdayBlock.tsx";
 import { FeedbackPrompt } from "./FeedbackPrompt.tsx";
 import { InviteFriend } from "./InviteFriend.tsx";
+import { PartnerOffers } from "./PartnerOffers.tsx";
 import { PendingReferral } from "./PendingReferral.tsx";
 import { localDate, promoOf, reviewLinkOf, reviewSnoozed, snoozeReview } from "./promo.ts";
 import { PromoBanner } from "./PromoBanner.tsx";
@@ -112,6 +113,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
         <PushPanel card={card} installPanel={<InstallPanel businessId={business.id} />} />
 
         <InviteFriend card={card} />
+
+        <PartnerOffers key={business.id} card={card} />
 
         <GuestCodeButton />
 

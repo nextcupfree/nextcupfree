@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { Business, Session } from "../../shared/types.ts";
-import { business, cashierSession, docsProgram, errorBody, fakeServer, location, ownerSession, register, renderApp, type Handler } from "../../test-utils.tsx";
+import { business, cashierSession, docsProgram, errorBody, fakeServer, location, ownerSession, partner, register, renderApp, type Handler } from "../../test-utils.tsx";
 
 const day = 24 * 60 * 60 * 1000;
 const paidFeatures = ["broadcasts", "broadcasts.segments", "broadcasts.scheduled", "reminders", "reports.builder", "export", "branding"];
@@ -20,6 +20,7 @@ function server(extra: Record<string, Handler> = {}) {
     "GET /entities/register": () => ({ body: { items: [register(), register({ id: "reg_2", name: "Касса 2" })] } }),
     "GET /entities/program": () => ({ body: { items: [docsProgram(), docsProgram({ id: "prg_2", active: false })] } }),
     "GET /entities/image": () => ({ body: { items: [image("img_1"), image("img_2")] } }),
+    "GET /entities/partner": () => ({ body: { items: [partner()] } }),
     ...extra,
   });
 }
@@ -38,7 +39,7 @@ async function start() {
 
 describe("PlanPage", () => {
   it("shows the free plan: locked features and quota usage", async () => {
-    await open(sessionWith({ plan: { ...business.plan, quotas: { ...business.plan.quotas, "images.max": 20 } } }));
+    await open(sessionWith({ plan: { ...business.plan, quotas: { ...business.plan.quotas, "images.max": 20, "partners.max": 2 } } }));
     expect(screen.getByText("Free plan")).toBeTruthy();
     expect(screen.getByText("🔒 Broadcasts")).toBeTruthy();
     expect(screen.getByText("🔒 Reminders")).toBeTruthy();
@@ -47,6 +48,7 @@ describe("PlanPage", () => {
     expect(screen.getByText("Registers: 2 of 2")).toBeTruthy();
     expect(screen.getByText("Programs: 1 of 1")).toBeTruthy();
     expect(screen.getByText("Images: 2 of 20")).toBeTruthy();
+    expect(screen.getByText("Partners: 1 of 2")).toBeTruthy();
   });
 
   it("starts the Trial after a confirmation and reloads the session", async () => {

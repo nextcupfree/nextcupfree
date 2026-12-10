@@ -1,9 +1,11 @@
-// `/`: the remembered Register, else setup for a new Owner, else the Register picker.
+// `/`: a page opened before sign-in (e.g. a Partner invite), else the remembered Register, else setup
+// for a new Owner, else the Register picker.
 import { Spinner } from "@nextcupfree/ui";
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router";
 import { rememberedRegister } from "../shared/current-register.ts";
 import { errorCode } from "../shared/errors.ts";
+import { forgetReturnPath, returnPath } from "../shared/return-path.ts";
 import { useSdk } from "./sdk-context.tsx";
 import { useSignedIn } from "./session.tsx";
 
@@ -12,10 +14,17 @@ export function HomeRedirect() {
   const { staff } = useSignedIn();
   const remembered = rememberedRegister();
   const owner = staff.role === "owner";
+  const [back] = useState(() => returnPath());
   const [target, setTarget] = useState<string | null>(() => {
+    if (back) return back;
     if (remembered) return `/registers/${encodeURIComponent(remembered)}`;
     return owner ? null : "/registers";
   });
+
+  // Used once: the next sign-in opens the app as usual.
+  useEffect(() => {
+    if (back) forgetReturnPath();
+  }, [back]);
 
   useEffect(() => {
     if (target !== null) return;

@@ -27,6 +27,8 @@ export const routes: RouteObject[] = [
       { path: "sign-in", element: <SignInPage /> },
       { element: <RedirectSignedIn />, children: [{ path: "sign-up", element: <SignUpPage /> }] },
       { path: "invite/:token", element: <InvitePage /> },
+      // Handles the session itself: a signed-out Owner signs in and comes back here.
+      { path: "partners/accept", lazy: async () => ({ Component: (await import("../features/partners/index.ts")).AcceptInvitePage }) },
       // Sign-in, sign-up and linking all come back here; the server knows which.
       { path: "social/:provider", lazy: lazySocialCallbackPage },
       {
@@ -54,6 +56,7 @@ export const routes: RouteObject[] = [
               { path: "surveys/new", lazy: async () => ({ Component: (await import("../features/surveys/index.ts")).SurveyEditorPage }) },
               { path: "surveys/:surveyId", lazy: async () => ({ Component: (await import("../features/surveys/index.ts")).SurveyEditorPage }) },
               { path: "surveys/:surveyId/results", lazy: async () => ({ Component: (await import("../features/surveys/index.ts")).SurveyResultsPage }) },
+              { path: "partners", lazy: async () => ({ Component: (await import("../features/partners/index.ts")).PartnersPage }) },
               { path: "reports", lazy: async () => ({ Component: (await import("../features/reports/index.ts")).ReportsPage }) },
               { path: "reports/builder", lazy: async () => ({ Component: (await import("../features/reports/index.ts")).ReportBuilderPage }) },
               { path: "reports/builder/:reportId", lazy: async () => ({ Component: (await import("../features/reports/index.ts")).ReportBuilderPage }) },

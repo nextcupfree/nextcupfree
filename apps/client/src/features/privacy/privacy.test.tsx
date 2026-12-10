@@ -78,6 +78,43 @@ describe("SettingsPage", () => {
     renderApp({ route: "/settings", server });
     expect(await screen.findByText("You are not subscribed to notifications from any business.")).toBeTruthy();
   });
+
+  it("«Показать предложения партнёров» restores the hidden partner blocks", async () => {
+    localStorage.setItem("ncf.partners.hidden.bus_1", "1");
+    localStorage.setItem("ncf.partners.hidden.bus_2", "1");
+    localStorage.setItem("ncf.review.bus_1", "1");
+    const server = fakeServer({ "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }) });
+    renderApp({ route: "/settings", server, locale: "ru" });
+    await userEvent.click(await screen.findByRole("button", { name: "Показать предложения партнёров" }));
+    expect(await screen.findByText("Предложения партнёров снова видны на картах.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Показать предложения партнёров" })).toBeNull();
+    expect(localStorage.getItem("ncf.partners.hidden.bus_1")).toBeNull();
+    expect(localStorage.getItem("ncf.partners.hidden.bus_2")).toBeNull();
+    expect(localStorage.getItem("ncf.review.bus_1")).toBe("1");
+  });
+
+  it("offers to show partner offers only while some are hidden", async () => {
+    const server = fakeServer({ "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }) });
+    renderApp({ route: "/settings", server });
+    await screen.findByText("You are not subscribed to notifications from any business.");
+    expect(screen.queryByRole("button", { name: "Show partner offers" })).toBeNull();
+  });
+
+  it("restores a block hidden on the card", async () => {
+    const offer = { partnerId: "ptn_1", business: { id: "bus_2", name: "Пекарня B", branding: false }, text: "Круассаны", hasCard: false };
+    const withOffer = card({ partnerOffers: [offer] });
+    const server = fakeServer({
+      "GET /guest/cards": () => ({ body: { cards: [withOffer] } }),
+      "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }),
+    });
+    const { router } = renderApp({ route: "/cards/bus_1", server, cards: cardsState([withOffer]) });
+    await userEvent.click(within(await screen.findByRole("region", { name: "Partners" })).getByRole("button", { name: "Hide" }));
+    expect(screen.queryByRole("region", { name: "Partners" })).toBeNull();
+    await router.navigate("/settings");
+    await userEvent.click(await screen.findByRole("button", { name: "Show partner offers" }));
+    await router.navigate("/cards/bus_1");
+    expect(await screen.findByRole("region", { name: "Partners" })).toBeTruthy();
+  });
 });
 
 describe("PolicyPage", () => {
@@ -98,6 +135,32 @@ describe("PolicyPage", () => {
     renderApp({ route: "/p", locale, routes: [{ path: "/p", element: <PolicyPage details={filled} /> }] });
     await screen.findByRole("heading", { name: heading });
     expect(screen.getByText(line)).toBeTruthy();
+  });
+
+  it.each([
+    ["ru", "Партнёры заведений", /Партнёр не узнаёт о вас ничего/, /отдельная карта/],
+    ["en", "Partners of businesses", /The partner learns nothing about you/, /a separate card/],
+  ] as const)("the %s policy explains partner offers", async (locale, heading, nothing, separate) => {
+    renderApp({ route: "/p", locale, routes: [{ path: "/p", element: <PolicyPage details={filled} /> }] });
+    const title = await screen.findByRole("heading", { name: heading });
+    expect(title.id).toBe("partners");
+    expect(screen.getByText(nothing)).toBeTruthy();
+    expect(screen.getByText(separate)).toBeTruthy();
+  });
+
+  it("scrolls to the section named in the address", async () => {
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id);
+    };
+    try {
+      renderApp({ route: "/privacy#partners" });
+      await screen.findByRole("heading", { name: "Partners of businesses" });
+      await waitFor(() => expect(scrolled).toContain("partners"));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 
   it("shows placeholders as not specified", async () => {
