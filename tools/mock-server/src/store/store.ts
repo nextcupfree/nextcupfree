@@ -73,6 +73,8 @@ export type StaffRec = {
   locationIds?: string[];
   displayName: string;
   email?: string;
+  /** Language of the emails to this staff member; the earliest Owner's is the business's (docs/protocol.md «Языки»). */
+  locale: S["Locale"];
   attrs: Attrs;
   createdAt: number;
   passkeys: PasskeyRec[];
@@ -329,7 +331,7 @@ export type SocialStateRec = {
   deviceToken?: string;
   businessName?: string;
   email?: string;
-  locale?: "ru" | "en";
+  locale?: S["Locale"];
   returnTo?: string;
   expiresAt: number;
   used: boolean;
@@ -337,7 +339,8 @@ export type SocialStateRec = {
 /** What the simulated provider reported for an authorization code. */
 export type SocialCodeRec = { code: string; state: string; provider: string; subject: string; email?: string; emailVerified: boolean };
 export type EmailKind = "sign-in" | "sign-up" | "invite" | "guest-recovery";
-export type EmailRec = { to: string; kind: EmailKind; token: string; sentAt: number };
+/** An email the server would send; `subject` and `text` are in `locale` (the dev panel shows them, `/_test/emails` does not). */
+export type EmailRec = { to: string; kind: EmailKind; token: string; sentAt: number; locale: S["Locale"]; subject: string; text: string };
 export type NotificationRec = {
   id: string;
   businessId: string;

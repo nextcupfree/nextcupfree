@@ -2,21 +2,14 @@
 // into the admin app (sign-in, sign-up, invite) or the guest app (recovery). No scripts.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { App } from "../app.ts";
-import type { Config } from "../platform/config.ts";
+import { emailLink } from "../models/email.ts";
 import { logger } from "../platform/log.ts";
-import type { EmailRec } from "../store/store.ts";
+
+export { emailLink };
 
 const log = logger("dev-emails");
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** Link the email would carry: the contract paths from `docs/protocol.md` ("Ссылки на админку", "Ссылки на клиентское приложение"). */
-export function emailLink(email: Pick<EmailRec, "kind" | "token">, config: Pick<Config, "adminAppUrl" | "guestAppUrl">): string {
-  const guest = email.kind === "guest-recovery";
-  const url = new URL(guest ? "/recover" : "/sign-in", `${guest ? config.guestAppUrl : config.adminAppUrl}/`);
-  url.searchParams.set("token", email.token);
-  return url.toString();
-}
 
 export function emailsPanel(app: App, req: IncomingMessage, res: ServerResponse, path: string): boolean {
   if (path !== "/_dev/emails" && path !== "/_dev/emails/") return false;
@@ -26,6 +19,7 @@ export function emailsPanel(app: App, req: IncomingMessage, res: ServerResponse,
     .map(
       (e) =>
         `<tr><td>${escape(new Date(e.sentAt).toISOString())}</td><td>${escape(e.to)}</td><td>${escape(e.kind)}</td>` +
+        `<td lang="${escape(e.locale)}">${escape(e.subject)}</td><td>${escape(e.locale)}</td>` +
         `<td><a href="${escape(emailLink(e, app.config))}">Open link</a></td></tr>`,
     )
     .join("\n");
@@ -36,8 +30,8 @@ export function emailsPanel(app: App, req: IncomingMessage, res: ServerResponse,
 </head><body>
 <h1>Simulated emails</h1>
 <p>Emails the mock server would have sent, newest first. Nothing is delivered. “Open link” opens the link from the email.</p>
-<table><thead><tr><th>Sent</th><th>To</th><th>Kind</th><th></th></tr></thead>
-<tbody>${rows || '<tr><td colspan="4">No emails yet.</td></tr>'}</tbody></table>
+<table><thead><tr><th>Sent</th><th>To</th><th>Kind</th><th>Subject</th><th>Locale</th><th></th></tr></thead>
+<tbody>${rows || '<tr><td colspan="6">No emails yet.</td></tr>'}</tbody></table>
 </body></html>`;
   res.writeHead(200, {
     "Content-Type": "text/html; charset=utf-8",

@@ -18,6 +18,10 @@ export type ActorOptions = {
   origin?: string | null;
   /** Fixed Idempotency-Key for every mutation (idempotency tests). */
   idempotencyKey?: string;
+  /** The app's language: the SDK sends it as `Accept-Language` on every request. */
+  locale?: Schemas["Locale"];
+  /** Extra headers on every request (e.g. a raw `Accept-Language`). */
+  headers?: Record<string, string>;
 };
 
 /** A browser-like actor: its own cookie jar and Origin header. */
@@ -45,7 +49,8 @@ export class Actor {
       const key = opts.idempotencyKey;
       transport.newIdempotencyKey = () => key;
     }
-    this.client = createClient({ ...transport, reconnectDelayMs: 50 });
+    if (opts.headers !== undefined) transport.headers = opts.headers;
+    this.client = createClient({ ...transport, reconnectDelayMs: 50, ...(opts.locale !== undefined ? { locale: opts.locale } : {}) });
   }
 
   /** Same jar, other options (e.g. another Origin or a fixed key). */

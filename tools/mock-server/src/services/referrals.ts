@@ -2,7 +2,7 @@
 // the friend's first staff accrual. Codes are never logged.
 import type { App } from "../app.ts";
 import { effectivePlan, hasFeature, referralsFeature } from "../models/plan.ts";
-import { newReferralCode, settleReferral } from "../models/referral.ts";
+import { newReferralCode, referralRewardedTexts, settleReferral } from "../models/referral.ts";
 import { Failure, featureNotInPlan, invalid, notFound } from "../platform/errors.ts";
 import type { Reply } from "../platform/http.ts";
 import { newId } from "../platform/ids.ts";
@@ -12,6 +12,7 @@ import type { BusinessRec, CustomerRec, DeviceRec, ProgramRec, ReferralRec, S } 
 import type { GuestCaller } from "./access.ts";
 import { type Bonus, writeBonus } from "./bonuses.ts";
 import { createClaimCustomer } from "./customers.ts";
+import { businessLocale } from "./locales.ts";
 import { newGuestDevice } from "./scan.ts";
 import { cards, hasPushSubscription, pendingReferralOf } from "./views.ts";
 
@@ -130,7 +131,8 @@ function notifyReferrer(app: App, business: BusinessRec, referrer: CustomerRec, 
     log.debug("referrer has no push subscription", { referrerId: referrer.id });
     return;
   }
-  recordNotification(app, referrer.id, { kind: "referral.rewarded", title: business.name, body: `Ваш друг пришёл: +${amount}`, url: `/cards/${encodeURIComponent(business.id)}`, businessId: business.id }, { businessId: business.id });
+  const { title, body } = referralRewardedTexts(businessLocale(app, business.id, "referral.rewarded"), business.name, amount);
+  recordNotification(app, referrer.id, { kind: "referral.rewarded", title, body, url: `/cards/${encodeURIComponent(business.id)}`, businessId: business.id }, { businessId: business.id });
 }
 
 /** `DELETE /guest`: pending referrals of these friends end; referrers stay referenced (their bonus is skipped). */

@@ -290,9 +290,13 @@ const kinds: Record<string, Kind> = {
     patchSchema: "StaffPatch",
     update: (app, c, rec, patch) => {
       const s = rec as StaffRec;
+      if (s.id !== c.staff.id && patch["locale"] !== undefined) {
+        log.debug("locale of another staff member refused", { viewer: c.viewer });
+        throw forbidden("only the staff member changes their own locale");
+      }
       if (s.id === c.staff.id && patch["role"] !== undefined && patch["role"] !== s.role) throw invalid("role", "the Owner cannot change their own role");
       if (patch["locationIds"] !== undefined) s.locationIds = locationIdsOf(app, c.business.id, patch["locationIds"], "locationIds") ?? [];
-      set(s, patch, ["role", "displayName"]);
+      set(s, patch, ["role", "displayName", "locale"]);
     },
     remove: (app, c, rec) => {
       const s = rec as StaffRec;
@@ -556,8 +560,15 @@ export function createEntity(app: App, caller: StaffCaller, kind: string, body: 
   return k.view(app, rec, caller);
 }
 
+/** Fields a Cashier may change: only `locale`, only of themselves (docs/protocol.md «Языки»). */
+const cashierPatchable: Record<string, readonly string[]> = { staff: ["locale"] };
+
 export function updateEntity(app: App, caller: StaffCaller, kind: string, id: string, body: unknown): unknown {
-  requireOwner(caller, "change entities");
+  if (caller.viewer !== "owner") {
+    const allowed = cashierPatchable[kind] ?? [];
+    const fields = body !== null && typeof body === "object" && !Array.isArray(body) ? Object.keys(body) : undefined;
+    if (fields === undefined || fields.length === 0 || fields.some((f) => !allowed.includes(f))) requireOwner(caller, "change entities");
+  }
   const k = kindOf(kind);
   if (!k.update || !k.patchSchema) throw forbidden(`${kind} has no core fields to change`);
   if (body === undefined) throw invalid("body", "request body is required");

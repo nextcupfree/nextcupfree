@@ -23,6 +23,7 @@ import { logger } from "../platform/log.ts";
 import { recordNotification } from "../push/outbox.ts";
 import type { CustomerRec, ProgramRec, ReminderRec } from "../store/store.ts";
 import { birthdayStatusOf } from "./birthday.ts";
+import { businessLocale } from "./locales.ts";
 import { quotaWeek, timeZoneOf } from "./broadcasts.ts";
 import { remindersSince, weeklyNotifications } from "./notification-quota.ts";
 import { isPushReady } from "./views.ts";
@@ -192,8 +193,8 @@ function dispatch(app: App, r: ReminderRec): void {
   }
   const business = app.store.businesses.get(r.businessId);
   if (r.kind === "reminder.birthday") {
-    // The mock keeps no Owner language: texts are Russian, the default of the protocol.
-    const { title, body } = program?.birthday ? greetingTexts("ru", business?.name ?? "", program.birthday) : { title: "", body: "" };
+    const locale = businessLocale(app, r.businessId, r.kind);
+    const { title, body } = program?.birthday ? greetingTexts(locale, business?.name ?? "", program.birthday) : { title: "", body: "" };
     recordNotification(app, customer.id, { kind: r.kind, title, body, businessId: r.businessId }, { businessId: r.businessId });
     r.state = "dispatched";
     log.debug("birthday greeting sent", { customerId: customer.id });
@@ -203,7 +204,8 @@ function dispatch(app: App, r: ReminderRec): void {
   if (rule === "expiring") {
     const balance = customer.balances[r.programId]?.[r.counter] ?? 0;
     const expiry = program && expiringOccasions(program, { [r.counter]: balance }, { [r.counter]: r.occasionAt })[0];
-    const { title, body } = expiringTexts("ru", business?.name ?? "", balance, expiry?.staleFrom ?? 0, timeZoneOf(app, customer.id));
+    const locale = businessLocale(app, r.businessId, r.kind);
+    const { title, body } = expiringTexts(locale, business?.name ?? "", balance, expiry?.staleFrom ?? 0, timeZoneOf(app, customer.id));
     recordNotification(app, customer.id, { kind: r.kind, title, body, businessId: r.businessId }, { businessId: r.businessId });
     r.state = "dispatched";
     return;
@@ -214,8 +216,7 @@ function dispatch(app: App, r: ReminderRec): void {
     const title = reward?.attrs?.public?.["title"];
     if (typeof title === "string") rewardTitle = title;
   }
-  // The mock keeps no Owner language: texts are Russian, the default of the protocol.
-  const { title, body } = reminderTexts(rule, "ru", business?.name ?? "", rewardTitle);
+  const { title, body } = reminderTexts(rule, businessLocale(app, r.businessId, r.kind), business?.name ?? "", rewardTitle);
   recordNotification(app, customer.id, { kind: r.kind, title, body, businessId: r.businessId }, { businessId: r.businessId });
   r.state = "dispatched";
 }

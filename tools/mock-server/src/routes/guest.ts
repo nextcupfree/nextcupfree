@@ -75,7 +75,7 @@ export const guestHandlers: Handlers = {
     return noContent();
   },
   guestRecoveryEmailRequest: (ctx) => {
-    requestRecoveryEmail(ctx.app, maybeGuest(ctx), ctx.body as S["EmailInput"]);
+    requestRecoveryEmail(ctx.app, maybeGuest(ctx), ctx.body as S["EmailInput"], ctx.req.headers["accept-language"]);
     return accepted();
   },
   guestRecoveryEmailVerify: (ctx) => {

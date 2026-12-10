@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { Schemas } from "@nextcupfree/sdk";
 import {
   Actor, admin, advance, freshEmail, lastEmail, loc, origin, refusal, skipIfNotImplemented, world, type World,
 } from "../support.ts";
@@ -192,5 +193,113 @@ describe("staff sign-in", () => {
       expect(await refusal(ctx, () => laptop.client.auth.passkeyLoginVerify({ challengeId: login.challengeId, credential: stranger.get(login.options) }))).toMatchObject({
         code: "UNAUTHENTICATED",
       });
+    }));
+});
+
+describe("staff locale", () => {
+  let w: World;
+  let ownerId: string;
+  let cashierId: string;
+  beforeEach(async () => {
+    w = await world();
+    ownerId = (await w.ownerA.client.auth.session()).staff.id;
+    cashierId = (await w.cashierA.client.auth.session()).staff.id;
+  });
+
+  const staffOf = async (actor: Actor, id: string) => (await actor.client.entities.get("staff", id)) as Schemas["StaffMember"];
+  const patch = (actor: Actor, id: string, body: Record<string, unknown>) => actor.client.entities.update("staff", id, body as never);
+
+  it("gives a signed-up Owner the locale of the sign-up, ru without one", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const email = freshEmail("kk-owner");
+      const owner = new Actor("owner");
+      await owner.client.auth.signUp({ email, businessName: "Қала кофесі", locale: "kk" });
+      const session = await owner.client.auth.verifyEmailLink({ token: (await lastEmail(email, "sign-up")).token });
+      expect(session.staff).toMatchObject({ role: "owner", email, locale: "kk" });
+      expect((await owner.client.auth.session()).staff.locale).toBe("kk");
+      expect((await staffOf(owner, session.staff.id)).locale).toBe("kk");
+
+      const plain = freshEmail("plain-owner");
+      const other = new Actor("other");
+      await other.client.auth.signUp({ email: plain, businessName: "Кофейня" });
+      expect((await other.client.auth.verifyEmailLink({ token: (await lastEmail(plain, "sign-up")).token })).staff.locale).toBe("ru");
+    }));
+
+  it("refuses a sign-up locale that is not a Locale", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const err = await refusal(ctx, () => new Actor("owner").client.auth.signUp({ email: freshEmail("fr"), businessName: "Café", locale: "fr" as never }));
+      expect(err).toMatchObject({ code: "VALIDATION_FAILED", details: { field: "locale" } });
+    }));
+
+  it("lets the Owner and a Cashier change their own locale", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      expect(await patch(w.ownerA, ownerId, { locale: "de" })).toMatchObject({ id: ownerId, locale: "de" });
+      expect((await w.ownerA.client.auth.session()).staff.locale).toBe("de");
+      expect(await patch(w.cashierA, cashierId, { locale: "uz" })).toMatchObject({ id: cashierId, role: "cashier", locale: "uz" });
+      expect((await w.cashierA.client.auth.session()).staff.locale).toBe("uz");
+      expect((await staffOf(w.ownerA, cashierId)).locale).toBe("uz");
+      // The Owner may still change their own other fields together with the locale.
+      expect(await patch(w.ownerA, ownerId, { locale: "kk", displayName: "Айгерим" })).toMatchObject({ locale: "kk", displayName: "Айгерим" });
+    }));
+
+  it("refuses a Cashier's patch of anything but the locale, before checking the value", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const before = await staffOf(w.cashierA, cashierId);
+      expect(await refusal(ctx, () => patch(w.cashierA, cashierId, { displayName: "Касса" }))).toMatchObject({ code: "FORBIDDEN", status: 403 });
+      expect(await refusal(ctx, () => patch(w.cashierA, cashierId, { locale: "de", displayName: "Касса" }))).toMatchObject({ code: "FORBIDDEN" });
+      expect(await refusal(ctx, () => patch(w.cashierA, cashierId, { locale: "fr", role: "owner" }))).toMatchObject({ code: "FORBIDDEN" });
+      expect(await staffOf(w.cashierA, cashierId)).toEqual(before);
+    }));
+
+  it("refuses a value that is not a Locale with the field, before the staff member is looked up", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const owner = await staffOf(w.ownerA, ownerId);
+      const cashier = await staffOf(w.ownerA, cashierId);
+      for (const [actor, id] of [
+        [w.ownerA, ownerId],
+        [w.cashierA, cashierId],
+        [w.ownerA, cashierId],
+        [w.ownerA, "stf_unknown"],
+      ] as const) {
+        for (const locale of ["fr", "RU", "", 1]) {
+          expect(await refusal(ctx, () => patch(actor, id, { locale }))).toMatchObject({ code: "VALIDATION_FAILED", status: 400, details: { field: "locale" } });
+        }
+      }
+      expect(await staffOf(w.ownerA, ownerId)).toEqual(owner);
+      expect(await staffOf(w.ownerA, cashierId)).toEqual(cashier);
+    }));
+
+  it("answers NOT_FOUND for an unknown or foreign staff member", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      expect(await refusal(ctx, () => patch(w.ownerA, "stf_unknown", { locale: "de" }))).toMatchObject({ code: "NOT_FOUND", status: 404 });
+      expect(await refusal(ctx, () => patch(w.cashierA, "stf_unknown", { locale: "de" }))).toMatchObject({ code: "NOT_FOUND" });
+      expect(await refusal(ctx, () => patch(w.ownerB, cashierId, { locale: "de" }))).toMatchObject({ code: "NOT_FOUND" });
+    }));
+
+  it("refuses another staff member's locale, also from the Owner, and changes nothing of that patch", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const before = await staffOf(w.ownerA, cashierId);
+      expect(await refusal(ctx, () => patch(w.ownerA, cashierId, { locale: "de" }))).toMatchObject({ code: "FORBIDDEN", status: 403 });
+      expect(await refusal(ctx, () => patch(w.ownerA, cashierId, { locale: "de", displayName: "Новое имя", locationIds: [loc(w.a, 1).locationId] }))).toMatchObject({
+        code: "FORBIDDEN",
+      });
+      expect(await staffOf(w.ownerA, cashierId)).toEqual(before);
+      const owner = await staffOf(w.ownerA, ownerId);
+      expect(await refusal(ctx, () => patch(w.cashierA, ownerId, { locale: owner.locale === "de" ? "en" : "de" }))).toMatchObject({ code: "FORBIDDEN" });
+      expect(await staffOf(w.ownerA, ownerId)).toEqual(owner);
+      // Without `locale` the Owner still changes other staff members.
+      expect(await patch(w.ownerA, cashierId, { displayName: "Касса 2" })).toMatchObject({ displayName: "Касса 2", locale: before.locale });
+    }));
+
+  it("gives an invited staff member the locale of the inviting Owner", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await patch(w.ownerA, ownerId, { locale: "uz" });
+      const invite = await w.ownerA.client.commands.staffInvite({ role: "cashier" });
+      const email = freshEmail("uz-cashier");
+      const newbie = new Actor("newbie");
+      await newbie.client.auth.acceptInvite({ token: tokenOf(invite.inviteUrl), email, displayName: "Dilnoza" });
+      const session = await newbie.client.auth.verifyEmailLink({ token: (await lastEmail(email, "invite")).token });
+      expect(session.staff).toMatchObject({ role: "cashier", displayName: "Dilnoza", locale: "uz" });
+      expect((await staffOf(w.ownerA, session.staff.id)).locale).toBe("uz");
     }));
 });

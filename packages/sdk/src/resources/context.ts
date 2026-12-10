@@ -11,9 +11,9 @@ export type Context = {
 
 export const enc = encodeURIComponent;
 
-/** Opens an SSE stream with the transport's fetch and headers. */
+/** Opens an SSE stream with the transport's fetch and headers (the locale as of opening). */
 export function stream<E extends ServerEvent>(ctx: Context, path: string, o: EventsOptions): AsyncGenerator<E> {
-  const sub: SubscribeOptions = { fetch: ctx.t.fetch, headers: ctx.t.headers, ...o };
+  const sub: SubscribeOptions = { fetch: ctx.t.fetch, headers: ctx.t.requestHeaders(), ...o };
   if (ctx.reconnectDelayMs !== undefined) sub.reconnectDelayMs = ctx.reconnectDelayMs;
   return subscribe(ctx.t.url(path), sub) as AsyncGenerator<E>;
 }

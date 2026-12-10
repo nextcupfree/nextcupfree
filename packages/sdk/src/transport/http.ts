@@ -22,6 +22,9 @@ export class ProtocolError extends Error {
   }
 }
 
+/** A language of the apps and of the texts the server writes (`ru`, `en`, `kk`, `uz`, `de`). */
+export type Locale = components["schemas"]["Locale"];
+
 export type TransportOptions = {
   /** Server API root, e.g. `https://api.example/api/v1`. */
   baseUrl: string;
@@ -35,6 +38,12 @@ export type TransportOptions = {
   retryDelayMs?: number;
   /** Idempotency key generator (default: crypto.randomUUID). */
   newIdempotencyKey?: () => string;
+  /**
+   * The app's language, sent as `Accept-Language` on every request (the server writes
+   * the guest recovery email in it). A getter is read on each request, so the app can
+   * change language without a new client; `undefined` sends no header.
+   */
+  locale?: Locale | (() => Locale | undefined);
 };
 
 export type QueryValue = string | number | boolean | undefined;
@@ -66,6 +75,7 @@ export class Transport {
   private readonly retries: number;
   private readonly retryDelayMs: number;
   private readonly newKey: () => string;
+  private readonly locale: TransportOptions["locale"];
 
   constructor(opts: TransportOptions) {
     this.baseUrl = opts.baseUrl.replace(/\/+$/, "");
@@ -74,6 +84,13 @@ export class Transport {
     this.retries = opts.retries ?? 2;
     this.retryDelayMs = opts.retryDelayMs ?? 300;
     this.newKey = opts.newIdempotencyKey ?? (() => crypto.randomUUID());
+    this.locale = opts.locale;
+  }
+
+  /** The extra headers plus `Accept-Language` of the current locale, for one request. */
+  requestHeaders(): Record<string, string> {
+    const locale = typeof this.locale === "function" ? this.locale() : this.locale;
+    return locale === undefined ? { ...this.headers } : { ...this.headers, "Accept-Language": locale };
   }
 
   url(path: string, query?: Record<string, QueryValue>): string {
@@ -84,7 +101,7 @@ export class Transport {
   }
 
   async request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
-    const headers: Record<string, string> = { Accept: "application/json", ...this.headers };
+    const headers: Record<string, string> = { Accept: "application/json", ...this.requestHeaders() };
     let body: string | Blob | undefined;
     if (opts.rawBody !== undefined) {
       headers["Content-Type"] = opts.rawBody.type || "application/octet-stream";

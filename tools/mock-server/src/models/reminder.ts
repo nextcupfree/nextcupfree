@@ -2,6 +2,7 @@
 // (docs/protocol.md, «Напоминания»).
 import { invalid } from "../platform/errors.ts";
 import { expiresAt } from "./expiry.ts";
+import { intlTag, type Locale } from "./locale.ts";
 import type { S } from "../store/store.ts";
 
 export type ReminderRule = keyof S["Reminders"];
@@ -124,7 +125,7 @@ export function winBackDays(programs: Array<{ active: boolean; reminders?: S["Re
 }
 
 type Texts = { title: string; body: string };
-const texts: Record<"ru" | "en", Record<AfterRule, (business: string, reward: string) => Texts>> = {
+const texts: Record<Locale, Record<AfterRule, (business: string, reward: string) => Texts>> = {
   ru: {
     almostThere: (b, r) => ({ title: `${b}: осталась 1 отметка`, body: `Ещё одна отметка — и «${r}» ваша.` }),
     rewardWaiting: (b, r) => ({ title: `${b}: награда ждёт`, body: `Вы накопили на «${r}». Заберите её в следующий визит.` }),
@@ -135,19 +136,43 @@ const texts: Record<"ru" | "en", Record<AfterRule, (business: string, reward: st
     rewardWaiting: (b, r) => ({ title: `${b}: your reward is waiting`, body: `You have enough for “${r}”. Pick it up on your next visit.` }),
     winBack: (b) => ({ title: `${b} misses you`, body: "It has been a while! Drop by — your card is waiting." }),
   },
+  kk: {
+    almostThere: (b, r) => ({ title: `${b}: 1 белгі қалды`, body: `Тағы бір белгі — және «${r}» сіздікі.` }),
+    rewardWaiting: (b, r) => ({ title: `${b}: сыйлық күтіп тұр`, body: `Сіз «${r}» үшін жинадыңыз. Келесі келгенде алып кетіңіз.` }),
+    winBack: (b) => ({ title: `${b} сізді сағынды`, body: "Көптен көрінбедіңіз! Келіңіз — картаңыз сізді күтіп тұр." }),
+  },
+  uz: {
+    almostThere: (b, r) => ({ title: `${b}: 1 ta belgi qoldi`, body: `Yana bitta belgi — va “${r}” sizniki.` }),
+    rewardWaiting: (b, r) => ({ title: `${b}: sovgʻa sizni kutmoqda`, body: `Siz “${r}” uchun yetarlicha yigʻdingiz. Keyingi tashrifingizda olib keting.` }),
+    winBack: (b) => ({ title: `${b} sizni sogʻindi`, body: "Ancha vaqtdan beri koʻrinmadingiz! Kiring — kartangiz sizni kutmoqda." }),
+  },
+  de: {
+    almostThere: (b, r) => ({ title: `${b}: noch 1 Stempel`, body: `Noch ein Stempel und „${r}“ gehört Ihnen.` }),
+    rewardWaiting: (b, r) => ({ title: `${b}: Ihre Prämie wartet`, body: `Sie haben genug für „${r}“. Holen Sie sie beim nächsten Besuch ab.` }),
+    winBack: (b) => ({ title: `${b} vermisst Sie`, body: "Lange nicht gesehen! Schauen Sie vorbei — Ihre Karte wartet." }),
+  },
 };
 
+/** The word for a Reward without a title. */
+const rewardWord: Record<Locale, string> = { ru: "награда", en: "reward", kk: "сыйлық", uz: "sovgʻa", de: "Prämie" };
+
 /** Title and body of a Reminder in the Owner's language. */
-export function reminderTexts(rule: AfterRule, locale: "ru" | "en", business: string, reward?: string): Texts {
-  return texts[locale][rule](business, reward ?? (locale === "ru" ? "награда" : "reward"));
+export function reminderTexts(rule: AfterRule, locale: Locale, business: string, reward?: string): Texts {
+  return texts[locale][rule](business, reward ?? rewardWord[locale]);
 }
 
+const expiring: Record<Locale, (business: string, balance: number, date: string) => Texts> = {
+  ru: (b, n, d) => ({ title: `${b}: баланс скоро сгорит`, body: `${n} на вашей карте сгорят ${d}. Загляните, чтобы сохранить их.` }),
+  en: (b, n, d) => ({ title: `${b}: your balance expires soon`, body: `${n} on your card expire on ${d}. Drop by to keep them.` }),
+  kk: (b, n, d) => ({ title: `${b}: баланс жақында күйеді`, body: `Картаңыздағы ${n} ${d} күйеді. Сақтап қалу үшін келіңіз.` }),
+  uz: (b, n, d) => ({ title: `${b}: balans tez orada yonib ketadi`, body: `Kartangizdagi ${n} ${d} kuni yonib ketadi. Saqlab qolish uchun kiring.` }),
+  de: (b, n, d) => ({ title: `${b}: Ihr Guthaben verfällt bald`, body: `${n} auf Ihrer Karte verfallen am ${d}. Schauen Sie vorbei, um sie zu behalten.` }),
+};
+
 /** Title and body of an `expiring` Reminder: the balance and the day it expires in the Customer's time zone. */
-export function expiringTexts(locale: "ru" | "en", business: string, balance: number, expiresAt: number, timeZone: string): Texts {
-  const date = new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "long", timeZone }).format(expiresAt);
-  return locale === "ru"
-    ? { title: `${business}: баланс скоро сгорит`, body: `${balance} на вашей карте сгорят ${date}. Загляните, чтобы сохранить их.` }
-    : { title: `${business}: your balance expires soon`, body: `${balance} on your card expire on ${date}. Drop by to keep them.` };
+export function expiringTexts(locale: Locale, business: string, balance: number, expiresAt: number, timeZone: string): Texts {
+  const date = new Intl.DateTimeFormat(intlTag[locale], { day: "numeric", month: "long", timeZone }).format(expiresAt);
+  return expiring[locale](business, balance, date);
 }
 
 /** The reward a Reminder names: the best covered one for `rewardWaiting`, the next one for `almostThere`. */

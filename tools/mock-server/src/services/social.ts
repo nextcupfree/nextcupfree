@@ -2,6 +2,7 @@
 // to the browser by the `ncf_social` cookie, a simulated provider for every enabled provider id,
 // staff sign-in / sign-up / linking and the guest's «Привязать кабинет» (link or recover).
 import type { App } from "../app.ts";
+import type { Locale } from "../models/locale.ts";
 import { freePlan } from "../models/plan.ts";
 import { clearSocialCookie, deviceCookie, setSocialCookie, socialCookie } from "../platform/cookies.ts";
 import { invalid, notFound, unauthenticated } from "../platform/errors.ts";
@@ -192,13 +193,13 @@ function staffByEmail(app: App, email: string): StaffRec | undefined {
   return undefined;
 }
 
-function createOwner(app: App, email: string, businessName: string): StaffRec {
+function createOwner(app: App, email: string, businessName: string, locale: Locale): StaffRec {
   const now = app.clock.now();
   const businessId = newId("biz");
   app.store.businesses.set(businessId, { id: businessId, name: businessName, plan: freePlan(), attrs: {}, createdAt: now });
-  const staff: StaffRec = { id: newId("stf"), businessId, role: "owner", displayName: email.split("@")[0] ?? email, email, attrs: {}, createdAt: now, passkeys: [] };
+  const staff: StaffRec = { id: newId("stf"), businessId, role: "owner", displayName: email.split("@")[0] ?? email, email, locale, attrs: {}, createdAt: now, passkeys: [] };
   app.store.staff.set(staff.id, staff);
-  log.info("business signed up through a provider", { businessId, staffId: staff.id });
+  log.info("business signed up through a provider", { businessId, staffId: staff.id, locale });
   return staff;
 }
 
@@ -246,7 +247,7 @@ export function completeStaff(ctx: Ctx, input: S["SocialCompleteInput"]): Reply 
   const typed = rec.email;
   if (providerEmail !== undefined && (typed === undefined || typed === providerEmail)) {
     if (staffByEmail(app, providerEmail)) throw refuse("email", "taken");
-    const owner = createOwner(app, providerEmail, rec.businessName ?? "");
+    const owner = createOwner(app, providerEmail, rec.businessName ?? "", rec.locale ?? "ru");
     link(owner, provider, subject, app.clock.now());
     const { session, cookie } = signInPasskeyOwner(app, owner, ctx.secure);
     return done({ outcome: "signedIn", session }, [cookie]);
@@ -255,15 +256,18 @@ export function completeStaff(ctx: Ctx, input: S["SocialCompleteInput"]): Reply 
   const existing = staffByEmail(app, typed);
   if (existing) {
     // As `/auth/sign-up` does: a sign-in link, nothing is linked.
-    sendEmail(app, typed, "sign-in", "sign-in", { staffId: existing.id });
+    sendEmail(app, typed, "sign-in", "sign-in", { staffId: existing.id }, existing.locale, "recipient");
   } else {
-    sendEmail(app, typed, "sign-up", "sign-up", {
-      email: typed,
-      businessName: rec.businessName,
-      locale: rec.locale,
-      socialProvider: provider,
-      socialSubject: subject,
-    });
+    const locale = rec.locale ?? "ru";
+    sendEmail(
+      app,
+      typed,
+      "sign-up",
+      "sign-up",
+      { email: typed, businessName: rec.businessName, locale, socialProvider: provider, socialSubject: subject },
+      locale,
+      "sign-up",
+    );
   }
   return done({ outcome: "checkEmail" });
 }

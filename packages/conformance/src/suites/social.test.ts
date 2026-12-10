@@ -98,9 +98,9 @@ describe("social sign-in: staff", () => {
       const email = freshEmail("ya-owner");
       const account = { subject: freshSubject("ya"), email };
       const owner = new Actor("owner");
-      const out = await staffSocial(owner, "yandex", account, { intent: "signUp", businessName: "Кофейня через Яндекс", locale: "ru" });
+      const out = await staffSocial(owner, "yandex", account, { intent: "signUp", businessName: "Кофейня через Яндекс", locale: "uz" });
       expect(out.outcome).toBe("signedIn");
-      expect(out.session?.staff).toMatchObject({ role: "owner", email });
+      expect(out.session?.staff).toMatchObject({ role: "owner", email, locale: "uz" });
       expect(out.session?.business).toMatchObject({ name: "Кофейня через Яндекс" });
       expect((await owner.client.auth.social.list()).identities.map((i) => i.provider)).toEqual(["yandex"]);
 
@@ -124,11 +124,11 @@ describe("social sign-in: staff", () => {
       const typed = freshEmail("typed");
       const vk = { subject: freshSubject("vk"), email: freshEmail("vk") };
       const owner = new Actor("owner");
-      const out = await staffSocial(owner, "vk", vk, { intent: "signUp", businessName: "Кофейня VK", email: typed });
+      const out = await staffSocial(owner, "vk", vk, { intent: "signUp", businessName: "Кофейня VK", email: typed, locale: "de" });
       expect(out).toMatchObject({ outcome: "checkEmail" });
       expect(owner.has("ncf_staff")).toBe(false);
       const session = await owner.client.auth.verifyEmailLink({ token: (await lastEmail(typed, "sign-up")).token });
-      expect(session.staff).toMatchObject({ role: "owner", email: typed });
+      expect(session.staff).toMatchObject({ role: "owner", email: typed, locale: "de" });
       const viaVk = await staffSocial(new Actor("laptop"), "vk", vk, { intent: "signIn" });
       expect(viaVk.session?.staff.id).toBe(session.staff.id);
 
@@ -393,7 +393,7 @@ describe("social sign-in: Google and Apple", () => {
       const owner = new Actor("owner");
       const out = await staffSocial(owner, "google", account, { intent: "signUp", businessName: "Кофейня через Google", locale: "en" });
       expect(out.outcome).toBe("signedIn");
-      expect(out.session?.staff).toMatchObject({ role: "owner", email });
+      expect(out.session?.staff).toMatchObject({ role: "owner", email, locale: "en" });
       expect((await owner.client.auth.social.list()).identities.map((i) => i.provider)).toEqual(["google"]);
       const later = await staffSocial(new Actor("laptop"), "google", account, { intent: "signIn" });
       expect(later.session?.staff.id).toBe(out.session?.staff.id);

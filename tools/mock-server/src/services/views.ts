@@ -227,7 +227,11 @@ export function staffMember(s: StaffRec, viewer: Viewer, self: boolean): S["Staf
   return withAttrs(
     optional(
       { id: s.id, role: s.role, displayName: s.displayName, createdAt: iso(s.createdAt) },
-      { locationIds: s.locationIds && [...s.locationIds], email: viewer === "owner" || self ? s.email : undefined },
+      {
+        locationIds: s.locationIds && [...s.locationIds],
+        email: viewer === "owner" || self ? s.email : undefined,
+        locale: viewer === "owner" || self ? s.locale : undefined,
+      },
     ),
     s.attrs,
     viewer,

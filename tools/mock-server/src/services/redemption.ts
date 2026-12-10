@@ -1,7 +1,7 @@
 // Redemptions (ADR-0002): staff request → Service notification with a one-time
 // confirmToken → the guest confirms within 5 minutes; counters change only then.
 import type { App } from "../app.ts";
-import { isDue, redemptionTtlMs } from "../models/redemption.ts";
+import { confirmTexts, isDue, redemptionTtlMs } from "../models/redemption.ts";
 import { Failure, forbidden, invalid, notFound, unauthenticated } from "../platform/errors.ts";
 import type { Ctx } from "../platform/http.ts";
 import { newId, newToken } from "../platform/ids.ts";
@@ -12,6 +12,7 @@ import type { CustomerRec, ProgramRec, RedemptionRec, S } from "../store/store.t
 import { customerFor, type GuestCaller, maybeGuest, maybeStaff, programFor, registerFor, type StaffCaller } from "./access.ts";
 import { applyOperation, balanceOf, publishToGuest, publishToRegisters } from "./customers.ts";
 import { expireBalanceIfDue } from "./expiry.ts";
+import { businessLocale } from "./locales.ts";
 import { guestCustomer, hasPushSubscription, isPushReady, operation, redemption as view, staffCustomer } from "./views.ts";
 
 const log = logger("redemption");
@@ -50,24 +51,21 @@ export function startSweeper(app: App): () => void {
   return () => clearInterval(timer);
 }
 
-/** Rubles of a kopeck amount: "800" or "500,99". */
-function rubles(kopecks: number): string {
-  return kopecks % 100 === 0 ? String(kopecks / 100) : (kopecks / 100).toFixed(2).replace(".", ",");
-}
-
-/** The notification body: the reward title, or the discount on the receipt. */
-function bodyOf(app: App, r: RedemptionRec): string {
-  if (r.kind === "discount") return `Скидка ${r.cost} ₽ баллами на чек ${rubles(r.receiptAmount ?? 0)} ₽`;
+/** The `redemption.confirm` texts in the Owner's language: the reward title, or the discount on the receipt. */
+function textsOf(app: App, r: RedemptionRec): { title: string; body: string } {
+  const locale = businessLocale(app, r.businessId, "redemption.confirm");
+  if (r.kind === "discount") return confirmTexts(locale, { kind: "discount", cost: r.cost, receiptAmount: r.receiptAmount ?? 0 });
   const reward = app.store.programs.get(r.programId)?.rewards.find((x) => x.id === r.rewardId);
   const title = reward?.attrs?.public?.["title"];
-  return typeof title === "string" ? title : (r.rewardId ?? "");
+  return confirmTexts(locale, { kind: "reward", rewardTitle: typeof title === "string" ? title : (r.rewardId ?? "") });
 }
 
 function notify(app: App, r: RedemptionRec): void {
+  const { title, body } = textsOf(app, r);
   recordNotification(app, r.customerId, {
     kind: "redemption.confirm",
-    title: "Подтвердите списание",
-    body: bodyOf(app, r),
+    title,
+    body,
     url: `/redemptions/${r.id}`,
     businessId: r.businessId,
     redemptionId: r.id,
