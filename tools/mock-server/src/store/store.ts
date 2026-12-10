@@ -118,6 +118,13 @@ export type CustomerRec = {
   birthday?: { month: number; day: number; consent: { textVersion: string; at: number } };
   /** Last change of the birthday; kept after the date is deleted (yearly change limit). */
   birthdaySetAt?: number;
+  /**
+   * The Partnership whose offer created this Customer (`joinPartner`), until its first staff accrual
+   * counts a first purchase (ADR-0015). No link to the guest's Customer at the other business.
+   */
+  partnerId?: string;
+  /** A pending Partner bonus: a copy of the offer's bonus at join time, given with the first staff accrual in its program. */
+  partnerBonus?: S["PartnerOfferBonus"];
 };
 export type ScanRec = {
   id: string;
@@ -194,6 +201,14 @@ export type SurveyResponseRec = {
   rewardStatus?: "pending" | "given";
   createdAt: number;
 };
+/** What one business offers to the guests of its partner (texts are trimmed; never logged). */
+export type PartnerOfferRec = { text: string; address?: string; bonus?: S["PartnerOfferBonus"] };
+/** One side of a Partnership: its offer and the guests who came to it through the Partnership. */
+export type PartnerSideRec = { businessId: string; offer?: PartnerOfferRec; joined: number; firstPurchases: number };
+/** A Partnership of two businesses (ADR-0015): one record, two views; the inviting business is the first side. */
+export type PartnershipRec = { id: string; sides: [PartnerSideRec, PartnerSideRec]; createdAt: number };
+/** The open Partner invite of a business: only the hash of its token is kept. Deleted when used or replaced. */
+export type PartnerInviteRec = { businessId: string; tokenHash: string; expiresAt: number };
 /** A Card import; only the hash of its Claim link token is kept. */
 export type CardImportRec = {
   id: string;
@@ -360,6 +375,9 @@ export class Store {
   feedback = new Map<string, FeedbackRec>();
   surveys = new Map<string, SurveyRec>();
   surveyResponses = new Map<string, SurveyResponseRec>();
+  partnerships = new Map<string, PartnershipRec>();
+  /** By business id: at most one open invite per business. */
+  partnerInvites = new Map<string, PartnerInviteRec>();
   planPayments = new Map<string, PlanPaymentRec>();
   /** By `${businessId}:${kind}`. */
   entitySchemas = new Map<string, EntitySchemaRec>();

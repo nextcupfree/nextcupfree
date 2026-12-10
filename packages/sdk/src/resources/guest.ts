@@ -51,6 +51,13 @@ export function guest(ctx: Context) {
     /** Answer the active Survey of the business once; needs the plan feature `surveys`; reuse the key to retry. */
     answerSurvey: (customerId: string, input: Body<"createSurveyResponse">, o: CommandOptions = {}): Promise<Ok<"createSurveyResponse">> =>
       t.request("POST", `/guest/customers/${enc(customerId)}/survey-responses`, { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
+    /**
+     * Take a card at a partner of a business from its Partner offer: `customerId` is the guest's Customer at
+     * the business showing the offer. Creates a Customer at the partner (with a pending Partner bonus when
+     * offered) unless the guest has a card there; returns the partner's id and the guest's cards.
+     */
+    joinPartner: (partnerId: string, input: Body<"joinPartner">, o: CommandOptions = {}): Promise<Ok<"joinPartner">> =>
+      t.request("POST", `/guest/partner-offers/${enc(partnerId)}/join`, { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
     /** Set the guest's birthday (day and month, with consent) in one business; needs the plan feature `birthday`. */
     setBirthday: (customerId: string, input: Body<"setBirthday">, o: CommandOptions = {}): Promise<Ok<"setBirthday">> =>
       t.request("PUT", `/guest/customers/${enc(customerId)}/birthday`, { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),

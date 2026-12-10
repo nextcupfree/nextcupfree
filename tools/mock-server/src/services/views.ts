@@ -8,6 +8,7 @@ import { tierOf, tierValue } from "../models/tiers.ts";
 import { customerBirthdayBonus, guestBirthday } from "./birthday.ts";
 import { timeZoneOf } from "./broadcasts.ts";
 import { guestSurvey, pendingSurveyReward } from "./surveys.ts";
+import { guestPartnerOffers } from "./partners.ts";
 import type {
   Attrs,
   BroadcastRec,
@@ -345,6 +346,8 @@ export function card(app: App, c: CustomerRec): S["GuestCard"] {
   if (survey) out.survey = survey;
   const surveyReward = pendingSurveyReward(app, c);
   if (surveyReward) out.surveyReward = surveyReward;
+  const partnerOffers = guestPartnerOffers(app, c);
+  if (partnerOffers.length > 0) out.partnerOffers = partnerOffers;
   return out;
 }
 

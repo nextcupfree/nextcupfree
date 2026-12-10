@@ -14,7 +14,13 @@ describe("paidPlan", () => {
   it("has every paid feature and no Location, Register or Program quota", () => {
     const p = paidPlan();
     expect([...p.features].sort()).toEqual(["birthday", "branding", "broadcasts", "broadcasts.scheduled", "broadcasts.segments", "export", "happyHours", "referrals", "reminders", "reports.builder", "surveys", "tiers"]);
-    expect(p.quotas).toEqual({ "broadcasts.perCustomerPerWeek": 2, "attrs.maxBytes": 4096, "images.max": 20, "cardImports.max": 10_000 });
+    expect(p.quotas).toEqual({ "broadcasts.perCustomerPerWeek": 2, "attrs.maxBytes": 4096, "images.max": 20, "cardImports.max": 10_000, "partners.max": 10 });
+  });
+});
+
+describe("freePlan", () => {
+  it("allows 2 Partnerships", () => {
+    expect(freePlan().quotas["partners.max"]).toBe(2);
   });
 });
 

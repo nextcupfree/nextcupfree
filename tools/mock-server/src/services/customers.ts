@@ -46,14 +46,36 @@ export function balanceOf(customer: CustomerRec, programId: string, counter: str
  */
 export function createCustomer(app: App, guestId: string, business: BusinessRec, register: RegisterRec): CustomerRec {
   const customer = newCustomer(app, guestId, business.id, feedMarkers(app, register.id));
-  for (const program of programsFor(app, business.id, register.locationId)) {
+  welcomeStamps(app, customer, business.id, register);
+  return customer;
+}
+
+/**
+ * A Customer created by a Partner offer (`joinPartner`, ADR-0015): no register, welcome Stamps in every
+ * active program of the business by the rule of a first scan (ADR-0009).
+ */
+export function createPartnerCustomer(app: App, guestId: string, business: BusinessRec): CustomerRec {
+  const customer = newCustomer(app, guestId, business.id, new Set());
+  welcomeStamps(app, customer, business.id);
+  return customer;
+}
+
+function welcomeStamps(app: App, customer: CustomerRec, businessId: string, register?: RegisterRec): void {
+  for (const program of programsFor(app, businessId, register?.locationId)) {
     for (const [counter, config] of Object.entries(program.counters)) {
       const welcome = config.welcome ?? 0;
       if (welcome <= 0) continue;
-      applyOperation(app, { businessId: business.id, customerId: customer.id, programId: program.id, counter, kind: "welcome", amount: welcome, registerId: register.id });
+      applyOperation(app, {
+        businessId,
+        customerId: customer.id,
+        programId: program.id,
+        counter,
+        kind: "welcome",
+        amount: welcome,
+        ...(register ? { registerId: register.id } : {}),
+      });
     }
   }
-  return customer;
 }
 
 /** A Customer without welcome Stamps and without a register (a Card import claim). */

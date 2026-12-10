@@ -11,6 +11,7 @@ import { attachDevice, claimInstall, createInstallLink, installManifest, recover
 import { claimCardImport } from "../services/card-imports.ts";
 import { sendFeedback } from "../services/feedback.ts";
 import { answerSurvey } from "../services/surveys.ts";
+import { joinPartner } from "../services/partners.ts";
 import { deleteBirthday, setBirthday } from "../services/birthday.ts";
 import { acceptReferral, referralLink } from "../services/referrals.ts";
 import { confirm } from "../services/redemption.ts";
@@ -51,6 +52,8 @@ export const guestHandlers: Handlers = {
     status: 201,
     body: answerSurvey(ctx.app, guestOf(ctx), ctx.params["customerId"] ?? "", ctx.body as S["SurveyResponseInput"]),
   }),
+  joinPartner: (ctx) =>
+    ok(joinPartner(ctx.app, guestOf(ctx), ctx.params["partnerId"] ?? "", ctx.body as S["PartnerJoinInput"], ctx.req.socket.remoteAddress ?? "unknown")),
   setBirthday: (ctx) => ok(setBirthday(ctx.app, guestOf(ctx), ctx.params["customerId"] ?? "", ctx.body as S["BirthdayInput"])),
   deleteBirthday: (ctx) => {
     deleteBirthday(ctx.app, guestOf(ctx), ctx.params["customerId"] ?? "");

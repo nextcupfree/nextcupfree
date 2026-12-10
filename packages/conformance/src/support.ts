@@ -1,6 +1,6 @@
 // Shared helpers: per-actor cookie jars and a seeded world.
 import { type Client, createClient, ProtocolError, Transport } from "@nextcupfree/sdk";
-import type { Broadcast, BroadcastStatus, CardImportLink, GuestEvent, Operation, ProgramConfig, Query, RegisterEvent, Schemas, TestBusiness, TestBusinessInput } from "@nextcupfree/sdk";
+import type { Broadcast, BroadcastStatus, CardImportLink, GuestEvent, Operation, Partner, ProgramConfig, Query, RegisterEvent, Schemas, TestBusiness, TestBusinessInput } from "@nextcupfree/sdk";
 
 /** A `kind` of NotificationPayload. */
 export type NotificationKind = Schemas["NotificationPayload"]["kind"];
@@ -336,6 +336,45 @@ export function ofType<T extends string>(type: T) {
 /** Scans a register of business A and returns the guest's Customer id there. */
 export async function scanIn(b: TestBusiness, guest: Actor, location = 0): Promise<string> {
   return (await guest.client.guest.scan({ registerCode: loc(b, location).registerCode })).customer.id;
+}
+
+/** Another business with its Owner, e.g. a third partner (`/_test/businesses`). */
+export async function otherBusiness(name: string, program: ProgramConfig = exampleProgram(), plan?: NonNullable<TestBusinessInput["plan"]>) {
+  const input: TestBusinessInput = { name, locations: 1, program };
+  if (plan) input.plan = plan;
+  const business = await admin.client.testSupport.createBusiness(input);
+  return { business, owner: await staff(`owner of ${name}`, business.businessId, "owner") };
+}
+
+/** The token of a Partner invite link (`<admin app>/partners/accept?token=<token>`). */
+export function partnerInviteToken(url: string): string {
+  const token = new URL(url).searchParams.get("token");
+  if (!token) throw new Error(`no token in ${url}`);
+  return token;
+}
+
+/** A Partnership: `inviter` creates a Partner invite and `acceptor` accepts it. Returns its id and both views. */
+export async function partnerPair(inviter: Actor, acceptor: Actor): Promise<{ id: string; inviterView: Partner; acceptorView: Partner }> {
+  const { token } = await inviter.client.partners.createInvite();
+  const acceptorView = await acceptor.client.partners.acceptInvite(token);
+  const inviterView = (await inviter.client.entities.get("partner", acceptorView.id)) as Partner;
+  return { id: acceptorView.id, inviterView, acceptorView };
+}
+
+/** Writes the offer of the Owner's business in a Partnership (`null` removes it). */
+export async function setPartnerOffer(owner: Actor, partnerId: string, myOffer: Schemas["PartnerPatch"]["myOffer"]): Promise<Partner> {
+  return (await owner.client.entities.update("partner", partnerId, { myOffer } as never)) as Partner;
+}
+
+/**
+ * The guest taps "Получить карту" on a Partner offer shown on the card of `customerId`'s business.
+ * Returns the answer and the guest's card at the partner.
+ */
+export async function joinPartnerAs(guest: Actor, partnerId: string, customerId: string, idempotencyKey?: string) {
+  const joined = await guest.client.guest.joinPartner(partnerId, { customerId }, idempotencyKey ? { idempotencyKey } : {});
+  const card = joined.cards.find((c) => c.business.id === joined.businessId);
+  if (!card) throw new Error(`no card of ${joined.businessId} after joinPartner`);
+  return { joined, card };
 }
 
 /** Saves a Push subscription for the guest's device and the Marketing consent of one business. */

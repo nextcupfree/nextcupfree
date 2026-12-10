@@ -37,6 +37,8 @@ export class App {
     email: new RateLimiter("email", 10, 60_000),
     /** Survey answers per device. */
     survey: new RateLimiter("survey", 20, 60_000),
+    /** Partner joins per IP address (`joinPartner`). */
+    partnerJoin: new RateLimiter("partnerJoin", 30, 60_000),
   };
   readonly vapidPublicKey = generateVapidPublicKey();
   /** `http://host:port` once listening. */
@@ -77,6 +79,7 @@ export class App {
     this.limiters.scan.clear();
     this.limiters.email.clear();
     this.limiters.survey.clear();
+    this.limiters.partnerJoin.clear();
   }
 }
 

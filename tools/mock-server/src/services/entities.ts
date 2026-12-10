@@ -17,6 +17,7 @@ import { feedbackOf, markRead } from "./feedback.ts";
 import { imagesOf, removeImage } from "./images.ts";
 import { planPaymentsOf, planPaymentView } from "./plan-payments.ts";
 import { checkCreateFeature, createSurvey, deleteSurvey, responsesOf, responseView, surveysOf, surveyView, updateSurvey } from "./surveys.ts";
+import { endPartnership, partnershipsOf, partnerView, updatePartner } from "./partners.ts";
 import * as views from "./views.ts";
 
 const log = logger("entities");
@@ -172,6 +173,18 @@ const kinds: Record<string, Kind> = {
     hasAttrs: false,
     newestFirst: true,
     remove: (app, _c, rec) => void app.store.surveyResponses.delete(rec.id),
+  },
+
+  // One Partnership, seen from the caller's business; created only by `partnerInvite.accept`.
+  partner: {
+    all: (app, businessId) => partnershipsOf(app, businessId),
+    view: (app, rec, c) => partnerView(app, app.store.partnerships.get(rec.id) ?? (rec as never), c.business.id),
+    cashierList: false,
+    cashierReads: () => false,
+    hasAttrs: false,
+    patchSchema: "PartnerPatch",
+    update: (app, c, rec, patch) => updatePartner(app, c, rec.id, patch as S["PartnerPatch"]),
+    remove: (app, c, rec) => endPartnership(app, c, rec.id),
   },
 
   "plan-payment": {

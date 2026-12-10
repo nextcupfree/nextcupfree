@@ -74,6 +74,10 @@ const rows: Row[] = [
     method: "PUT", path: "/guest/customers/cus_1/birthday", body: { month: 3, day: 16, consent: { textVersion: "v1" } },
   },
   {
+    operationId: "joinPartner", call: (c) => c.guest.joinPartner("prt/1", { customerId: "cus_1" }),
+    method: "POST", path: "/guest/partner-offers/prt%2F1/join", body: { customerId: "cus_1" },
+  },
+  {
     operationId: "createSurveyResponse", call: (c) => c.guest.answerSurvey("cus_1", { surveyId: "srv_1", answers: [{ questionId: "taste", rating: 5 }] }),
     method: "POST", path: "/guest/customers/cus_1/survey-responses", body: { surveyId: "srv_1", answers: [{ questionId: "taste", rating: 5 }] },
     response: () => json(201, { id: "srs_1", createdAt: "2026-12-10T10:00:00Z" }),
@@ -164,6 +168,7 @@ const rows: Row[] = [
     operationId: "patchEntityAttrs", call: (c) => c.entities.patchAttrs("customer", "cus_1", { scope: "staff", patch: { note: "без сахара" } }),
     method: "PATCH", path: "/entities/customer/cus_1/attrs", body: { scope: "staff", patch: { note: "без сахара" } },
   },
+  { operationId: "getPartnerInvite", call: (c) => c.partners.previewInvite("tok/1"), method: "GET", path: "/partner-invites/tok%2F1" },
   { operationId: "getSurveyResults", call: (c) => c.surveys.results("srv/1"), method: "GET", path: "/surveys/srv%2F1/results" },
   { operationId: "getEntitySchema", call: (c) => c.entitySchemas.get("x-menu"), method: "GET", path: "/entity-schemas/x-menu" },
   {
@@ -187,6 +192,8 @@ const rows: Row[] = [
     method: "POST", path: "/commands/operation.adjust", body: { customerId: "cus_1", programId: "prg_1", counter: "stamps", amount: -1, reason: "ошибка" },
   },
   { operationId: "staffInvite", call: (c) => c.commands.staffInvite({ role: "cashier" }), method: "POST", path: "/commands/staff.invite", body: { role: "cashier" } },
+  { operationId: "createPartnerInvite", call: (c) => c.partners.createInvite(), method: "POST", path: "/commands/partnerInvite.create" },
+  { operationId: "acceptPartnerInvite", call: (c) => c.partners.acceptInvite("tok_1"), method: "POST", path: "/commands/partnerInvite.accept", body: { token: "tok_1" } },
   { operationId: "broadcastSend", call: (c) => c.commands.broadcastSend({ broadcastId: "brd_1" }), method: "POST", path: "/commands/broadcast.send", body: { broadcastId: "brd_1" } },
   { operationId: "startTrial", call: (c) => c.commands.startTrial(), method: "POST", path: "/commands/trial.start" },
   {

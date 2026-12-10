@@ -8,6 +8,7 @@ import { meta } from "./resources/meta.ts";
 import { registers } from "./resources/registers.ts";
 import { reports } from "./resources/reports.ts";
 import { surveys } from "./resources/surveys.ts";
+import { partners } from "./resources/partners.ts";
 import { testSupport } from "./resources/test-support.ts";
 import { Transport, type TransportOptions } from "./transport/http.ts";
 
@@ -34,6 +35,7 @@ export function createClient(opts: ClientOptions) {
     commands: commands(ctx),
     reports: reports(ctx),
     surveys: surveys(ctx),
+    partners: partners(ctx),
     images: images(ctx),
     testSupport: testSupport(ctx),
   };

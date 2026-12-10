@@ -1,4 +1,4 @@
-// Server bonuses of a staff accrual (ADR-0012, ADR-0013): Tier, happy hour, birthday and referral bonuses. A bonus never refuses
+// Server bonuses of a staff accrual (ADR-0012…ADR-0015): Tier, happy hour, birthday, referral, partner and survey bonuses. A bonus never refuses
 // the accrual: without carry-over it is cut to the room under the largest reward, and none is written at 0.
 import type { App } from "../app.ts";
 import { largestReward } from "../models/program.ts";
@@ -18,7 +18,7 @@ export function writeBonus(
   program: ProgramRec,
   customer: CustomerRec,
   counter: string,
-  kind: "tier" | "referral" | "happyHour" | "birthday" | "survey",
+  kind: "tier" | "referral" | "happyHour" | "birthday" | "partner" | "survey",
   amount: number,
   by: { staffId?: string; registerId?: string } = {},
 ): Bonus | undefined {
