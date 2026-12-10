@@ -10,6 +10,9 @@ export const marketingConsentVersion = "marketing-v1";
 export const consentMessages = defineMessages({
   ru: { "consent.marketing-v1": "Согласен получать акции и новости от «{business}»" },
   en: { "consent.marketing-v1": "I agree to receive offers and news from “{business}”" },
+  kk: { "consent.marketing-v1": "«{business}» мекемесінен акциялар мен жаңалықтар алуға келісемін" },
+  uz: { "consent.marketing-v1": "“{business}” muassasasidan aksiyalar va yangiliklar olishga roziman" },
+  de: { "consent.marketing-v1": "Ich bin damit einverstanden, Angebote und Neuigkeiten von „{business}“ zu erhalten" },
 });
 
 export const consentTextKey = `consent.${marketingConsentVersion}` as const;

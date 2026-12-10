@@ -14,6 +14,14 @@ describe("formatUnits", () => {
     ["ru", stamps, 2, "2 отметки"],
     ["ru", stamps, 5, "5 отметок"],
     ["en", stamps, 1, "1 stamp"],
+    ["de", points, 1, "1 Punkt"],
+    ["de", points, 25, "25 Punkte"],
+    ["de", stamps, 1, "1 Stempel"],
+    ["de", stamps, 2, "2 Stempel"],
+    ["kk", points, 25, "25 ұпай"],
+    ["kk", stamps, 2, "2 белгі"],
+    ["uz", points, 25, "25 ball"],
+    ["uz", stamps, 2, "2 belgi"],
     ["en", { mechanic: "x", counters: {}, rewards: [] }, 7, "7"],
   ] as const)("%s %s %i → %s", ([locale, program, count, text]) => {
     expect(formatUnits(locale, program, count)).toBe(text);

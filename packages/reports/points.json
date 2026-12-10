@@ -1,7 +1,7 @@
 {
   "id": "points",
-  "title": { "ru": "Начисленные баллы", "en": "Points given" },
-  "description": { "ru": "По дням за 30 дней, с приветственными", "en": "Per day, last 30 days, welcome points included" },
+  "title": { "ru": "Начисленные баллы", "en": "Points given", "kk": "Есептелген ұпайлар", "uz": "Berilgan ballar", "de": "Vergebene Punkte" },
+  "description": { "ru": "По дням за 30 дней, с приветственными", "en": "Per day, last 30 days, welcome points included", "kk": "Күн бойынша, соңғы 30 күн, сәлемдесу ұпайларымен қоса", "uz": "Kunlar boʻyicha, oxirgi 30 kun, xush kelibsiz ballari bilan", "de": "Pro Tag, letzte 30 Tage, inklusive Willkommenspunkte" },
   "mechanic": "points",
   "query": {
     "dataset": "operations",

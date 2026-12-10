@@ -1,8 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { rememberedRegister, rememberRegister } from "../../shared/current-register.ts";
-import { cashierSession, errorBody, fakeServer, ownerSession, renderApp } from "../../test-utils.tsx";
+import { cashier, cashierSession, errorBody, fakeServer, owner, ownerSession, renderApp } from "../../test-utils.tsx";
 import { credentialJson, creationOptions, installCredentials, uninstallCredentials } from "../../test-webauthn.ts";
 
 afterEach(uninstallCredentials);
@@ -58,5 +58,42 @@ describe("AccountPage", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
     expect(server.find("POST /auth/logout")).toHaveLength(1);
     expect(rememberedRegister()).toBeNull();
+  });
+});
+
+describe("AccountPage language", () => {
+  // The header has a language select too; these tests use the one of the page.
+  const page = () => within(screen.getByRole("main"));
+
+  it("switches the language and saves it as the Staff member's own locale", async () => {
+    const server = fakeServer({ "PATCH /entities/staff/stf_cashier": () => ({ body: cashier({ locale: "de" }) }) });
+    renderApp({ route: "/account", session: cashierSession(), server });
+    await userEvent.selectOptions(await page().findByRole("combobox", { name: "Language" }), "Deutsch");
+    await waitFor(() => expect(server.find("PATCH /entities/staff/stf_cashier")).toHaveLength(1));
+    expect(server.find("PATCH /entities/staff/stf_cashier")[0]?.body).toEqual({ locale: "de" });
+    expect((page().getByRole("combobox", { name: "Sprache" }) as HTMLSelectElement).value).toBe("de");
+    expect(document.documentElement.lang).toBe("de");
+    expect(localStorage.getItem("ncf.admin.locale")).toBe("de");
+  });
+
+  it("keeps the local choice when the server cannot be reached", async () => {
+    const server = fakeServer({
+      "PATCH /entities/staff/stf_owner": () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    renderApp({ route: "/account", session: ownerSession(), server });
+    await userEvent.selectOptions(await page().findByRole("combobox", { name: "Language" }), "Қазақша");
+    await waitFor(() => expect(server.find("PATCH /entities/staff/stf_owner")).toHaveLength(1));
+    expect(server.find("PATCH /entities/staff/stf_owner")[0]?.body).toEqual({ locale: "kk" });
+    expect((page().getByRole("combobox", { name: "Тіл" }) as HTMLSelectElement).value).toBe("kk");
+    expect(localStorage.getItem("ncf.admin.locale")).toBe("kk");
+  });
+
+  it("does not patch when the language is already the Staff member's", async () => {
+    const server = fakeServer({ "PATCH /entities/staff/stf_owner": () => ({ body: owner({ locale: "ru" }) }) });
+    renderApp({ route: "/account", session: ownerSession({ locale: "en" }), server });
+    expect(((await page().findByRole("combobox", { name: "Language" })) as HTMLSelectElement).value).toBe("en");
+    expect(server.find("PATCH /entities/staff/stf_owner")).toHaveLength(0);
   });
 });

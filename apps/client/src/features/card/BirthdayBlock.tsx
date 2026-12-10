@@ -13,7 +13,7 @@ import {
   birthdayConsentVersion,
   birthdayProgramOf,
   daysInMonth,
-  formatGiftDays,
+  formatGiftRange,
   formatMonthDay,
   giftWindow,
   type MonthDay,
@@ -146,7 +146,7 @@ function StoredBirthday({ card, onChange }: { card: GuestCard; onChange: () => v
   const program = birthdayProgramOf(card);
   const stored = card.birthday;
   if (!program || !stored) return null;
-  const window = formatGiftDays(giftWindow(stored, program.birthday.windowDays, new Date()), locale);
+  const giftDays = formatGiftRange(giftWindow(stored, program.birthday.windowDays, new Date()), locale);
   const status = card.customer.birthdayBonus?.[program.id];
   const changeable = Date.now() >= Date.parse(stored.changeableAt);
   const changeableOn = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(Date.parse(stored.changeableAt));
@@ -165,7 +165,7 @@ function StoredBirthday({ card, onChange }: { card: GuestCard; onChange: () => v
   return (
     <>
       <p className="ncf-birthday__text">{t("birthday.stored", { date: formatMonthDay(stored, locale) })}</p>
-      <p className="ncf-muted">{t("birthday.window", window)}</p>
+      <p className="ncf-muted">{t("birthday.window", { days: giftDays })}</p>
       {status ? <Notice tone={status === "early" ? "info" : "success"}>{t(`birthday.status.${status}`)}</Notice> : null}
       <div className="ncf-birthday__actions">
         <Button variant="secondary" onClick={onChange} disabled={!changeable}>

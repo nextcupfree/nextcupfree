@@ -9,11 +9,16 @@ function memoryStorage(initial: Record<string, string> = {}) {
 describe("locale", () => {
   it("prefers the saved choice", () => {
     expect(initialLocale(memoryStorage({ [localeStorageKey]: "en" }), ["ru-RU"])).toBe("en");
+    expect(initialLocale(memoryStorage({ [localeStorageKey]: "kk" }), ["ru-RU"])).toBe("kk");
+    expect(initialLocale(memoryStorage({ [localeStorageKey]: "de" }), ["ru-RU"])).toBe("de");
   });
 
   it("falls back to the browser languages for a missing or invalid choice", () => {
     expect(initialLocale(memoryStorage(), ["ru-RU"])).toBe("ru");
-    expect(initialLocale(memoryStorage({ [localeStorageKey]: "de" }), ["de", "en"])).toBe("en");
+    expect(initialLocale(memoryStorage(), ["uz-UZ"])).toBe("uz");
+    expect(initialLocale(memoryStorage(), ["kk-KZ", "ru"])).toBe("kk");
+    expect(initialLocale(memoryStorage(), ["de-AT"])).toBe("de");
+    expect(initialLocale(memoryStorage({ [localeStorageKey]: "fr" }), ["fr", "en"])).toBe("en");
   });
 
   it("survives storage errors", () => {

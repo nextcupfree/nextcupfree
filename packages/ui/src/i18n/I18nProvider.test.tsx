@@ -4,7 +4,7 @@ import { I18nProvider, useFormatters, useT } from "./I18nProvider.tsx";
 import { defineMessages } from "./messages.ts";
 import type { Locale } from "./locale.ts";
 
-const bundle = defineMessages({ ru: { title: "Карта" }, en: { title: "Card" } });
+const bundle = defineMessages({ ru: { title: "Карта" }, en: { title: "Card" }, kk: { title: "Карта" }, uz: { title: "Karta" }, de: { title: "Karte" } });
 
 function Title() {
   const t = useT(bundle);

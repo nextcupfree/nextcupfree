@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { coreMessages, errorMessageKey } from "./core-messages.ts";
+import { locales } from "./locale.ts";
 
 type Spec = { components: { schemas: { ErrorCode: { enum: string[] } } } };
 
@@ -15,11 +16,24 @@ describe("coreMessages", () => {
     expect(errorCodes.length).toBeGreaterThan(0);
   });
 
-  it.each(errorCodes)("has a message for %s in both languages", (code) => {
+  it.each(errorCodes)("has a message for %s in every language", (code) => {
     const key = errorMessageKey(code);
     expect(key).toBe(`error.${code}`);
-    expect(coreMessages.ru[key]).toBeTruthy();
-    expect(coreMessages.en[key]).toBeTruthy();
+    for (const locale of locales) expect(coreMessages[locale][key], locale).toBeTruthy();
+  });
+
+  it("has the generic and network messages in every language", () => {
+    for (const locale of locales) {
+      expect(coreMessages[locale]["error.UNKNOWN"], locale).toBeTruthy();
+      expect(coreMessages[locale]["error.NETWORK"], locale).toBeTruthy();
+    }
+  });
+
+  it("names every language in that language, the same in every UI language", () => {
+    const names = { ru: "Русский", en: "English", kk: "Қазақша", uz: "Oʻzbekcha", de: "Deutsch" };
+    for (const ui of locales) {
+      for (const language of locales) expect(coreMessages[ui][`language.${language}`], `${ui}: ${language}`).toBe(names[language]);
+    }
   });
 
   it("words INSUFFICIENT_BALANCE without a mechanic's units", () => {

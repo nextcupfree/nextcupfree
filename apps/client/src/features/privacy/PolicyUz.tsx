@@ -1,0 +1,69 @@
+import type { OperatorDetails } from "./PolicyPage.tsx";
+
+/** Privacy policy, Uzbek (Latin) translation. The Russian text prevails. */
+export function PolicyUz({ operator }: { operator: OperatorDetails }) {
+  return (
+    <>
+      <p>{operator.effectiveDate} dan boshlab amal qiladi. Bu tarjima; rus tilidagi matn ustun turadi.</p>
+      <h2>Maʼlumotlarni kim qayta ishlaydi</h2>
+      <p>
+        Shaxsiy maʼlumotlar operatori — {operator.name} ({operator.registration}), manzil: {operator.address}. Maʼlumotlar boʻyicha savollar va soʻrovlar: {operator.contactEmail}.
+      </p>
+      <h2>Biz nimani saqlaymiz</h2>
+      <ul>
+        <li>Kartalaringizni tanish uchun cookieʼdagi qurilmaning tasodifiy identifikatori. Cookie 400 kungacha saqlanadi.</li>
+        <li>Muassasalardagi kartalaringiz: mehmon raqami, belgilar hamda ularni hisoblash va yechib olish tarixi.</li>
+        <li>Bildirishnomalarga obuna, agar ularni yoqqan boʻlsangiz: brauzer bildirishnomalarni yetkazish uchun bergan manzil.</li>
+        <li>Aksiyalar va yangiliklarni olishga roziliklar: muassasa, rozilik matnining versiyasi va uni bergan yoki qaytarib olgan vaqtingiz.</li>
+        <li>Tiklash usullari, agar ularni qoʻshgan boʻlsangiz: passkeyʼning ochiq kaliti va email.</li>
+        <li>
+          Bogʻlangan Telegram, Yandex ID yoki VK ID akkaunti, agar uni bogʻlagan boʻlsangiz: faqat provayderdagi identifikatoringiz xeshi va bogʻlangan sana. Akkauntning ismi, surati,
+          logini va emailini biz olmaymiz va saqlamaymiz.
+        </li>
+        <li>Agar doʻstlaringizni taklif qilgan boʻlsangiz, taklif havolangiz kodi va siz kimning havolasi orqali kelganingiz haqidagi belgi.</li>
+        <li>
+          Sovgʻa olish uchun muassasa kartasida kiritgan boʻlsangiz, tugʻilgan kuningiz va oyingiz: yilsiz, sizning roziligingiz bilan (matn versiyasi va vaqti). Kassir sanani koʻrmaydi —
+          faqat sovgʻa kunlarida 🎂 belgisini koʻradi. Sanani kartada istalgan vaqtda oʻchirish mumkin, oʻzgartirish esa — yiliga bir marta.
+        </li>
+        <li>Egasiga yuborgan fikrlaringiz: baho, matn va vaqt. Ularni faqat muassasa egasi oʻqiydi; matn maʼlumotlaringiz bilan birga oʻchiriladi.</li>
+        <li>
+          Muassasa soʻrovnomalariga javoblaringiz, agar ulardan oʻtgan boʻlsangiz: tanlangan variantlar, baholar, matn va vaqt. Ularni faqat muassasa egasi koʻradi; javoblar
+          maʼlumotlaringiz bilan birga oʻchiriladi.
+        </li>
+      </ul>
+      <h2 id="partners">Muassasalarning hamkorlari</h2>
+      <p>
+        Muassasa kartangizda oʻz hamkorlari — boshqa muassasalarning takliflarini koʻrsatishi mumkin. Hamkordagi kartani faqat oʻzingiz “Karta olish” tugmasini bosib olasiz. Hamkor siz
+        haqingizda hech narsa bilmaydi: na mehmon raqamingizni, na belgilaringizni, na birinchi muassasadagi xaridlaringiz tarixini. Hamkordagi kartangiz — birinchi muassasadagi karta
+        bilan hech qanday bogʻlanmagan alohida karta. Muassasalar faqat hamkorlik orqali yana bir mehmon kelganini bilishadi: bu siz haqingizda maʼlumotsiz oddiy son. Takliflar blokini
+        kartada yashirish va sozlamalarda qaytarish mumkin; bu faqat qurilmangizda saqlanadi.
+      </p>
+      <h2>Biz nimani soʻramaymiz</h2>
+      <p>
+        Biz ismingiz, telefoningiz va tugʻilgan yilingizni soʻramaymiz va geolokatsiyadan foydalanmaymiz. Tugʻilgan kun va oy — faqat sovgʻa uchun oʻzingiz kiritsangiz. Email faqat
+        kartalarni tiklash uchun va faqat oʻzingiz kiritsangiz kerak.
+      </p>
+      <h2>Nima uchun</h2>
+      <p>
+        Belgilarni hisoblash, sovgʻalarni yechib olishni bildirishnoma orqali tasdiqlash, kartalarni tiklash va roziligingiz bilan muassasalarning aksiyalarini yuborish hamda tugʻilgan kun
+        sovgʻasini berish uchun.
+      </p>
+      <h2>Maʼlumotlar qayerda saqlanadi</h2>
+      <p>
+        Maʼlumotlar Rossiyadagi serverlarda saqlanadi. Bildirishnomalarni brauzeringizning bildirishnoma xizmati (masalan, Apple, Google yoki Mozilla) yetkazadi: unga faqat
+        bildirishnomaning shifrlangan mazmuni uzatiladi.
+      </p>
+      <h2>Qancha vaqt saqlaymiz</h2>
+      <p>
+        Kartalardan foydalanayotganingizcha yoki maʼlumotlar oʻchirilgunga qadar. Tugʻilgan kun — uni oʻchirmaguningizcha. Oʻchirilgandan keyin muassasalar hisobotlaridagi operatsiyalar
+        siz bilan bogʻlanmagan holda qoladi.
+      </p>
+      <h2>Sizning huquqlaringiz</h2>
+      <ul>
+        <li>Muassasa aksiyalariga roziligingizni qaytarib olish — kartada yoki sozlamalarda.</li>
+        <li>Barcha maʼlumotlarni oʻchirish — sozlamalardagi “Maʼlumotlarimni oʻchirish” tugmasi. Shundan soʻng belgilarni qaytarib boʻlmaydi.</li>
+        <li>Maʼlumotlaringiz haqida maʼlumot soʻrash yoki ularni aniqlashtirish — {operator.contactEmail} manzili orqali.</li>
+      </ul>
+    </>
+  );
+}

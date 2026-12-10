@@ -1,4 +1,5 @@
 // Plan features (`business.plan.features`): the UI marks locked actions before the server refuses them.
+import type { Locale } from "@nextcupfree/ui";
 import type { Business, PaidPeriod, PlanOffer, Price, Trial } from "./types.ts";
 
 /** Sending and delivering Broadcasts at all (drafts and Segments can be saved on any plan). */
@@ -46,9 +47,15 @@ export function paidDaysLeft(paidPeriod: PaidPeriod, now: number): number | unde
   return left > 0 ? Math.ceil(left / dayMs) : undefined;
 }
 
-/** A price in whole rubles, e.g. «990 ₽» (amounts are kopecks). */
-export function formatPrice(price: Price): string {
-  return new Intl.NumberFormat("ru-RU", { style: "currency", currency: price.currency, maximumFractionDigits: 0 }).format(price.amount / 100);
+/**
+ * A price in whole units in the UI language's number format (amounts are kopecks):
+ * «9 900 ₽», «9,900 ₽», «9.900 ₽». Rubles keep the sign after the number in every
+ * language, as `formatRubles` does; another currency uses the language's own format.
+ */
+export function formatPrice(price: Price, locale: Locale): string {
+  const amount = price.amount / 100;
+  if (price.currency === "RUB") return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(amount)} ₽`;
+  return new Intl.NumberFormat(locale, { style: "currency", currency: price.currency, maximumFractionDigits: 0 }).format(amount);
 }
 
 /** How a Plan offer's period is named: the month and year offers by name, others by days. */

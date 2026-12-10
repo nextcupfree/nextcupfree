@@ -1,7 +1,7 @@
 {
   "id": "visits-by-location",
-  "title": { "ru": "Визиты по точкам", "en": "Visits by location" },
-  "description": { "ru": "Сканы карт в каждой точке за 30 дней", "en": "Card scans at each location, last 30 days" },
+  "title": { "ru": "Визиты по точкам", "en": "Visits by location", "kk": "Нүктелер бойынша келулер", "uz": "Filiallar boʻyicha tashriflar", "de": "Besuche nach Standort" },
+  "description": { "ru": "Сканы карт в каждой точке за 30 дней", "en": "Card scans at each location, last 30 days", "kk": "Әр нүктедегі карта сканерлеулері, соңғы 30 күн", "uz": "Har bir filialdagi karta skanerlari, oxirgi 30 kun", "de": "Kartenscans je Standort, letzte 30 Tage" },
   "query": {
     "dataset": "scans",
     "measures": ["count"],

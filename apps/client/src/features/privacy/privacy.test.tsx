@@ -121,6 +121,9 @@ describe("PolicyPage", () => {
   it.each([
     ["ru", "Что мы храним", "Оператор персональных данных — ИП Иванов И. И."],
     ["en", "What we store", "The personal data operator is ИП Иванов И. И."],
+    ["kk", "Біз не сақтаймыз", "Дербес деректер операторы — ИП Иванов И. И."],
+    ["uz", "Biz nimani saqlaymiz", "Shaxsiy maʼlumotlar operatori — ИП Иванов И. И."],
+    ["de", "Was wir speichern", "Verantwortlich für die Verarbeitung personenbezogener Daten ist ИП Иванов И. И."],
   ] as const)("renders the %s policy with operator details", async (locale, heading, operatorLine) => {
     renderApp({ route: "/p", locale, routes: [{ path: "/p", element: <PolicyPage details={filled} /> }] });
     expect(await screen.findByRole("heading", { name: heading })).toBeTruthy();
@@ -131,6 +134,9 @@ describe("PolicyPage", () => {
   it.each([
     ["ru", "Что мы храним", /^День и месяц рождения, если/],
     ["en", "What we store", /^Your birthday \(day and month\), if/],
+    ["kk", "Біз не сақтаймыз", /^Сыйлық алу үшін мекеменің картасында көрсеткен болсаңыз, туған күніңіз/],
+    ["uz", "Biz nimani saqlaymiz", /^Sovgʻa olish uchun muassasa kartasida kiritgan boʻlsangiz, tugʻilgan kuningiz/],
+    ["de", "Was wir speichern", /^Tag und Monat Ihres Geburtstags, falls/],
   ] as const)("the %s policy explains the birthday: what, why, how to delete", async (locale, heading, line) => {
     renderApp({ route: "/p", locale, routes: [{ path: "/p", element: <PolicyPage details={filled} /> }] });
     await screen.findByRole("heading", { name: heading });
@@ -140,6 +146,9 @@ describe("PolicyPage", () => {
   it.each([
     ["ru", "Партнёры заведений", /Партнёр не узнаёт о вас ничего/, /отдельная карта/],
     ["en", "Partners of businesses", /The partner learns nothing about you/, /a separate card/],
+    ["kk", "Мекемелердің серіктестері", /Серіктес сіз туралы ештеңе білмейді/, /бөлек карта/],
+    ["uz", "Muassasalarning hamkorlari", /Hamkor siz haqingizda hech narsa bilmaydi/, /alohida karta/],
+    ["de", "Partner der Betriebe", /Der Partner erfährt nichts über Sie/, /eine eigene Karte/],
   ] as const)("the %s policy explains partner offers", async (locale, heading, nothing, separate) => {
     renderApp({ route: "/p", locale, routes: [{ path: "/p", element: <PolicyPage details={filled} /> }] });
     const title = await screen.findByRole("heading", { name: heading });

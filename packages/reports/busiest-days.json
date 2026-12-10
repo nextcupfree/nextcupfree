@@ -1,7 +1,7 @@
 {
   "id": "busiest-days",
-  "title": { "ru": "Загруженные дни", "en": "Busiest days" },
-  "description": { "ru": "Визиты по дням недели за 90 дней", "en": "Visits by day of the week, last 90 days" },
+  "title": { "ru": "Загруженные дни", "en": "Busiest days", "kk": "Қарбалас күндер", "uz": "Eng band kunlar", "de": "Stärkste Tage" },
+  "description": { "ru": "Визиты по дням недели за 90 дней", "en": "Visits by day of the week, last 90 days", "kk": "Апта күндері бойынша келулер, соңғы 90 күн", "uz": "Hafta kunlari boʻyicha tashriflar, oxirgi 90 kun", "de": "Besuche nach Wochentag, letzte 90 Tage" },
   "query": {
     "dataset": "scans",
     "measures": ["count"],

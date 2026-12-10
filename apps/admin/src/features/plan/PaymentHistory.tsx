@@ -1,4 +1,4 @@
-import { useFormatters, useT } from "@nextcupfree/ui";
+import { useFormatters, useLocale, useT } from "@nextcupfree/ui";
 import { useCallback } from "react";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { listAll } from "../../shared/entities.ts";
@@ -16,6 +16,7 @@ const shown = 20;
 export function PaymentHistory({ version }: { version: number }) {
   const t = useT(planMessages);
   const { formatDate } = useFormatters();
+  const { locale } = useLocale();
   const sdk = useSdk();
   // `version` grows when a payment settles on this page: the list loads again.
   const load = useCallback(async () => {
@@ -45,7 +46,7 @@ export function PaymentHistory({ version }: { version: number }) {
               <tr key={p.id}>
                 <td>{formatDate(p.createdAt)}</td>
                 <td>{periodName({ id: p.offerId, days: p.days }, t)}</td>
-                <td>{formatPrice(p.price)}</td>
+                <td>{formatPrice(p.price, locale)}</td>
                 <td>{t(`status.${p.status}`)}</td>
               </tr>
             ))}

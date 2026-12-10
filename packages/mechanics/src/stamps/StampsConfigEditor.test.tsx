@@ -85,6 +85,12 @@ describe("StampsConfigEditor", () => {
     expect(last(onChange).assetPack).toBe("pizza-slice");
   });
 
+  it("shows the asset pack titles in German", () => {
+    renderWithI18n(<Harness onChange={() => {}} />, "de");
+    expect((screen.getByRole("radio", { name: "Klassische Tassen" }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("radio", { name: "Pizza" })).toBeTruthy();
+  });
+
   it("shows field errors linked to the inputs", () => {
     renderWithI18n(
       <Harness onChange={() => {}} errors={{ welcome: "error.welcome", "reward.title": "error.required", assetPack: "error.assetPack" }} />,

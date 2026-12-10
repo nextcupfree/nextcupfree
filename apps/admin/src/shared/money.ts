@@ -14,10 +14,15 @@ export function parseRubles(text: string): number | undefined {
   return kopecks >= 1 && kopecks <= maxReceiptAmount ? kopecks : undefined;
 }
 
-/** Kopecks → the text for a rubles field: «560», «499,9» (Russian comma) or «499.9». */
+/** The decimal separator of the UI language: «,» in ru, kk, uz and de, «.» in en. */
+function decimalSeparator(locale: Locale): string {
+  return new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === "decimal")?.value ?? ".";
+}
+
+/** Kopecks → the text for a rubles field: «560», «499,9» (decimal comma) or «499.9» (English). `parseRubles` reads it back. */
 export function rublesInput(kopecks: number, locale: Locale): string {
   const rubles = Math.floor(kopecks / 100);
   const rest = kopecks % 100;
   if (rest === 0) return String(rubles);
-  return `${rubles}${locale === "ru" ? "," : "."}${String(rest).padStart(2, "0").replace(/0$/, "")}`;
+  return `${rubles}${decimalSeparator(locale)}${String(rest).padStart(2, "0").replace(/0$/, "")}`;
 }

@@ -1,6 +1,6 @@
 {
   "id": "simple-star",
-  "title": { "ru": "Звёзды", "en": "Stars" },
+  "title": { "ru": "Звёзды", "en": "Stars", "kk": "Жұлдыздар", "uz": "Yulduzlar", "de": "Sterne" },
   "stamp": { "empty": "star-empty.svg", "filled": "star-filled.svg" },
   "reward": "star-reward.svg",
   "preview": "preview.svg",

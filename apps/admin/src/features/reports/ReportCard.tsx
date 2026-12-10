@@ -1,5 +1,5 @@
 // One report of the Statistics page: runs its definition on its own and shows a number, a ratio, a chart or top guests.
-import type { ReportDefinition } from "@nextcupfree/reports";
+import { textFor, type ReportDefinition } from "@nextcupfree/reports";
 import { formatRubles } from "@nextcupfree/mechanics";
 import { Card, Spinner, useFormatters, useLocale, useT, type Translate } from "@nextcupfree/ui";
 import { useCallback, useId, type ReactNode } from "react";
@@ -48,8 +48,8 @@ export function ReportCard({ definition, timeZone, features, names = noNames, le
   return (
     <Card>
       <section className="ncf-report" aria-labelledby={headingId}>
-        <Heading id={headingId}>{definition.title[locale]}</Heading>
-        {definition.description ? <p className="ncf-muted ncf-report__description">{definition.description[locale]}</p> : null}
+        <Heading id={headingId}>{textFor(definition.title, locale)}</Heading>
+        {definition.description ? <p className="ncf-muted ncf-report__description">{textFor(definition.description, locale)}</p> : null}
         {body}
         {actions}
       </section>
@@ -119,7 +119,7 @@ export function ReportBody({ definition, data, timeZone, names }: ReportBodyProp
     ...(others.length > 0 ? { cells: others.map((o) => label(o.column, row[o.at])) } : {}),
     value: format(value(row) ?? 0),
   }));
-  const columns = [header(xColumn), ...others.map((o) => header(o.column)), definition.title[locale]];
+  const columns = [header(xColumn), ...others.map((o) => header(o.column)), textFor(definition.title, locale)];
   return (
     <>
       {view.type === "line" ? <LineChart values={values} /> : view.type === "bar" ? <BarChart values={values} /> : null}

@@ -8,4 +8,13 @@ export const planLockMessages = defineMessages({
   en: {
     "plan.more": "About the plan",
   },
+  kk: {
+    "plan.more": "Тариф туралы толығырақ",
+  },
+  uz: {
+    "plan.more": "Tarif haqida batafsil",
+  },
+  de: {
+    "plan.more": "Mehr zum Tarif",
+  },
 });

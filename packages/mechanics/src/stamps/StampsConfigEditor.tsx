@@ -1,4 +1,4 @@
-import { assetPacks } from "@nextcupfree/assets";
+import { assetPacks, textFor } from "@nextcupfree/assets";
 import { NumberField, Stack, Switch, TextField, useLocale, useT } from "@nextcupfree/ui";
 import { useId } from "react";
 import { mechanicsMessages, type MechanicsMessageKey } from "../messages.ts";
@@ -99,7 +99,7 @@ export function StampsConfigEditor({ value, onChange, errors }: ConfigEditorProp
                 onChange={() => update({ assetPack: pack.id })}
               />
               <img className="ncf-stamps-editor__preview" src={pack.preview} alt="" />
-              <span>{pack.title[locale]}</span>
+              <span>{textFor(pack.title, locale)}</span>
             </label>
           ))}
         </div>

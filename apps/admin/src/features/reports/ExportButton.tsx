@@ -54,8 +54,8 @@ export function ExportButton({ dataset, filters, timeZone, disabled = false }: E
         });
         if (!ok) return;
       }
-      // Spreadsheets in Russian locales split columns on ";".
-      const text = await sdk.reports.exportCsv({ ...scope, delimiter: locale === "ru" ? ";" : "," });
+      // Spreadsheets split columns on "," only in English; in ru, kk, uz and de the comma is the decimal separator, so ";".
+      const text = await sdk.reports.exportCsv({ ...scope, delimiter: locale === "en" ? "," : ";" });
       // Response.text() drops the BOM; Excel needs it to read UTF-8.
       saveTextFile(`nextcupfree-${dataset}-${localDate(timeZone)}.csv`, text.startsWith(bom) ? text : bom + text, "text/csv;charset=utf-8");
     } catch (cause) {

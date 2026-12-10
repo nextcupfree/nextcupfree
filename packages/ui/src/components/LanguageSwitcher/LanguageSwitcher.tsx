@@ -1,26 +1,33 @@
 import { coreMessages } from "../../i18n/core-messages.ts";
 import { useLocale, useT } from "../../i18n/I18nProvider.tsx";
-import { locales } from "../../i18n/locale.ts";
+import { locales, type Locale } from "../../i18n/locale.ts";
 import "./LanguageSwitcher.css";
 
-/** RU / EN toggle buttons; asks the app to switch through `I18nProvider`'s `onLocaleChange`. */
+function isLocale(value: string): value is Locale {
+  return (locales as readonly string[]).includes(value);
+}
+
+/**
+ * A native select of the UI languages, each named in its own language;
+ * asks the app to switch through `I18nProvider`'s `onLocaleChange`.
+ */
 export function LanguageSwitcher() {
   const { locale, setLocale } = useLocale();
   const t = useT(coreMessages);
   return (
-    <div className="ncf-language-switcher" role="group" aria-label={t("language.label")}>
+    <select
+      className="ncf-language-switcher"
+      aria-label={t("language.label")}
+      value={locale}
+      onChange={(event) => {
+        if (isLocale(event.target.value)) setLocale(event.target.value);
+      }}
+    >
       {locales.map((option) => (
-        <button
-          key={option}
-          type="button"
-          lang={option}
-          aria-pressed={option === locale}
-          className="ncf-language-switcher__option"
-          onClick={() => setLocale(option)}
-        >
+        <option key={option} value={option} lang={option}>
           {t(`language.${option}`)}
-        </button>
+        </option>
       ))}
-    </div>
+    </select>
   );
 }

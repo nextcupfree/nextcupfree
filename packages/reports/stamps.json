@@ -1,7 +1,7 @@
 {
   "id": "stamps",
-  "title": { "ru": "Выданные отметки", "en": "Stamps given" },
-  "description": { "ru": "По дням за 30 дней, с приветственными", "en": "Per day, last 30 days, welcome Stamps included" },
+  "title": { "ru": "Выданные отметки", "en": "Stamps given", "kk": "Берілген белгілер", "uz": "Berilgan belgilar", "de": "Vergebene Stempel" },
+  "description": { "ru": "По дням за 30 дней, с приветственными", "en": "Per day, last 30 days, welcome Stamps included", "kk": "Күн бойынша, соңғы 30 күн, сәлемдесу белгілерімен қоса", "uz": "Kunlar boʻyicha, oxirgi 30 kun, xush kelibsiz belgilari bilan", "de": "Pro Tag, letzte 30 Tage, inklusive Willkommensstempel" },
   "mechanic": "stamps",
   "query": {
     "dataset": "operations",

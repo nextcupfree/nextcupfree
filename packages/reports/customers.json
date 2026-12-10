@@ -1,7 +1,7 @@
 {
   "id": "customers",
-  "title": { "ru": "Клиенты", "en": "Customers" },
-  "description": { "ru": "Все гости с картой вашего бизнеса", "en": "Every guest with a card of your business" },
+  "title": { "ru": "Клиенты", "en": "Customers", "kk": "Клиенттер", "uz": "Mijozlar", "de": "Kunden" },
+  "description": { "ru": "Все гости с картой вашего бизнеса", "en": "Every guest with a card of your business", "kk": "Бизнесіңіздің картасы бар барлық қонақтар", "uz": "Biznesingiz kartasiga ega barcha mehmonlar", "de": "Alle Gäste mit einer Karte Ihres Geschäfts" },
   "query": { "dataset": "customers", "measures": ["count"] },
   "view": { "type": "number", "y": "count" }
 }

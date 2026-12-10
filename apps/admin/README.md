@@ -40,7 +40,7 @@ The Playwright E2E suite runs this pass and more automatically: `pnpm e2e` ([too
 | `/` | `app` | staff | remembered Register, else `/registers` (an Owner without Locations goes to `/setup`) |
 | `/registers` | `registers` | staff | Register picker by Location |
 | `/registers/:registerId` | `scan-feed`, `accrual`, `redemption`, `guest-code`, `adjustment` | staff | Scan feed and the selected Customer (`?customer=`) |
-| `/account` | `account` | staff | profile, passkeys, language, sign out |
+| `/account` | `account` | staff | profile, passkeys, language (also saved as the own Staff `locale`), sign out |
 | `/operations` | `operations` | staff | Operation log |
 | `/setup` | `business` | Owner | Business name, Locations, Registers, quotas |
 | `/registers/:registerId/print` | `business` | Owner | the Register QR code for printing |

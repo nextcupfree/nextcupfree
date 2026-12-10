@@ -1,9 +1,12 @@
 {
   "id": "retention-90",
-  "title": { "ru": "Возвращаемость, 90 дней", "en": "Retention, 90 days" },
+  "title": { "ru": "Возвращаемость, 90 дней", "en": "Retention, 90 days", "kk": "Қайта келу, 90 күн", "uz": "Qaytish, 90 kun", "de": "Wiederkehr, 90 Tage" },
   "description": {
     "ru": "Доля клиентов старше 90 дней, которые приходили за последние 90 дней",
-    "en": "Share of customers older than 90 days who came back in the last 90 days"
+    "en": "Share of customers older than 90 days who came back in the last 90 days",
+    "kk": "90 күннен бұрын келген клиенттердің соңғы 90 күнде қайта келген үлесі",
+    "uz": "90 kundan oldin kelgan mijozlardan oxirgi 90 kunda qaytganlar ulushi",
+    "de": "Anteil der Kunden, die seit über 90 Tagen dabei sind und in den letzten 90 Tagen wiederkamen"
   },
   "query": {
     "dataset": "customers",

@@ -56,9 +56,20 @@ describe("paidDaysLeft", () => {
 });
 
 describe("formatPrice", () => {
+  const plain = (s: string) => s.replace(/\s/g, " ");
+
   it("shows whole rubles from kopecks", () => {
-    expect(formatPrice({ amount: 99000, currency: "RUB" }).replace(/\s/g, " ")).toBe("990 ₽");
-    expect(formatPrice({ amount: 990000, currency: "RUB" }).replace(/\s/g, " ")).toBe("9 900 ₽");
+    expect(plain(formatPrice({ amount: 99000, currency: "RUB" }, "ru"))).toBe("990 ₽");
+    expect(plain(formatPrice({ amount: 990000, currency: "RUB" }, "ru"))).toBe("9 900 ₽");
+  });
+
+  it.each([
+    ["en", "9,900 ₽"],
+    ["kk", "9 900 ₽"],
+    ["uz", "9 900 ₽"],
+    ["de", "9.900 ₽"],
+  ] as const)("formats the price for %s: %s", (locale, text) => {
+    expect(plain(formatPrice({ amount: 990000, currency: "RUB" }, locale))).toBe(text);
   });
 });
 

@@ -1,9 +1,12 @@
 {
   "id": "retention-7",
-  "title": { "ru": "Возвращаемость, 7 дней", "en": "Retention, 7 days" },
+  "title": { "ru": "Возвращаемость, 7 дней", "en": "Retention, 7 days", "kk": "Қайта келу, 7 күн", "uz": "Qaytish, 7 kun", "de": "Wiederkehr, 7 Tage" },
   "description": {
     "ru": "Доля клиентов старше 7 дней, которые приходили за последние 7 дней",
-    "en": "Share of customers older than 7 days who came back in the last 7 days"
+    "en": "Share of customers older than 7 days who came back in the last 7 days",
+    "kk": "7 күннен бұрын келген клиенттердің соңғы 7 күнде қайта келген үлесі",
+    "uz": "7 kundan oldin kelgan mijozlardan oxirgi 7 kunda qaytganlar ulushi",
+    "de": "Anteil der Kunden, die seit über 7 Tagen dabei sind und in den letzten 7 Tagen wiederkamen"
   },
   "query": {
     "dataset": "customers",

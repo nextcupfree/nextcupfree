@@ -1,7 +1,11 @@
 // A report definition: packages/protocol/schemas/report-definition.schema.json.
 import type { Query } from "@nextcupfree/sdk";
 
-export type LocalizedText = { ru: string; en: string };
+/**
+ * A text in the UI languages (docs/protocol.md «Языки»): `ru` and `en` are required,
+ * `kk`, `uz` and `de` are optional; `textFor` falls back to `en`.
+ */
+export type LocalizedText = { ru: string; en: string; kk?: string; uz?: string; de?: string };
 
 export type ReportView = {
   /** `ratio`: the first measure of `query` divided by the first measure of `denominator`. */

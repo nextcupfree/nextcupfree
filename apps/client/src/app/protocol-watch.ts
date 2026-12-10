@@ -1,5 +1,6 @@
 // Notices PROTOCOL_UNSUPPORTED in any API answer, not only in `GET /meta`, so the app can offer a reload.
-import { createClient, type Client, type ClientOptions } from "@nextcupfree/sdk";
+import { createClient, type Client, type ClientOptions, type Locale } from "@nextcupfree/sdk";
+import { locales } from "@nextcupfree/ui";
 
 export const protocolUnsupportedEvent = "ncf:protocol-unsupported";
 
@@ -29,6 +30,12 @@ export function watchProtocol(inner: typeof fetch = (input, init) => fetch(input
 }
 
 /** The app's protocol client: same-origin API with the version watch. */
+/** The app's current language, kept on `<html lang>`; sent as `Accept-Language` (e.g. for the recovery email). */
+export function documentLocale(doc: Pick<Document, "documentElement"> = document): Locale | undefined {
+  const lang = doc.documentElement.lang;
+  return (locales as readonly string[]).includes(lang) ? (lang as Locale) : undefined;
+}
+
 export function createAppClient(options: Partial<ClientOptions> = {}): Client {
-  return createClient({ baseUrl: "/api/v1", ...options, fetch: watchProtocol(options.fetch) });
+  return createClient({ baseUrl: "/api/v1", locale: () => documentLocale(), ...options, fetch: watchProtocol(options.fetch) });
 }

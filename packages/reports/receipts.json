@@ -1,7 +1,7 @@
 {
   "id": "receipts",
-  "title": { "ru": "Чеки с баллами", "en": "Bills with points" },
-  "description": { "ru": "Сумма чеков с начислением баллов по дням за 30 дней", "en": "Sum of bills with a points accrual per day, last 30 days" },
+  "title": { "ru": "Чеки с баллами", "en": "Bills with points", "kk": "Ұпай есептелген чектер", "uz": "Ball berilgan cheklar", "de": "Rechnungen mit Punkten" },
+  "description": { "ru": "Сумма чеков с начислением баллов по дням за 30 дней", "en": "Sum of bills with a points accrual per day, last 30 days", "kk": "Ұпай есептелген чектердің күндік сомасы, соңғы 30 күн", "uz": "Ball berilgan cheklarning kunlik summasi, oxirgi 30 kun", "de": "Summe der Rechnungen mit Punktegutschrift pro Tag, letzte 30 Tage" },
   "mechanic": "points",
   "query": {
     "dataset": "operations",

@@ -1,6 +1,6 @@
 {
   "id": "pizza-slice",
-  "title": { "ru": "Пицца", "en": "Pizza" },
+  "title": { "ru": "Пицца", "en": "Pizza", "kk": "Пицца", "uz": "Pitsa", "de": "Pizza" },
   "stamp": { "empty": "pizza-empty.svg", "filled": "pizza-filled.svg" },
   "reward": "pizza-reward.svg",
   "preview": "preview.svg",

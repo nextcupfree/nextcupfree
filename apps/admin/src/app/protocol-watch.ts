@@ -2,6 +2,7 @@
 // Notices PROTOCOL_UNSUPPORTED in any API answer, not only in `GET /meta`, so the app can offer a reload.
 // Admin addition: a 401 outside `/auth/*` means the staff session ended, so the app returns to sign-in.
 import { createClient, type Client, type ClientOptions } from "@nextcupfree/sdk";
+import { activeLocale } from "./locale.ts";
 
 export const protocolUnsupportedEvent = "ncf:protocol-unsupported";
 export const unauthenticatedEvent = "ncf:unauthenticated";
@@ -49,7 +50,7 @@ export function watchProtocol(inner: typeof fetch = (input, init) => fetch(input
   };
 }
 
-/** The app's protocol client: same-origin API with the version and session watch. */
+/** The app's protocol client: same-origin API in the app's language, with the version and session watch. */
 export function createAppClient(options: Partial<ClientOptions> = {}): Client {
-  return createClient({ baseUrl: "/api/v1", ...options, fetch: watchProtocol(options.fetch) });
+  return createClient({ baseUrl: "/api/v1", locale: activeLocale, ...options, fetch: watchProtocol(options.fetch) });
 }

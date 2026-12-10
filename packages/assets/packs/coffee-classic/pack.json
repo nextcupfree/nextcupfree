@@ -1,6 +1,6 @@
 {
   "id": "coffee-classic",
-  "title": { "ru": "Классические чашки", "en": "Classic cups" },
+  "title": { "ru": "Классические чашки", "en": "Classic cups", "kk": "Классикалық кеселер", "uz": "Klassik piyolalar", "de": "Klassische Tassen" },
   "stamp": { "empty": "cup-empty.svg", "filled": "cup-filled.svg" },
   "reward": "cup-reward.svg",
   "preview": "preview.svg",

@@ -12,6 +12,9 @@ export const birthdayConsentVersion = "birthday-v1";
 export const birthdayConsentMessages = defineMessages({
   ru: { "consent.birthday-v1": "Согласен на обработку дня и месяца рождения, чтобы получать подарок от «{business}»" },
   en: { "consent.birthday-v1": "I agree to the processing of my birthday (day and month) to get a gift from “{business}”" },
+  kk: { "consent.birthday-v1": "«{business}» мекемесінен сыйлық алу үшін туған күнім мен айымды өңдеуге келісемін" },
+  uz: { "consent.birthday-v1": "“{business}” muassasasidan sovgʻa olish uchun tugʻilgan kunim va oyimni qayta ishlashga roziman" },
+  de: { "consent.birthday-v1": "Ich willige in die Verarbeitung meines Geburtstags (Tag und Monat) ein, um ein Geschenk von „{business}“ zu erhalten" },
 });
 
 export const birthdayConsentKey = `consent.${birthdayConsentVersion}` as const;
@@ -46,14 +49,30 @@ export function giftWindow(date: MonthDay, windowDays: number, today: Date): { s
   return { start: date, end: date };
 }
 
-/** «16 марта», «March 16». */
-export function formatMonthDay(date: MonthDay, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone: "UTC" }).format(Date.UTC(2000, date.month - 1, date.day));
+const monthDayFormats = new Map<string, Intl.DateTimeFormat>();
+
+function monthDayFormat(locale: string): Intl.DateTimeFormat {
+  let format = monthDayFormats.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone: "UTC" });
+    monthDayFormats.set(locale, format);
+  }
+  return format;
 }
 
-/** «с 9 по 23 марта», «с 30 декабря по 5 января»; English always names both months. */
-export function formatGiftDays(w: { start: MonthDay; end: MonthDay }, locale: string): { from: string; to: string } {
-  const to = formatMonthDay(w.end, locale);
-  const from = locale === "ru" && w.start.month === w.end.month ? String(w.start.day) : formatMonthDay(w.start, locale);
-  return { from, to };
+/** «16 марта», «March 16». */
+export function formatMonthDay(date: MonthDay, locale: string): string {
+  return monthDayFormat(locale).format(Date.UTC(2000, date.month - 1, date.day));
+}
+
+/**
+ * The gift days as one range in the locale's own style: «9–23 марта», «9.–23. März», «28 ақпан – 6 наурыз».
+ * Across the new year the end falls in the next year; the range then names both days without a year.
+ */
+export function formatGiftRange(w: { start: MonthDay; end: MonthDay }, locale: string): string {
+  const format = monthDayFormat(locale);
+  const start = Date.UTC(2000, w.start.month - 1, w.start.day);
+  const end = Date.UTC(2000, w.end.month - 1, w.end.day);
+  if (end < start) return `${format.format(start)} – ${format.format(end)}`;
+  return format.formatRange(start, end);
 }

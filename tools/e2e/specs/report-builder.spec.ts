@@ -54,7 +54,7 @@ test("the Owner builds, saves, edits, deletes and exports a report", async ({ mo
   await expect(saved.getByText(/No saved reports yet/)).toBeVisible();
 
   // Export the Scans in Russian: semicolons, BOM, one row per Scan.
-  await staff.getByRole("group", { name: "Language" }).getByRole("button", { name: "Русский" }).click();
+  await staff.getByRole("combobox", { name: "Language" }).selectOption({ label: "Русский" });
   await staff.getByRole("link", { name: "Конструктор отчётов" }).click();
   await expect(staff.getByRole("heading", { level: 1, name: "Новый отчёт" })).toBeVisible();
   await staff.getByLabel("Данные", { exact: true }).selectOption({ label: "Визиты" });
