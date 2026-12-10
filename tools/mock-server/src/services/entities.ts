@@ -5,6 +5,7 @@ import { isTimeZone } from "../models/zoned-time.ts";
 import { brandingFeature, effectivePlan, hasFeature, quotaOf } from "../models/plan.ts";
 import { storedHappyHours } from "../models/happy-hours.ts";
 import { validateProgramConfig } from "../models/program.ts";
+import { type Coordinates, coordinatesInRange } from "../models/wallet.ts";
 import { Failure, featureNotInPlan, forbidden, invalid, notFound, quotaExceeded } from "../platform/errors.ts";
 import { newCode, newId } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
@@ -79,6 +80,12 @@ function registerHasHistory(app: App, registerId: string): boolean {
 const set = <T extends object>(rec: T, patch: Record<string, unknown>, keys: string[]) => {
   for (const k of keys) if (patch[k] !== undefined) (rec as Record<string, unknown>)[k] = patch[k];
 };
+
+/** Coordinates of a Location: latitude −90…90, longitude −180…180; `null` clears them. */
+function checkCoordinates(value: unknown): void {
+  if (value === undefined || value === null) return;
+  if (!coordinatesInRange(value as Coordinates)) throw invalid("coordinates", "coordinates are out of range", { reason: "range" });
+}
 
 function checkTimeZone(value: unknown): void {
   if (value !== undefined && !isTimeZone(value as string)) throw invalid("timezone", "timezone must be an IANA time zone");
@@ -205,6 +212,7 @@ const kinds: Record<string, Kind> = {
     patchSchema: "LocationPatch",
     create: (app, c, input) => {
       checkTimeZone(input["timezone"]);
+      checkCoordinates(input["coordinates"]);
       quota(app, c.business, "locations.max", app.store.activeLocations(c.business.id).length);
       const rec = {
         id: newId("loc"),
@@ -212,6 +220,7 @@ const kinds: Record<string, Kind> = {
         name: input["name"] as string,
         ...(input["address"] !== undefined ? { address: input["address"] as string } : {}),
         ...(input["timezone"] !== undefined ? { timezone: input["timezone"] as string } : {}),
+        ...(input["coordinates"] !== undefined ? { coordinates: { ...(input["coordinates"] as Coordinates) } } : {}),
         attrs: initialAttrs(app, c.business.id, "location", c.viewer, input["attrs"]),
         createdAt: app.clock.now(),
         archived: false,
@@ -219,9 +228,13 @@ const kinds: Record<string, Kind> = {
       app.store.locations.set(rec.id, rec);
       return rec;
     },
-    update: (_app, _c, rec, patch) => {
+    update: (app, _c, rec, patch) => {
       checkTimeZone(patch["timezone"]);
+      checkCoordinates(patch["coordinates"]);
       set(rec, patch, ["name", "address", "timezone"]);
+      const loc = app.store.locations.get(rec.id);
+      if (loc && patch["coordinates"] === null) delete loc.coordinates;
+      else if (loc && patch["coordinates"] !== undefined) loc.coordinates = { ...(patch["coordinates"] as Coordinates) };
     },
     remove: (app, _c, rec) => {
       const registers = [...app.store.registers.values()].filter((r) => r.locationId === rec.id);

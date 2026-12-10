@@ -5,6 +5,7 @@ import { visibleAttrs } from "../models/attrs.ts";
 import { notFound } from "../platform/errors.ts";
 import { newId } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
+import { passCodeLength } from "../models/wallet.ts";
 import type { Attrs, CustomerRec, S } from "../store/store.ts";
 import { type GuestCaller, registerFor, type StaffCaller } from "./access.ts";
 import { patchScope } from "./attrs.ts";
@@ -15,6 +16,7 @@ import { forgetReferrals } from "./referrals.ts";
 import { createCustomer, publishToGuest, publishToRegisters, recentRegisters } from "./customers.ts";
 import { issueToken, peekToken } from "./tokens.ts";
 import { cards, feedScan, guestCustomer, isPushReady, staffCustomer } from "./views.ts";
+import { customerByPassCode, voidPassesOf } from "./wallet.ts";
 
 const log = logger("guest");
 const guestCodeTtlMs = 5 * 60 * 1000;
@@ -58,9 +60,19 @@ export function guestCode(app: App, caller: GuestCaller): S["GuestCode"] {
   return { code: token.token, expiresAt: new Date(token.expiresAt).toISOString() };
 }
 
-/** Register lookup by Guest code; creates the Customer like a first scan when the guest has none here. */
+/**
+ * Register lookup by Guest code (creates the Customer like a first scan when the guest has none here)
+ * or by the Pass code of a Wallet pass of this business.
+ */
 export function lookup(app: App, caller: StaffCaller, registerId: string, code: string): S["CustomerEntity"] {
   const register = registerFor(app, caller, registerId);
+  if (code.length === passCodeLength) {
+    const customer = customerByPassCode(app, code, caller.business.id);
+    if (!customer) throw notFound("pass code");
+    customer.lastSeenAt = app.clock.now();
+    log.info("customer found by pass code", { customerId: customer.id, registerId: register.id });
+    return staffCustomer(app, customer, caller.viewer);
+  }
   const token = peekToken(app, code, ["guest-code"]);
   const guest = token && app.store.guests.get(token.data["guestId"] ?? "");
   if (!guest) throw notFound("guest code");
@@ -104,6 +116,7 @@ export function deleteGuest(app: App, caller: GuestCaller): void {
   forgetReferrals(app, ids);
   deleteFeedbackOf(app, ids);
   deleteResponsesOf(app, ids);
+  voidPassesOf(app, ids);
   for (const c of customers) dropCustomer(app, c);
   for (const d of app.store.devicesOfGuest(guestId)) app.store.devices.delete(d.token);
   app.store.guests.delete(guestId);

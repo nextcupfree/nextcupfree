@@ -18,6 +18,8 @@ export type Config = {
   planOffers: S["PlanOffer"][];
   /** Enabled Social providers (`/meta` `socialProviders`), all simulated; empty = Social sign-in off. */
   socialProviders: string[];
+  /** Enabled Wallet providers (`/meta` `walletProviders`), simulated; empty = Wallet passes off. */
+  walletProviders: S["WalletProviderId"][];
 };
 
 const providerId = /^[a-z][a-z0-9-]{1,31}$/;
@@ -29,6 +31,23 @@ export function parseSocialProviders(value: string): string[] {
   const ids = v.split(",").map((s) => s.trim()).filter(Boolean);
   for (const id of ids) if (!providerId.test(id)) throw new Error(`MOCK_SOCIAL_PROVIDERS: bad provider id ${JSON.stringify(id)}`);
   return [...new Set(ids)];
+}
+
+const walletProviderIds: readonly S["WalletProviderId"][] = ["apple", "google"];
+
+/** `MOCK_WALLET_PROVIDERS`: comma-separated `apple`, `google`; `off` or empty for none. */
+export function parseWalletProviders(value: string): S["WalletProviderId"][] {
+  const v = value.trim();
+  if (v === "" || v === "off") return [];
+  const out: S["WalletProviderId"][] = [];
+  for (const raw of v.split(",")) {
+    const id = raw.trim();
+    if (id === "") continue;
+    const known = walletProviderIds.find((p) => p === id);
+    if (!known) throw new Error(`MOCK_WALLET_PROVIDERS: unknown provider ${JSON.stringify(id)}`);
+    if (!out.includes(known)) out.push(known);
+  }
+  return out;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -46,5 +65,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     adminAppUrl: (env["MOCK_ADMIN_APP_URL"] ?? "http://localhost:5174").replace(/\/+$/, ""),
     planOffers: parsePlanOffers(env["MOCK_PLAN_OFFERS"] ?? defaultPlanOffers),
     socialProviders: parseSocialProviders(env["MOCK_SOCIAL_PROVIDERS"] ?? "telegram,yandex,vk,google,apple"),
+    walletProviders: parseWalletProviders(env["MOCK_WALLET_PROVIDERS"] ?? "apple,google"),
   };
 }

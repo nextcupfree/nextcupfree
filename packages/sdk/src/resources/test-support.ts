@@ -23,6 +23,9 @@ export function testSupport({ t }: Context) {
     /** Callback parameters the simulated provider would send for a sign-in state and a provider account. */
     socialAuthorize: (input: Body<"testSocialAuthorize">): Promise<Ok<"testSocialAuthorize">> =>
       t.request("POST", "/_test/social/authorize", { body: input }),
+    /** Wallet pass updates the server would have sent (Apple pushes, Google object and class updates). */
+    walletUpdates: (query: QueryOf<"testListWalletUpdates"> = {}): Promise<Ok<"testListWalletUpdates">> =>
+      t.request("GET", "/_test/wallet-updates", { query }),
     /** Emails the server would have sent. */
     emails: (query: QueryOf<"testListEmails"> = {}): Promise<Ok<"testListEmails">> => t.request("GET", "/_test/emails", { query }),
   };

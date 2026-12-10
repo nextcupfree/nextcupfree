@@ -133,3 +133,11 @@ export type RegisterEvent =
 
 /** Events of the guest stream (`GET /guest/events`): the register set without scans. */
 export type GuestEvent = Exclude<RegisterEvent, { type: "scan.created" }>;
+export type WalletProviderId = Schemas["WalletProviderId"];
+export type WalletPassInput = Schemas["WalletPassInput"];
+export type WalletPassLink = Schemas["WalletPassLink"];
+export type Coordinates = Schemas["Coordinates"];
+export type ApplePassSerials = Schemas["ApplePassSerials"];
+export type TestWalletUpdates = Schemas["TestWalletUpdates"];
+export type TestWalletUpdate = TestWalletUpdates["items"][number];
+export type Location = Schemas["Location"];

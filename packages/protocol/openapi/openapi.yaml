@@ -5950,12 +5950,8 @@ components:
           properties:
             lat:
               type: number
-              minimum: -90
-              maximum: 90
             lng:
               type: number
-              minimum: -180
-              maximum: 180
     RegisterPatch:
       type: object
       additionalProperties: false
@@ -6322,18 +6318,15 @@ components:
       required: [lat, lng]
       additionalProperties: false
       description: |
-        Where the Location is, for Apple Wallet passes shown near it.
-        `VALIDATION_FAILED` (`details.field: "coordinates"`, `details.reason:
-        "range"`) outside the ranges.
+        Where the Location is, for Apple Wallet passes shown near it. The
+        server checks the ranges (`lat` −90…90, `lng` −180…180):
+        `VALIDATION_FAILED`, `details.field: "coordinates"`, `details.reason:
+        "range"` otherwise.
       properties:
         lat:
           type: number
-          minimum: -90
-          maximum: 90
         lng:
           type: number
-          minimum: -180
-          maximum: 180
     WalletPassInput:
       type: object
       required: [programId, provider]

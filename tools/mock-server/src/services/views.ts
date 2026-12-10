@@ -215,7 +215,11 @@ export function programEntity(p: ProgramRec, viewer: Viewer): S["ProgramEntity"]
 }
 
 export function location(l: LocationRec, viewer: Viewer): S["Location"] {
-  return withAttrs(optional({ id: l.id, name: l.name, createdAt: iso(l.createdAt) }, { address: l.address, timezone: l.timezone }), l.attrs, viewer);
+  return withAttrs(
+    optional({ id: l.id, name: l.name, createdAt: iso(l.createdAt) }, { address: l.address, timezone: l.timezone, coordinates: l.coordinates && { ...l.coordinates } }),
+    l.attrs,
+    viewer,
+  );
 }
 
 export function register(r: RegisterRec, viewer: Viewer): S["Register"] {

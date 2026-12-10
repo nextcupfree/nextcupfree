@@ -5,6 +5,7 @@ import { runReminders } from "../services/reminders.ts";
 import { planPaymentView, settlePlanPayment } from "../services/plan-payments.ts";
 import { authorize } from "../services/social.ts";
 import { createStaffSession, createTestBusiness } from "../services/test-support.ts";
+import { walletUpdates } from "../services/wallet.ts";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -35,6 +36,7 @@ export const testSupportHandlers: Handlers = {
       .map((n) => ({ id: n.id, ...(n.customerId ? { customerId: n.customerId } : {}), payload: n.payload, sentAt: iso(n.sentAt) }));
     return ok({ items });
   },
+  testListWalletUpdates: ({ app, query }) => ok(walletUpdates(app, query["customerId"] as string | undefined)),
   testListEmails: ({ app, query }) => {
     const to = (query["to"] as string | undefined)?.toLowerCase();
     const items = app.store.emails.filter((e) => to === undefined || e.to === to).map((e) => ({ to: e.to, kind: e.kind, token: e.token, sentAt: iso(e.sentAt) }));

@@ -788,11 +788,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Find a Customer by Guest code (camera fallback)
-         * @description The cashier scans the Guest code on the guest's screen. Finds the
-         *     Customer of this business; when the guest has none yet, creates it
-         *     (with welcome Stamps, like a first scan) and emits `scan.created` on
-         *     the register stream.
+         * Find a Customer by Guest code or Pass code (camera fallback)
+         * @description The cashier scans the Guest code on the guest's screen, or the Pass
+         *     code on the guest's Wallet pass. Finds the Customer of this business;
+         *     when the guest has none yet (Guest code only), creates it (with
+         *     welcome Stamps, like a first scan) and emits `scan.created` on the
+         *     register stream. A Pass code is 26 characters, a Guest code 12. A
+         *     Pass code of another business, of a voided pass or an unknown code →
+         *     `NOT_FOUND`.
          */
         post: operations["lookupCustomer"];
         delete?: never;
@@ -1138,6 +1141,11 @@ export interface paths {
          *     once. A business has at most one open invite: a new one replaces the
          *     previous one, which then counts as unknown. The `partners.max` quota
          *     is not checked here but on `partnerInvite.accept`.
+         *     A replay with the same `Idempotency-Key` returns the same invite with
+         *     the same `expiresAt`; its token (and `url`) may be new, because the
+         *     server keeps only token hashes, and then the previous token stops
+         *     working. If the invite was accepted, has expired or was replaced, the
+         *     replay issues a new 7-day invite.
          */
         post: operations["createPartnerInvite"];
         delete?: never;
@@ -1478,6 +1486,39 @@ export interface paths {
          *     (`details.field: "customerId"`, `details.reason: "noReferralProgram"`).
          */
         post: operations["createReferralLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guest/customers/{customerId}/wallet-passes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a card of this Customer to Apple Wallet or Google Wallet
+         * @description One Wallet pass per Customer, Program and provider (docs/protocol.md
+         *     «Карты в Wallet»); a repeat returns the same pass (same serial and
+         *     Pass code). Checks in order: guest session (`UNAUTHENTICATED`);
+         *     `provider` not in `Meta.walletProviders` → `NOT_FOUND`; a foreign,
+         *     unknown or retired Customer → `NOT_FOUND`; `programId` not an active
+         *     Program of the Customer's business → `VALIDATION_FAILED`
+         *     (`details.field: "programId"`); device rate limit (`RATE_LIMITED`).
+         *     The pass labels use the language of `Accept-Language`, stored with
+         *     the pass. `apple`: `url` is the download path
+         *     `/api/v1/wallet/apple/download/{token}`, valid until `expiresAt`
+         *     (10 minutes, several downloads allowed); a repeat issues a new token.
+         *     `google`: `url` is the save link `https://pay.google.com/gp/v/save/<jwt>`
+         *     (a simulated provider may use another origin; the JWT is always the
+         *     last path segment).
+         */
+        post: operations["createWalletPass"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2114,6 +2155,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/wallet/apple/download/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an Apple Wallet pass (.pkpass)
+         * @description The token comes from `createWalletPass` (provider `apple`) and works
+         *     until its `expiresAt`, several times. No cookie is needed, so the
+         *     installed iOS app can open it too. An unknown or expired token, a
+         *     voided pass or Apple Wallet switched off → `NOT_FOUND`.
+         */
+        get: operations["downloadApplePass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wallet/apple/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}/{serialNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A device registers for updates of a pass (Apple Wallet web service)
+         * @description Defined by Apple. `Authorization: ApplePass <authenticationToken>` of
+         *     this pass; a wrong or missing token, an unknown serial or another
+         *     pass type → `401`. `201` for a new registration, `200` when the
+         *     device is already registered (the push token is updated).
+         */
+        post: operations["registerApplePassDevice"];
+        /**
+         * A device stops updates of a pass (Apple Wallet web service)
+         * @description Defined by Apple. Same authorization as registration; `200` also when
+         *     the device was not registered.
+         */
+        delete: operations["unregisterApplePassDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wallet/apple/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Serial numbers of passes changed since a tag (Apple Wallet web service)
+         * @description Defined by Apple; no authorization. Passes of this pass type the
+         *     device is registered for whose content changed after
+         *     `passesUpdatedSince` (the `lastUpdated` tag of an earlier answer;
+         *     absent = all). `204` when there are none.
+         */
+        get: operations["listApplePassSerials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wallet/apple/v1/passes/{passTypeIdentifier}/{serialNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The latest version of a pass (Apple Wallet web service)
+         * @description Defined by Apple. Same authorization as registration (`401`
+         *     otherwise). Sends `Last-Modified`; `If-Modified-Since` not older than
+         *     the last change → `304`. A voided pass comes back with
+         *     `voided: true`, without barcode and balance.
+         */
+        get: operations["getApplePass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wallet/apple/v1/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Error messages from devices (Apple Wallet web service)
+         * @description Defined by Apple; no authorization. The server logs a count only, never the messages.
+         */
+        post: operations["logApplePass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/_test/notifications": {
         parameters: {
             query?: never;
@@ -2149,6 +2307,29 @@ export interface paths {
          * @description Nothing is delivered in test builds. Newest first.
          */
         get: operations["testListEmails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/_test/wallet-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Wallet pass updates the server would have sent (test builds only)
+         * @description Simulated Apple pushes (`apns`) and Google object/class updates
+         *     (`object`, `class`); nothing is delivered in test builds. Newest
+         *     first. An update appears when the server notices the change (within
+         *     a few seconds after a balance change).
+         */
+        get: operations["testListWalletUpdates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2213,6 +2394,11 @@ export interface components {
              *     Absent or empty when Social sign-in is off.
              */
             socialProviders?: components["schemas"]["SocialProviderId"][];
+            /**
+             * @description Enabled Wallet providers (`apple`, `google`). Absent or empty
+             *     when Wallet passes are off.
+             */
+            walletProviders?: components["schemas"]["WalletProviderId"][];
             limits?: {
                 /** @description Row limit of `/query` and `/export`; also the default `limit` of `/query`. */
                 queryMaxRows?: number;
@@ -2861,6 +3047,7 @@ export interface components {
             address?: string;
             /** @description IANA time zone for quiet hours, e.g. Europe/Moscow; validated by the server. */
             timezone?: string;
+            coordinates?: components["schemas"]["Coordinates"];
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
         };
@@ -3400,6 +3587,7 @@ export interface components {
             address?: string;
             /** @description IANA time zone, e.g. Europe/Moscow (`VALIDATION_FAILED` otherwise). */
             timezone?: string;
+            coordinates?: components["schemas"]["Coordinates"];
             attrs?: components["schemas"]["Attrs"];
         };
         RegisterInput: {
@@ -3459,6 +3647,11 @@ export interface components {
             address?: string;
             /** @description IANA time zone, e.g. Europe/Moscow (`VALIDATION_FAILED` otherwise). */
             timezone?: string;
+            /** @description `Coordinates`; `null` removes them. */
+            coordinates?: {
+                lat: number;
+                lng: number;
+            } | null;
         };
         RegisterPatch: {
             name?: string;
@@ -3638,6 +3831,43 @@ export interface components {
         };
         /** @description Social provider id; known values `telegram`, `yandex`, `vk`, `google`, `apple`. */
         SocialProviderId: string;
+        /** @enum {string} */
+        WalletProviderId: "apple" | "google";
+        /**
+         * @description Where the Location is, for Apple Wallet passes shown near it. The
+         *     server checks the ranges (`lat` −90…90, `lng` −180…180):
+         *     `VALIDATION_FAILED`, `details.field: "coordinates"`, `details.reason:
+         *     "range"` otherwise.
+         */
+        Coordinates: {
+            lat: number;
+            lng: number;
+        };
+        WalletPassInput: {
+            programId: components["schemas"]["Id"];
+            provider: components["schemas"]["WalletProviderId"];
+        };
+        WalletPassLink: {
+            provider: components["schemas"]["WalletProviderId"];
+            /**
+             * @description `apple`: path of `downloadApplePass` on this server; `google`: the
+             *     save link with the JWT as the last path segment.
+             */
+            url: string;
+            /** @description When the `apple` download path stops working. */
+            expiresAt?: components["schemas"]["Timestamp"];
+        };
+        ApplePassRegistration: {
+            pushToken: string;
+        };
+        ApplePassSerials: {
+            serialNumbers: string[];
+            /** @description Tag for the next `passesUpdatedSince`. */
+            lastUpdated: string;
+        };
+        ApplePassLog: {
+            logs: string[];
+        };
         SocialStart: {
             /**
              * Format: uri
@@ -3719,6 +3949,7 @@ export interface components {
             };
         };
         LookupInput: {
+            /** @description A Guest code (12 characters) or a Pass code (26 characters). */
             guestCode: string;
         };
         /** @enum {string} */
@@ -3980,6 +4211,28 @@ export interface components {
                 sentAt: components["schemas"]["Timestamp"];
             }[];
         };
+        TestWalletUpdates: {
+            items: {
+                provider: components["schemas"]["WalletProviderId"];
+                /**
+                 * @description `apns` — push to a registered Apple device; `object`/`class` — Google object/class update.
+                 * @enum {string}
+                 */
+                kind: "apns" | "object" | "class";
+                passId: string;
+                customerId?: components["schemas"]["Id"];
+                programId?: components["schemas"]["Id"];
+                /** @description Balance per counter shown on the pass (absent for a voided pass and `class`). */
+                balance?: {
+                    [key: string]: number;
+                };
+                /** @enum {string} */
+                state?: "active" | "voided";
+                /** @description Google only — the update carries a notification (a Reward became available). */
+                notify?: boolean;
+                at: components["schemas"]["Timestamp"];
+            }[];
+        };
         TestEmails: {
             items: {
                 to: string;
@@ -4144,6 +4397,9 @@ export interface components {
         SurveyId: components["schemas"]["Id"];
         PartnerId: components["schemas"]["Id"];
         RedemptionId: components["schemas"]["Id"];
+        DeviceLibraryIdentifier: string;
+        PassTypeIdentifier: string;
+        SerialNumber: string;
         Token: string;
         /** @description Resume after this event id. */
         LastEventId: string;
@@ -5975,6 +6231,52 @@ export interface operations {
             501: components["responses"]["NotImplemented"];
         };
     };
+    createWalletPass: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description Language of the email this request sends (docs/protocol.md
+                 *     «Языки»); the SDK sends the app's locale on every request. The
+                 *     server takes the supported tag with the highest q-value (list order
+                 *     breaks ties; `q=0` and `*` are skipped). A tag matches by its first
+                 *     subtag, case-insensitively: `uz`, `uz-Latn`, `uz-UZ`, `uz-Latn-UZ` →
+                 *     `uz`; `kk-KZ` → `kk`; `de-AT` → `de`; `en-GB` → `en`. No supported
+                 *     tag, a malformed header or no header → `ru`. The header never makes
+                 *     the request fail.
+                 * @example uz-Latn-UZ, ru;q=0.8
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                customerId: components["parameters"]["CustomerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalletPassInput"];
+            };
+        };
+        responses: {
+            /** @description Where to send the guest to add the pass. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletPassLink"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
     acceptReferral: {
         parameters: {
             query?: never;
@@ -6655,6 +6957,191 @@ export interface operations {
             501: components["responses"]["NotImplemented"];
         };
     };
+    downloadApplePass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: components["parameters"]["Token"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description A zip with `pass.json`, `manifest.json` (SHA-1 of every other
+             *     file), `signature` (PKCS#7 detached signature of `manifest.json`)
+             *     and PNG images.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.apple.pkpass": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    registerApplePassDevice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                deviceLibraryIdentifier: components["parameters"]["DeviceLibraryIdentifier"];
+                passTypeIdentifier: components["parameters"]["PassTypeIdentifier"];
+                serialNumber: components["parameters"]["SerialNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplePassRegistration"];
+            };
+        };
+        responses: {
+            /** @description Already registered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Registered. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    unregisterApplePassDevice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                deviceLibraryIdentifier: components["parameters"]["DeviceLibraryIdentifier"];
+                passTypeIdentifier: components["parameters"]["PassTypeIdentifier"];
+                serialNumber: components["parameters"]["SerialNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unregistered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    listApplePassSerials: {
+        parameters: {
+            query?: {
+                passesUpdatedSince?: string;
+            };
+            header?: never;
+            path: {
+                deviceLibraryIdentifier: components["parameters"]["DeviceLibraryIdentifier"];
+                passTypeIdentifier: components["parameters"]["PassTypeIdentifier"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Changed passes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplePassSerials"];
+                };
+            };
+            /** @description Nothing changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getApplePass: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Modified-Since"?: string;
+            };
+            path: {
+                passTypeIdentifier: components["parameters"]["PassTypeIdentifier"];
+                serialNumber: components["parameters"]["SerialNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pass, as in `downloadApplePass`. */
+            200: {
+                headers: {
+                    "Last-Modified"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.apple.pkpass": string;
+                };
+            };
+            /** @description Not modified. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    logApplePass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplePassLog"];
+            };
+        };
+        responses: {
+            /** @description Accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            501: components["responses"]["NotImplemented"];
+        };
+    };
     testListNotifications: {
         parameters: {
             query?: {
@@ -6696,6 +7183,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestEmails"];
+                };
+            };
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    testListWalletUpdates: {
+        parameters: {
+            query?: {
+                customerId?: components["schemas"]["Id"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pass updates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestWalletUpdates"];
                 };
             };
             501: components["responses"]["NotImplemented"];

@@ -1,6 +1,24 @@
 // Shared helpers: per-actor cookie jars and a seeded world.
 import { type Client, createClient, ProtocolError, Transport } from "@nextcupfree/sdk";
-import type { Broadcast, BroadcastStatus, CardImportLink, GuestEvent, Operation, Partner, ProgramConfig, Query, RegisterEvent, Schemas, TestBusiness, TestBusinessInput } from "@nextcupfree/sdk";
+import type {
+  Broadcast,
+  BroadcastStatus,
+  CardImportLink,
+  GuestEvent,
+  Operation,
+  Partner,
+  ProgramConfig,
+  Query,
+  RegisterEvent,
+  Schemas,
+  TestBusiness,
+  TestBusinessInput,
+  TestWalletUpdate,
+  WalletPassLink,
+  WalletProviderId,
+} from "@nextcupfree/sdk";
+import { createHash } from "node:crypto";
+import { unzip } from "./zip.ts";
 
 /** A `kind` of NotificationPayload. */
 export type NotificationKind = Schemas["NotificationPayload"]["kind"];
@@ -627,3 +645,116 @@ export async function guestSocial(guest: Actor, provider: string, account: Socia
 
 /** A fresh provider account id for one test. */
 export const freshSubject = (name: string) => `${name}-${Date.now().toString(36)}-${++emailSeq}`;
+
+// Wallet passes (docs/protocol.md «Карты в Wallet»).
+
+/** Wallet providers enabled on the server (`/meta.walletProviders`). */
+export async function walletProviders(): Promise<WalletProviderId[]> {
+  return (await admin.client.meta()).walletProviders ?? [];
+}
+
+/** Adds a card of a Customer and Program to a Wallet; `key` fixes the Idempotency-Key. */
+export function addWalletPass(guest: Actor, customerId: string, programId: string, provider: WalletProviderId, key?: string): Promise<WalletPassLink> {
+  return guest.client.guest.addWalletPass(customerId, { programId, provider }, key === undefined ? {} : { idempotencyKey: key });
+}
+
+/** The last path segment of a link (the Apple download token or the Google JWT). */
+export function lastSegment(url: string): string {
+  return decodeURIComponent(new URL(url, serverUrl).pathname.split("/").pop() ?? "");
+}
+
+export type ApplePassField = { key: string; label?: string; value: unknown; changeMessage?: string };
+export type ApplePassJson = {
+  formatVersion: number;
+  passTypeIdentifier: string;
+  teamIdentifier: string;
+  serialNumber: string;
+  authenticationToken: string;
+  webServiceURL: string;
+  organizationName: string;
+  backgroundColor?: string;
+  voided?: boolean;
+  barcodes?: { format: string; message: string; messageEncoding?: string; altText?: string }[];
+  locations?: { latitude: number; longitude: number; relevantText?: string }[];
+  storeCard: { primaryFields?: ApplePassField[]; secondaryFields?: ApplePassField[]; auxiliaryFields?: ApplePassField[]; backFields?: ApplePassField[] };
+};
+export type ApplePass = { json: ApplePassJson; files: Map<string, Uint8Array> };
+
+/**
+ * Reads a .pkpass: checks that `manifest.json` lists the SHA-1 of every other file
+ * and that a signature is present (its validity is the server's own test).
+ */
+export function readApplePass(bytes: Uint8Array): ApplePass {
+  const files = unzip(bytes);
+  const text = (name: string) => {
+    const f = files.get(name);
+    if (!f) throw new Error(`pkpass has no ${name}`);
+    return new TextDecoder().decode(f);
+  };
+  const manifest = JSON.parse(text("manifest.json")) as Record<string, string>;
+  const signed = [...files.keys()].filter((n) => n !== "manifest.json" && n !== "signature").sort();
+  if (JSON.stringify(Object.keys(manifest).sort()) !== JSON.stringify(signed)) throw new Error(`manifest lists ${Object.keys(manifest).join(",")}, files are ${signed.join(",")}`);
+  for (const name of signed) {
+    const sha1 = createHash("sha1").update(files.get(name) ?? new Uint8Array()).digest("hex");
+    if (manifest[name] !== sha1) throw new Error(`manifest SHA-1 of ${name} does not match`);
+  }
+  if ((files.get("signature")?.length ?? 0) === 0) throw new Error("pkpass has an empty signature");
+  return { json: JSON.parse(text("pass.json")) as ApplePassJson, files };
+}
+
+/** Downloads and reads the Apple pass of a link from `addWalletPass` (no cookie, like Safari). */
+export async function applePassOf(link: WalletPassLink): Promise<ApplePass> {
+  return readApplePass(await new Actor("safari", { origin: null }).client.walletApple.download(lastSegment(link.url)));
+}
+
+/** Numeric balances of an Apple pass by counter (`storeCard.primaryFields` keys `balance.<counter>`). */
+export function appleBalances(pass: ApplePassJson): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const f of pass.storeCard.primaryFields ?? []) if (f.key.startsWith("balance.")) out[f.key.slice(8)] = Number(f.value);
+  return out;
+}
+
+/** How an Apple device addresses a pass in the web service. */
+export function appleAuth(pass: ApplePassJson, device = "conformance-device") {
+  return { device, passType: pass.passTypeIdentifier, serial: pass.serialNumber, authToken: pass.authenticationToken };
+}
+
+export type GoogleObject = {
+  id: string;
+  classId: string;
+  state: string;
+  barcode: { type: string; value: string; alternateText?: string };
+  loyaltyPoints?: { balance?: { int?: number } };
+  secondaryLoyaltyPoints?: { balance?: { int?: number } };
+  hexBackgroundColor?: string;
+};
+export type GoogleSaveJwt = { aud: string; typ: string; payload: { loyaltyClasses?: { id: string }[]; loyaltyObjects?: GoogleObject[] } };
+
+/** Claims of the Google save JWT (the last path segment of the link); the signature is the server's own test. */
+export function googleJwtOf(link: WalletPassLink): GoogleSaveJwt {
+  const [, claims] = lastSegment(link.url).split(".");
+  if (!claims) throw new Error(`not a JWT: ${link.url}`);
+  return JSON.parse(Buffer.from(claims, "base64url").toString("utf8")) as GoogleSaveJwt;
+}
+
+/** Wallet updates the server would have sent for a Customer, newest first. */
+export async function walletUpdatesOf(customerId: string): Promise<TestWalletUpdate[]> {
+  return (await admin.client.testSupport.walletUpdates({ customerId })).items;
+}
+
+/** Waits for a Wallet update that matches (the server notices changes in the background). */
+export async function waitForWalletUpdate(customerId: string, match: (u: TestWalletUpdate) => boolean, timeoutMs = 8000): Promise<TestWalletUpdate> {
+  const deadline = performance.now() + timeoutMs;
+  for (;;) {
+    const found = (await walletUpdatesOf(customerId)).find(match);
+    if (found) return found;
+    if (performance.now() > deadline) throw new Error(`${customerId}: no matching Wallet update after ${timeoutMs} ms`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
+/** The Pass code printed on a pass of a link from `addWalletPass`. */
+export async function passCodeOf(link: WalletPassLink): Promise<string> {
+  if (link.provider === "apple") return (await applePassOf(link)).json.barcodes?.[0]?.message ?? "";
+  return googleJwtOf(link).payload.loyaltyObjects?.[0]?.barcode.value ?? "";
+}

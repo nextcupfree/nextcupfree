@@ -9,6 +9,7 @@ import { metaHandlers } from "./meta.ts";
 import { registerHandlers } from "./registers.ts";
 import { reportHandlers } from "./reports.ts";
 import { testSupportHandlers } from "./test-support.ts";
+import { walletHandlers } from "./wallet.ts";
 
 export const handlers: Handlers = {
   ...metaHandlers,
@@ -20,4 +21,5 @@ export const handlers: Handlers = {
   ...reportHandlers,
   ...imageHandlers,
   ...authHandlers,
+  ...walletHandlers,
 };
