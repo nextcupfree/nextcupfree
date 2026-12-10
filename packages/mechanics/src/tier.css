@@ -1,0 +1,18 @@
+.ncf-tier {
+  display: grid;
+  gap: var(--ncf-space-1);
+  margin: 0;
+}
+
+.ncf-tier p {
+  margin: 0;
+  font-size: var(--ncf-font-size-s);
+}
+
+.ncf-tier__level {
+  font-weight: 600;
+}
+
+.ncf-tier__next {
+  color: var(--ncf-color-text-muted);
+}

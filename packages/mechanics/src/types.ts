@@ -34,12 +34,31 @@ export type RewardLike = {
   attrs?: AttrsLike;
 };
 
+/** Referrals of a Program (`ReferralConfig`). */
+export type ReferralLike = {
+  counter: string;
+  referrerBonus: number;
+  friendBonus: number;
+  maxPer30Days: number;
+};
+
+/** A level of loyalty tiers (`TierLevel`); `attrs.public.title` is its name. */
+export type TierLevelLike = { id: string; threshold: number; bonusPercent: number; attrs?: AttrsLike };
+
+/** Loyalty tiers of a Program (`TiersConfig`): visits or receipt kopecks over `periodDays`. */
+export type TiersLike = { basis: "visits" | "receipts"; periodDays: number; levels: TierLevelLike[] };
+
+/** The Customer's tier in a Program (`CustomerTier`). */
+export type TierLike = { level: string | null; value: number; next?: { level: string; threshold: number } };
+
 /** Program configuration fields the mechanics read and write (`ProgramConfig`). */
 export type ProgramLike = {
   mechanic: string;
   assetPack?: string;
   counters: Record<string, CounterConfigLike>;
   rewards: RewardLike[];
+  referral?: ReferralLike;
+  tiers?: TiersLike;
 };
 
 export type ViewProps = {
@@ -50,6 +69,8 @@ export type ViewProps = {
   assetPack?: AssetPack;
   /** When balances expire: `customer.balanceExpiresAt[programId]` (counter → timestamp). */
   balanceExpiresAt?: Readonly<Record<string, string>> | undefined;
+  /** The Customer's tier in this Program: `customer.tiers[programId]`. */
+  tier?: TierLike | undefined;
 };
 
 /** Reminder rules of a Program (`Reminders` keys of the protocol). */

@@ -1,5 +1,6 @@
 // Public API of @nextcupfree/mechanics.
 export { ExpiryLine } from "./ExpiryLine.tsx";
+export { TierLine } from "./TierLine.tsx";
 export { fallbackMechanic } from "./fallback/index.ts";
 export { mechanicsMessages, type MechanicsMessageKey } from "./messages.ts";
 export {
@@ -32,8 +33,12 @@ export type {
   CounterConfigLike,
   MechanicDefinition,
   ProgramLike,
+  ReferralLike,
   ReminderKind,
   RewardLike,
+  TierLevelLike,
+  TierLike,
+  TiersLike,
   ViewProps,
 } from "./types.ts";
 export { formatRubles } from "./money.ts";
