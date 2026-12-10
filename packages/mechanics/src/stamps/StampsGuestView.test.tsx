@@ -113,3 +113,17 @@ describe("expiry line", () => {
     expect(screen.getByText("Expire on January 7")).toBeTruthy();
   });
 });
+
+describe("tiers on the stamps card", () => {
+  const tiers = { basis: "visits" as const, periodDays: 90, levels: [{ id: "silver", threshold: 5, bonusPercent: 50, attrs: { public: { title: "Серебро" } } }] };
+  it("the guest and admin views show the tier line when the program has tiers", () => {
+    const withTiers: ProgramLike = { ...program, tiers };
+    const tier = { level: "silver", value: 6 };
+    const { unmount } = renderWithI18n(<StampsGuestView program={withTiers} balances={{ stamps: 1 }} assetPack={coffee} tier={tier} />, "ru");
+    expect(screen.getByText("Уровень «Серебро»: +50 % к начислениям")).toBeTruthy();
+    unmount();
+    renderWithI18n(<StampsAdminView program={withTiers} balances={{ stamps: 1 }} tier={tier} />, "ru");
+    expect(screen.getByText("Уровень «Серебро»: +50 % к начислениям")).toBeTruthy();
+  });
+});
+

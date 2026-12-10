@@ -1,7 +1,7 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { cashierSession, docsProgram, errorBody, fakeServer, feedScan, location, register, renderApp, type Handler } from "../../test-utils.tsx";
+import { cashierSession, customer, docsProgram, errorBody, fakeServer, feedScan, location, operation, register, renderApp, type Handler } from "../../test-utils.tsx";
 
 function panelServer(extra: Record<string, Handler> = {}) {
   return fakeServer({
@@ -77,5 +77,65 @@ describe("Customer panel: accrual", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add 1" }));
     expect(await screen.findByText("You are not allowed to do this.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+});
+
+describe("Customer panel: tiers and bonuses", () => {
+  const tiered = docsProgram({
+    tiers: {
+      basis: "visits",
+      periodDays: 180,
+      levels: [
+        { id: "silver", threshold: 5, bonusPercent: 50, attrs: { public: { title: "Серебро" } } },
+        { id: "gold", threshold: 15, bonusPercent: 100, attrs: { public: { title: "Золото" } } },
+      ],
+    },
+  });
+  const tieredGuest = customer({ tiers: { prg_1: { level: "silver", value: 7, next: { level: "gold", threshold: 15 } } } });
+  const tieredServer = (extra: Record<string, Handler> = {}) =>
+    panelServer({
+      "GET /entities/program": () => ({ body: { items: [tiered] } }),
+      "GET /registers/reg_1/scans": () => ({ body: { items: [feedScan({ customer: tieredGuest })] } }),
+      ...extra,
+    });
+  const bonusesReply: Handler = () => ({
+    body: {
+      operation: operation({ id: "op_acc", amount: 2 }),
+      balance: 8,
+      bonuses: [
+        operation({ id: "op_tier", kind: "tier", amount: 1 }),
+        operation({ id: "op_friend", kind: "referral", amount: 2, staffId: undefined, registerId: undefined } as never),
+        // The referrer's bonus of the same accrual: not this Customer's.
+        operation({ id: "op_referrer", kind: "referral", amount: 3, customerId: "cus_referrer", staffId: undefined, registerId: undefined } as never),
+      ],
+    },
+  });
+
+  it("shows the Customer's tier", async () => {
+    const panel = await openPanel(tieredServer());
+    expect(within(panel).getByText("“Серебро” level: +50% on every accrual")).toBeTruthy();
+    expect(within(panel).getByText("8 more visits to “Золото”")).toBeTruthy();
+  });
+
+  it("shows this Customer's tier and referral bonuses after an accrual", async () => {
+    await openPanel(tieredServer({ "POST /commands/accrual.create": bonusesReply }));
+    await userEvent.click(screen.getByRole("button", { name: "Add 2" }));
+    expect(await screen.findByText("+1 tier bonus")).toBeTruthy();
+    expect(screen.getByText("+2 for a friend")).toBeTruthy();
+    expect(screen.queryByText("+3 for a friend")).toBeNull();
+  });
+
+  it("names the bonuses in Russian", async () => {
+    renderApp({ route: "/registers/reg_1?customer=cus_1", session: cashierSession(), server: tieredServer({ "POST /commands/accrual.create": bonusesReply }), locale: "ru" });
+    await userEvent.click(await screen.findByRole("button", { name: "Начислить 2" }));
+    expect(await screen.findByText("+1 бонус уровня")).toBeTruthy();
+    expect(screen.getByText("+2 за друга")).toBeTruthy();
+  });
+
+  it("shows no bonus line without bonuses", async () => {
+    await openPanel(tieredServer({ "POST /commands/accrual.create": () => ({ body: { operation: operation(), balance: 4 } }) }));
+    await userEvent.click(screen.getByRole("button", { name: "Add 1" }));
+    await screen.findByText("1 stamp added");
+    expect(screen.queryByText(/tier bonus|for a friend/)).toBeNull();
   });
 });

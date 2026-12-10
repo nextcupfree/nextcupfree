@@ -17,6 +17,8 @@ export function PolicyEn({ operator }: { operator: OperatorDetails }) {
         <li>Consents to receive offers and news: the business, the consent text version and when you gave or withdrew it.</li>
         <li>Recovery methods, if you added them: the passkey public key and the email.</li>
         <li>A linked Telegram, Yandex ID or VK ID account, if you linked one: only a hash of your id at the provider and the date it was linked. We do not receive or keep the account's name, photo, login or email.</li>
+        <li>The code of your invitation link, if you invited friends, and a note of whose link brought you.</li>
+        <li>Feedback to the owner, if you sent any: the rating, the text and the time. Only the business owner reads it; the text is deleted with your data.</li>
       </ul>
       <h2>What we do not ask</h2>
       <p>We do not ask for your name, phone number or date of birth, and we do not use geolocation. The email is used only to restore cards, and only if you enter it yourself.</p>

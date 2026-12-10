@@ -18,9 +18,17 @@ export type FieldSpec = {
   breakdown: boolean;
 };
 
-const operationKinds = ["accrual", "welcome", "redemption", "adjustment", "import"] as const;
+const operationKinds = ["accrual", "welcome", "redemption", "adjustment", "import", "expiry", "referral", "tier"] as const;
 const redemptionStatuses = ["pending", "confirmed", "cancelled", "expired"] as const;
-const notificationKinds = ["redemption.confirm", "broadcast", "reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack"] as const;
+const notificationKinds = [
+  "redemption.confirm",
+  "broadcast",
+  "reminder.almostThere",
+  "reminder.rewardWaiting",
+  "reminder.winBack",
+  "reminder.expiring",
+  "referral.rewarded",
+] as const;
 
 const id = (name: string, ids: NameKind): FieldSpec => ({ name, kind: "id", ids, breakdown: true });
 const counter: FieldSpec = { name: "counter", kind: "text", breakdown: true };

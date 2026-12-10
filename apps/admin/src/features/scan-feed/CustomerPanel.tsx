@@ -7,7 +7,6 @@ import { useIsOwner } from "../../app/session.tsx";
 import { RedemptionBlock } from "../redemption/index.ts";
 import { mainCounter } from "../../shared/programs.ts";
 import type { Customer, ProgramEntity, Redemption, Register } from "../../shared/types.ts";
-import { withBalance } from "./customer-update.ts";
 import type { FeedAction } from "./feed-store.ts";
 import { scanFeedMessages } from "./messages.ts";
 
@@ -40,11 +39,16 @@ export function CustomerPanel({ customer, register, programs, redemptions, dispa
         {programs.map((program) => {
           const { AdminView } = resolveMechanic(program.mechanic);
           const counter = mainCounter(program);
-          const onAccrued = (accrued: string, balance: number) => dispatch({ type: "customer", customer: withBalance(customer, program.id, accrued, balance) });
+          const onAccrued = (accrued: string, balance: number) => dispatch({ type: "balance", customer, programId: program.id, counter: accrued, balance });
           const prefill = rest[program.id];
           return (
             <Stack key={program.id} gap={2}>
-              <AdminView program={program} balances={customer.balances[program.id] ?? {}} balanceExpiresAt={customer.balanceExpiresAt?.[program.id]} />
+              <AdminView
+                program={program}
+                balances={customer.balances[program.id] ?? {}}
+                balanceExpiresAt={customer.balanceExpiresAt?.[program.id]}
+                tier={customer.tiers?.[program.id]}
+              />
               {counter && program.counters[counter]?.earn ? (
                 <ReceiptAccrualForm
                   key={prefill?.n ?? 0}
@@ -73,7 +77,7 @@ export function CustomerPanel({ customer, register, programs, redemptions, dispa
           <AdjustmentForm
             customer={customer}
             programs={programs}
-            onAdjusted={(programId, counter, balance) => dispatch({ type: "customer", customer: withBalance(customer, programId, counter, balance) })}
+            onAdjusted={(programId, counter, balance) => dispatch({ type: "balance", customer, programId, counter, balance })}
           />
         ) : null}
       </Stack>

@@ -1,13 +1,19 @@
 // Program config invariants (docs/protocol.md, "Лимиты программы").
 import { invalid as invalidField } from "../platform/errors.ts";
 import type { S } from "../store/store.ts";
+import { validateReferral } from "./referral.ts";
 import { validateExpiring, validateReminders } from "./reminder.ts";
+import { validateTiers } from "./tiers.ts";
 
-type Config = Pick<S["ProgramConfig"], "counters" | "rewards" | "reminders">;
+type Config = Pick<S["ProgramConfig"], "counters" | "rewards" | "reminders"> & {
+  referral?: S["ReferralConfig"] | undefined;
+  tiers?: S["TiersConfig"] | undefined;
+};
 
 /**
  * Checks rewards reference counters, reward ids are unique, `welcome` < cheapest reward, `earn`
- * and `spend` come with `carryOver`, and the Reminder rules (`expiring` needs an expiring counter).
+ * and `spend` come with `carryOver`, the Reminder rules (`expiring` needs an expiring counter), the
+ * referral block and the tiers block.
  */
 export function validateProgramConfig(config: Config, prefix = ""): void {
   validateReminders(config.reminders, prefix);
@@ -33,6 +39,8 @@ export function validateProgramConfig(config: Config, prefix = ""): void {
   }
   const expiring = Object.values(config.counters).flatMap((c) => (c.expireAfterDays === undefined ? [] : [c.expireAfterDays]));
   validateExpiring(config.reminders, expiring, prefix);
+  validateReferral(config, prefix);
+  validateTiers(config, prefix);
 }
 
 export function cheapestReward(rewards: S["Reward"][], counter: string): number | undefined {

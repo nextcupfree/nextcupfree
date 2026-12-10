@@ -32,7 +32,7 @@ export function freePlan(): S["Plan"] {
 export function paidPlan(): S["Plan"] {
   return {
     id: "paid",
-    features: ["broadcasts", "broadcasts.segments", "broadcasts.scheduled", "reminders", "reports.builder", "export", "branding"],
+    features: ["broadcasts", "broadcasts.segments", "broadcasts.scheduled", "reminders", "reports.builder", "export", "branding", "referrals", "tiers"],
     quotas: { "broadcasts.perCustomerPerWeek": 2, "attrs.maxBytes": 4096, "images.max": 20, "cardImports.max": 10_000 },
   };
 }
@@ -113,6 +113,8 @@ export function quotaOf(plan: S["Plan"], quota: string): number | undefined {
 
 /** Upload images, set a logo; the guest app shows the branding (docs/protocol.md, «Картинки и брендинг»). */
 export const brandingFeature = "branding";
+export const referralsFeature = "referrals";
+export const tiersFeature = "tiers";
 /** Send Broadcasts at all; checked on send and again at delivery. */
 export const broadcastsFeature = "broadcasts";
 /** The server sends Reminders. */

@@ -3,7 +3,8 @@ import type { App } from "../app.ts";
 import { visibleAttrs, type Viewer } from "../models/attrs.ts";
 import { statusOf } from "../models/card-import.ts";
 import { expiresAt } from "../models/expiry.ts";
-import { brandingFeature, effectivePlan, hasFeature, paidPeriodOf, trialOf } from "../models/plan.ts";
+import { brandingFeature, effectivePlan, hasFeature, paidPeriodOf, referralsFeature, tiersFeature, trialOf } from "../models/plan.ts";
+import { tierOf, tierValue } from "../models/tiers.ts";
 import type {
   Attrs,
   BroadcastRec,
@@ -11,6 +12,7 @@ import type {
   CardImportRec,
   CustomRec,
   CustomerRec,
+  FeedbackRec,
   ImageRec,
   LocationRec,
   OperationRec,
@@ -66,10 +68,45 @@ function balanceExpiries(app: App, c: CustomerRec): { balanceExpiresAt?: S["Bala
   return Object.keys(out).length ? { balanceExpiresAt: out } : {};
 }
 
+/** The effective plan of a business at the current time. */
+export function planOf(app: App, businessId: string): S["Plan"] | undefined {
+  const b = app.store.businesses.get(businessId);
+  return b && effectivePlan(b, app.clock.now());
+}
+
+/** The tier of a Customer in a program with tiers, up to now. */
+export function customerTier(app: App, c: CustomerRec, p: ProgramRec): S["CustomerTier"] | undefined {
+  if (!p.tiers) return undefined;
+  const accruals = [...app.store.operations.values()].filter((o) => o.kind === "accrual" && o.customerId === c.id && o.programId === p.id);
+  return tierOf(p.tiers.levels, tierValue(accruals, p.tiers.basis, p.tiers.periodDays, app.clock.now()));
+}
+
+/** `Customer.tiers` for the active programs with tiers; a guest sees it only while the plan has `tiers`. */
+function customerTiers(app: App, c: CustomerRec, forGuest: boolean): { tiers?: S["CustomerTiers"] } {
+  if (forGuest) {
+    const plan = planOf(app, c.businessId);
+    if (!plan || !hasFeature(plan, tiersFeature)) return {};
+  }
+  const out: S["CustomerTiers"] = {};
+  for (const p of app.store.activePrograms(c.businessId)) {
+    const tier = customerTier(app, c, p);
+    if (tier) out[p.id] = tier;
+  }
+  return Object.keys(out).length ? { tiers: out } : {};
+}
+
 /** Customer as the guest sees it. */
 export function guestCustomer(app: App, c: CustomerRec): S["Customer"] {
   return withAttrs(
-    { id: c.id, marker: c.marker, pushReady: isPushReady(app, c), balances: balances(c), ...balanceExpiries(app, c), lastSeenAt: iso(c.lastSeenAt) },
+    {
+      id: c.id,
+      marker: c.marker,
+      pushReady: isPushReady(app, c),
+      balances: balances(c),
+      ...balanceExpiries(app, c),
+      ...customerTiers(app, c, true),
+      lastSeenAt: iso(c.lastSeenAt),
+    },
     c.attrs,
     "guest",
   );
@@ -84,6 +121,7 @@ export function staffCustomer(app: App, c: CustomerRec, viewer: Viewer = "cashie
       pushReady: isPushReady(app, c),
       balances: balances(c),
       ...balanceExpiries(app, c),
+      ...customerTiers(app, c, false),
       lastSeenAt: iso(c.lastSeenAt),
       marketingConsent: c.consent !== undefined,
       createdAt: iso(c.createdAt),
@@ -125,12 +163,24 @@ export function image(i: ImageRec, viewer: Viewer): S["Image"] {
   );
 }
 
-export function program(p: ProgramRec, viewer: Viewer): S["Program"] {
+/**
+ * A program for a viewer. Staff see `referral` and `tiers` always; a guest only while `plan` (the
+ * effective plan of the business) has the feature `referrals` or `tiers`.
+ */
+export function program(p: ProgramRec, viewer: Viewer, plan?: S["Plan"]): S["Program"] {
   const rewards = p.rewards.map((r) => withAttrs({ id: r.id, counter: r.counter, cost: r.cost }, r.attrs ?? {}, viewer));
+  const shows = (feature: string) => viewer !== "guest" || (plan !== undefined && hasFeature(plan, feature));
+  const tiers = p.tiers && shows(tiersFeature) ? structuredClone(p.tiers) : undefined;
+  if (tiers && viewer === "guest") for (const l of tiers.levels) if (l.attrs) l.attrs = visibleAttrs(l.attrs as Attrs, viewer);
   return withAttrs(
     optional(
       { id: p.id, mechanic: p.mechanic, counters: structuredClone(p.counters), rewards, active: p.active },
-      { assetPack: p.assetPack, locationIds: p.locationIds && [...p.locationIds] },
+      {
+        assetPack: p.assetPack,
+        locationIds: p.locationIds && [...p.locationIds],
+        referral: p.referral && shows(referralsFeature) ? { ...p.referral } : undefined,
+        tiers,
+      },
     ),
     p.attrs,
     viewer,
@@ -168,6 +218,13 @@ export function operation(o: OperationRec): S["Operation"] {
   return optional(
     { id: o.id, customerId: o.customerId, programId: o.programId, counter: o.counter, kind: o.kind, amount: o.amount, createdAt: iso(o.createdAt) },
     { staffId: o.staffId, registerId: o.registerId, reason: o.reason, receiptAmount: o.receiptAmount },
+  );
+}
+
+export function feedback(f: FeedbackRec): S["Feedback"] {
+  return optional(
+    { id: f.id, customerId: f.customerId, rating: f.rating, createdAt: iso(f.createdAt) },
+    { text: f.text, locationId: f.locationId, readAt: f.readAt === undefined ? undefined : iso(f.readAt) },
   );
 }
 
@@ -255,12 +312,21 @@ export function programsFor(app: App, businessId: string, locationId?: string): 
 export function card(app: App, c: CustomerRec): S["GuestCard"] {
   const b = app.store.businesses.get(c.businessId);
   if (!b) throw new Error(`customer ${c.id} has no business`);
-  return {
+  const plan = effectivePlan(b, app.clock.now());
+  const out: S["GuestCard"] = {
     business: publicBusiness(b, app.clock.now()),
     customer: guestCustomer(app, c),
-    programs: programsFor(app, b.id).map((p) => program(p, "guest")),
+    programs: programsFor(app, b.id).map((p) => program(p, "guest", plan)),
     marketingConsent: c.consent !== undefined,
   };
+  if (pendingReferralOf(app, c.id)) out.referral = { status: "pending" };
+  return out;
+}
+
+/** The pending referral of a friend, if any. */
+export function pendingReferralOf(app: App, friendId: string) {
+  for (const r of app.store.referrals.values()) if (r.friendId === friendId && r.status === "pending") return r;
+  return undefined;
 }
 
 /** All cards of a guest, most recently seen first. */

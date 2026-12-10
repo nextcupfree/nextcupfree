@@ -87,6 +87,8 @@ export type ProgramRec = {
   counters: Record<string, S["CounterConfig"]>;
   rewards: S["Reward"][];
   reminders?: S["Reminders"];
+  referral?: S["ReferralConfig"];
+  tiers?: S["TiersConfig"];
   active: boolean;
   locationIds?: string[];
   attrs: Attrs;
@@ -108,6 +110,8 @@ export type CustomerRec = {
   balanceChangedAt: Record<string, Record<string, number>>;
   createdAt: number;
   lastSeenAt: number;
+  /** Code of the Customer's Referral link, once asked for; cleared with the Customer. */
+  referralCode?: string;
 };
 export type ScanRec = {
   id: string;
@@ -119,7 +123,7 @@ export type ScanRec = {
   scannedAt: number;
   createdAt: number;
 };
-export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry";
+export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier";
 export type OperationRec = {
   id: string;
   businessId: string;
@@ -133,6 +137,30 @@ export type OperationRec = {
   reason?: string;
   /** Kopecks of the receipt: an accrual from a receipt, the redemption of a Points discount. */
   receiptAmount?: number;
+  createdAt: number;
+};
+/**
+ * A friend (`friendId`, created by the Referral link of `referrerId`) waiting for their first staff
+ * accrual; settled once. `referrerId` follows recovery merges and stays after the referrer is deleted.
+ */
+export type ReferralRec = {
+  id: string;
+  businessId: string;
+  friendId: string;
+  referrerId: string;
+  status: "pending" | "rewarded" | "capped" | "void";
+  createdAt: number;
+  settledAt?: number;
+};
+/** Private Feedback of a guest to the Owner; follows recovery merges, deleted with the guest. */
+export type FeedbackRec = {
+  id: string;
+  businessId: string;
+  customerId: string;
+  rating: number;
+  text?: string;
+  locationId?: string;
+  readAt?: number;
   createdAt: number;
 };
 /** A Card import; only the hash of its Claim link token is kept. */
@@ -295,6 +323,8 @@ export class Store {
   custom = new Map<string, CustomRec>();
   images = new Map<string, ImageRec>();
   cardImports = new Map<string, CardImportRec>();
+  referrals = new Map<string, ReferralRec>();
+  feedback = new Map<string, FeedbackRec>();
   planPayments = new Map<string, PlanPaymentRec>();
   /** By `${businessId}:${kind}`. */
   entitySchemas = new Map<string, EntitySchemaRec>();

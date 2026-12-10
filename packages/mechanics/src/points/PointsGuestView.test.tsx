@@ -49,3 +49,16 @@ describe("PointsAdminView", () => {
     expect(screen.getByText("Сгорят 7 января")).toBeTruthy();
   });
 });
+
+describe("tiers on the points card", () => {
+  const tiers = { basis: "receipts" as const, periodDays: 90, levels: [{ id: "gold", threshold: 100_000, bonusPercent: 50, attrs: { public: { title: "Золото" } } }] };
+  it("the guest and admin views show the tier line when the program has tiers", () => {
+    const withTiers: ProgramLike = { ...program, tiers };
+    const tier = { level: null, value: 60_000, next: { level: "gold", threshold: 100_000 } };
+    const { unmount } = renderWithI18n(<PointsGuestView program={withTiers} balances={{ points: 10 }} tier={tier} />, "ru");
+    expect(screen.getByText(/^До «Золото» ещё 400 ₽$/)).toBeTruthy();
+    unmount();
+    renderWithI18n(<PointsAdminView program={withTiers} balances={{ points: 10 }} tier={tier} />, "ru");
+    expect(screen.getByText(/^До «Золото» ещё 400 ₽$/)).toBeTruthy();
+  });
+});

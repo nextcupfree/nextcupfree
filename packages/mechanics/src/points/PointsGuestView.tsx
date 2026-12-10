@@ -1,5 +1,6 @@
 import { useT } from "@nextcupfree/ui";
 import { ExpiryLine } from "../ExpiryLine.tsx";
+import { TierLine } from "../TierLine.tsx";
 import { FallbackView } from "../fallback/FallbackViews.tsx";
 import { mechanicsMessages } from "../messages.ts";
 import type { ViewProps } from "../types.ts";
@@ -19,6 +20,7 @@ export function PointsGuestView(props: ViewProps) {
         <p className="ncf-points__amount">{t("units.points", { count: card.balance })}</p>
         {card.discountPercent !== undefined ? <p className="ncf-points__rate">{t("points.rate")}</p> : null}
         <ExpiryLine expiresAt={balanceExpiresAt?.[pointsCounter]} />
+        <TierLine program={program} tier={props.tier} />
       </div>
       {card.rewards.length > 0 ? (
         <ul className="ncf-points__showcase" aria-label={t("points.showcase")}>

@@ -12,15 +12,19 @@ import { errorCode } from "../../shared/errors.ts";
 import { assetImagesOf, packWithImages, type AssetImages } from "../../shared/images.ts";
 import { LocationScope, scopeBody, scopePatch } from "../../shared/LocationScope.tsx";
 import { mergePatchFor } from "../../shared/merge-patch.ts";
-import { brandingFeature, hasFeature, remindersFeature } from "../../shared/plan.ts";
+import { brandingFeature, hasFeature, referralsFeature, remindersFeature, tiersFeature } from "../../shared/plan.ts";
 import { PlanLink, PlanLock } from "../../shared/PlanLock.tsx";
 import { mainCounter } from "../../shared/programs.ts";
 import type { Location, ProgramEntity } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
 import { CustomImages } from "./CustomImages.tsx";
 import { programsMessages } from "./messages.ts";
+import { referralErrors, referralField, referralForm, toReferral, type ReferralField } from "./referral.ts";
+import { ReferralSection } from "./ReferralSection.tsx";
 import { reminderErrors, reminderField, remindersForm, toReminders, type ReminderKind } from "./reminders.ts";
 import { RemindersSection } from "./RemindersSection.tsx";
+import { hasTierErrors, tierErrors, tierField, tiersForm, toTiers } from "./tiers.ts";
+import { TiersSection } from "./TiersSection.tsx";
 import "./programs.css";
 
 type EditorData = { program: ProgramEntity | undefined; locations: Location[] };
@@ -68,6 +72,8 @@ function ProgramEditor({ program, locations }: EditorData) {
   const [active, setActive] = useState(program?.active ?? true);
   const [scope, setScope] = useState<string[] | undefined>(program?.locationIds);
   const [reminders, setReminders] = useState(() => remindersForm(program?.reminders));
+  const [referral, setReferral] = useState(() => referralForm(program?.referral, program ?? m.toProgramConfig(m.defaultConfig)));
+  const [tiers, setTiers] = useState(() => tiersForm(program?.tiers));
   const { business } = useSignedIn();
   const [images, setImages] = useState<AssetImages>(() => assetImagesOf(program?.attrs));
   const [current, setCurrent] = useState(program);
@@ -77,7 +83,7 @@ function ProgramEditor({ program, locations }: EditorData) {
   const [tried, setTried] = useState(false);
 
   // A VALIDATION_FAILED field of the last save, shown until that part of the form changes.
-  const [serverField, setServerField] = useState<{ config?: string; locations?: true; reminder?: ReminderKind } | null>(null);
+  const [serverField, setServerField] = useState<{ config?: string; locations?: true; reminder?: ReminderKind; referral?: ReferralField; tier?: string } | null>(null);
   const editConfig = (next: typeof config) => {
     setConfig(next);
     if (serverField?.config) setServerField(null);
@@ -90,18 +96,34 @@ function ProgramEditor({ program, locations }: EditorData) {
     setReminders(next);
     if (serverField?.reminder) setServerField(null);
   };
+  const editReferral = (next: typeof referral) => {
+    setReferral(next);
+    if (serverField?.referral) setServerField(null);
+  };
+  const editTiers = (next: typeof tiers) => {
+    setTiers(next);
+    if (serverField?.tier) setServerField(null);
+  };
 
   const errors = m.validateConfig(config);
   const shownErrors: ConfigErrors = serverField?.config && !errors[serverField.config] ? { ...errors, [serverField.config]: "error.server" } : errors;
   // Without the plan feature the rules are shown read-only and never sent.
   const remindersLocked = !hasFeature(business, remindersFeature);
+  const referralsLocked = !hasFeature(business, referralsFeature);
+  const tiersLocked = !hasFeature(business, tiersFeature);
   const preview = m.toProgramConfig(config);
   const previewCounter = mainCounter(preview) ?? "stamps";
   // The mechanic's rules; "Expiring soon" only while some counter expires.
   const expires = Object.values(preview.counters).some((counter) => counter.expireAfterDays !== undefined);
   const kinds = m.reminderKinds.filter((kind) => kind !== "expiring" || expires);
+  // The receipt total needs cashback: a counter with `earn`.
+  const receiptsAllowed = Object.values(preview.counters).some((counter) => counter.earn !== undefined);
   const invalid =
-    Object.keys(errors).length > 0 || (scope !== undefined && scope.length === 0) || (!remindersLocked && Object.keys(reminderErrors(reminders, kinds)).length > 0);
+    Object.keys(errors).length > 0 ||
+    (scope !== undefined && scope.length === 0) ||
+    (!remindersLocked && Object.keys(reminderErrors(reminders, kinds)).length > 0) ||
+    (!referralsLocked && Object.keys(referralErrors(referral, preview)).length > 0) ||
+    (!tiersLocked && hasTierErrors(tierErrors(tiers, receiptsAllowed)));
 
   /** Which part of the form a VALIDATION_FAILED of `submitted` points at. */
   const refusedField = (cause: unknown, submitted: ProgramLike | undefined) => {
@@ -110,6 +132,10 @@ function ProgramEditor({ program, locations }: EditorData) {
     if (path === "locationIds" || path.startsWith("locationIds.")) return { locations: true as const };
     const reminder = reminderField(path);
     if (reminder) return { reminder };
+    const referralPath = referralField(path);
+    if (referralPath) return { referral: referralPath };
+    const tier = tierField(path);
+    if (tier) return { tier };
     const field = submitted ? m.protocolField(path, submitted) : undefined;
     return field ? { config: field } : null;
   };
@@ -139,8 +165,18 @@ function ProgramEditor({ program, locations }: EditorData) {
     if (!current) {
       const program = m.toProgramConfig(config);
       const rules = remindersLocked ? {} : toReminders(reminders, kinds);
+      const referralBlock = referralsLocked ? null : toReferral(referral, program);
+      const tiersBlock = tiersLocked ? null : toTiers(tiers);
       const attrs = Object.keys(images).length > 0 ? { attrs: { public: { assetImages: images } } } : {};
-      const body = { ...program, ...(Object.keys(rules).length > 0 ? { reminders: rules } : {}), active, ...scopeBody(scope), ...attrs };
+      const body = {
+        ...program,
+        ...(Object.keys(rules).length > 0 ? { reminders: rules } : {}),
+        ...(referralBlock ? { referral: referralBlock } : {}),
+        ...(tiersBlock ? { tiers: tiersBlock } : {}),
+        active,
+        ...scopeBody(scope),
+        ...attrs,
+      };
       const created = await run("save", () => sdk.entities.create("program", body), program);
       if (created) void navigate(`/programs/${encodeURIComponent(created.id)}`, { replace: true, state: { saved: true } satisfies EditorNavigationState });
       return;
@@ -153,6 +189,9 @@ function ProgramEditor({ program, locations }: EditorData) {
       counters,
       rewards,
       ...(remindersLocked ? {} : { reminders: toReminders(reminders, kinds) }),
+      // Without the plan feature the settings are read-only and never sent; `null` turns a block off.
+      ...(referralsLocked ? {} : { referral: toReferral(referral, program) }),
+      ...(tiersLocked ? {} : { tiers: toTiers(tiers) }),
       active,
       ...scopePatch(scope, current.locationIds, locations),
     };
@@ -199,6 +238,10 @@ function ProgramEditor({ program, locations }: EditorData) {
             <CustomImages value={images} onChange={setImages} assetPack={preview.assetPack} locked={!hasFeature(business, brandingFeature)} />
             {remindersLocked ? <PlanLock>{t("reminders.locked")}</PlanLock> : null}
             <RemindersSection value={reminders} onChange={editReminders} kinds={kinds} refused={serverField?.reminder} locked={remindersLocked} />
+            {referralsLocked ? <PlanLock>{t("referral.locked")}</PlanLock> : null}
+            <ReferralSection value={referral} onChange={editReferral} program={preview} refused={serverField?.referral} locked={referralsLocked} />
+            {tiersLocked ? <PlanLock>{t("tiers.locked")}</PlanLock> : null}
+            <TiersSection value={tiers} onChange={editTiers} receiptsAllowed={receiptsAllowed} refused={serverField?.tier} locked={tiersLocked} />
             <Switch label={t("editor.active")} hint={t("editor.activeHint")} checked={active} onChange={setActive} />
             {tried && invalid ? <Notice tone="warning">{t("editor.invalid")}</Notice> : null}
             {quotaLimit !== undefined ? <Notice tone="warning">

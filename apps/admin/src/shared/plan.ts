@@ -5,6 +5,10 @@ import type { Business, PaidPeriod, PlanOffer, Price, Trial } from "./types.ts";
 export const broadcastsFeature = "broadcasts";
 /** Reminders are sent (their rules can be saved on any plan). */
 export const remindersFeature = "reminders";
+/** Referral links and referral bonuses (the settings can be saved on any plan). */
+export const referralsFeature = "referrals";
+/** Tier bonuses; guests see tiers (the settings can be saved on any plan). */
+export const tiersFeature = "tiers";
 /** Segments with conditions (filters) may be sent to. */
 export const broadcastSegments = "broadcasts.segments";
 /** Broadcasts may have a `scheduledAt`. */

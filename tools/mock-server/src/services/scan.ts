@@ -2,6 +2,7 @@
 import type { App } from "../app.ts";
 import { registerChannel } from "../events/hub.ts";
 import { deviceCookie, setCookie } from "../platform/cookies.ts";
+import { effectivePlan } from "../models/plan.ts";
 import { notFound } from "../platform/errors.ts";
 import { newId, newToken } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
@@ -66,7 +67,7 @@ export function guestScan(
       scan: scanView(rec),
       customer: guestCustomer(app, customer),
       business: publicBusiness(business, app.clock.now()),
-      programs: programsFor(app, business.id, register.locationId).map((p) => program(p, "guest")),
+      programs: programsFor(app, business.id, register.locationId).map((p) => program(p, "guest", effectivePlan(business, app.clock.now()))),
     },
     cookies,
   };

@@ -45,6 +45,8 @@ export function createTestBusiness(app: App, input: S["TestBusinessInput"]): S["
     counters: structuredClone(config.counters),
     rewards: structuredClone(config.rewards),
     ...(config.reminders !== undefined ? { reminders: structuredClone(config.reminders) } : {}),
+    ...(config.referral !== undefined ? { referral: structuredClone(config.referral) } : {}),
+    ...(config.tiers !== undefined ? { tiers: structuredClone(config.tiers) } : {}),
     active: true,
     attrs: {},
     createdAt: now,

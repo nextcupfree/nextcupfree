@@ -1,5 +1,6 @@
 import { useT } from "@nextcupfree/ui";
 import { ExpiryLine } from "../ExpiryLine.tsx";
+import { TierLine } from "../TierLine.tsx";
 import { FallbackView } from "../fallback/FallbackViews.tsx";
 import { mechanicsMessages } from "../messages.ts";
 import type { ViewProps } from "../types.ts";
@@ -28,6 +29,7 @@ export function StampsAdminView(props: ViewProps) {
           </span>
         ))}
       <ExpiryLine expiresAt={props.balanceExpiresAt?.[stampsCounter]} />
+      <TierLine program={props.program} tier={props.tier} />
     </div>
   );
 }

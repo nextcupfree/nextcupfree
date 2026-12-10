@@ -103,3 +103,13 @@ describe("eventActions", () => {
     expect(events.map((e) => eventActions(e)[0]?.type)).toEqual(["scanCreated", "customer", "customer", "redemption"]);
   });
 });
+
+describe("balance from a command result", () => {
+  it("keeps what events changed meanwhile (e.g. the tier)", () => {
+    const stale = { id: "cus_1", marker: "🦊 1", pushReady: false, balances: { prg_1: { stamps: 1 } } };
+    const fresh = { ...stale, balances: { prg_1: { stamps: 3 } }, tiers: { prg_1: { level: "silver", value: 1 } } };
+    let state = feedReducer(initialFeedState, { type: "customer", customer: fresh });
+    state = feedReducer(state, { type: "balance", customer: stale, programId: "prg_1", counter: "stamps", balance: 3 });
+    expect(state.customers["cus_1"]).toEqual(fresh);
+  });
+});

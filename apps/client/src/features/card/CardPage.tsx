@@ -10,8 +10,11 @@ import { PushPanel } from "../push/index.ts";
 import { PendingRedemption } from "../redemption/index.ts";
 import { LinkAccount, SocialNotice } from "../social/index.ts";
 import { GuestCodeButton } from "../../shared/GuestCode.tsx";
-import type { GuestCard, Program } from "../../shared/types.ts";
+import type { CustomerTier, GuestCard, Program } from "../../shared/types.ts";
 import { brandingOf, customImageSlot, type Branding, type ImageSlot } from "./brand.ts";
+import { FeedbackPrompt } from "./FeedbackPrompt.tsx";
+import { InviteFriend } from "./InviteFriend.tsx";
+import { PendingReferral } from "./PendingReferral.tsx";
 import { localDate, promoOf, reviewLinkOf, reviewSnoozed, snoozeReview } from "./promo.ts";
 import { PromoBanner } from "./PromoBanner.tsx";
 import { ReviewPrompt } from "./ReviewPrompt.tsx";
@@ -57,6 +60,7 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
   useBrandedHead(business.name, business.branding, logo);
   const promo = promoOf(business, localDate(new Date()));
   const review = useReviewPrompt(card);
+  const feedback = useFeedbackPrompt(card);
   return (
     <ThemeScope {...(branding.accentColor ? { accentColor: branding.accentColor } : {})} className="ncf-card-page">
       <Stack gap={4}>
@@ -71,12 +75,16 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
 
         {review ? <ReviewPrompt link={review.link} onDone={review.done} /> : null}
 
+        {feedback.shown ? <FeedbackPrompt customerId={customer.id} onHide={feedback.hide} /> : null}
+
         <section className={`ncf-card-page__marker${justScanned ? " ncf-card-page__marker--scanned" : ""}`}>
           <GuestMarker marker={customer.marker} size="xl" />
           <p className="ncf-muted">{t("card.markerCaption")}</p>
         </section>
 
         <PendingRedemption card={card} />
+
+        <PendingReferral card={card} />
 
         {programs
           .filter((program) => program.active)
@@ -86,6 +94,7 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
               program={program}
               balances={customer.balances[program.id] ?? {}}
               balanceExpiresAt={customer.balanceExpiresAt?.[program.id]}
+              tier={customer.tiers?.[program.id]}
               branding={branding}
             />
           ))}
@@ -93,6 +102,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
         {customer.pushReady ? null : <Notice tone="info">{t("card.pushHint")}</Notice>}
 
         <PushPanel card={card} installPanel={<InstallPanel businessId={business.id} />} />
+
+        <InviteFriend card={card} />
 
         <GuestCodeButton />
 
@@ -105,6 +116,12 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
         ) : null}
 
         <LinkAccount returnTo={`/cards/${encodeURIComponent(business.id)}`} />
+
+        {feedback.shown ? null : (
+          <button type="button" className="ncf-feedback-open" onClick={feedback.open}>
+            {t("feedback.open")}
+          </button>
+        )}
 
         {business.branding ? null : <ServiceMark />}
       </Stack>
@@ -120,10 +137,11 @@ type ProgramCardProps = {
   program: Program;
   balances: Record<string, number>;
   balanceExpiresAt: Record<string, string> | undefined;
+  tier: CustomerTier | undefined;
   branding: Branding;
 };
 
-function ProgramCard({ program, balances, balanceExpiresAt, branding }: ProgramCardProps) {
+function ProgramCard({ program, balances, balanceExpiresAt, tier, branding }: ProgramCardProps) {
   const { GuestView } = resolveMechanic(program.mechanic);
   const [failed, setFailed] = useState<ReadonlySet<ImageSlot>>(() => new Set());
   const pack = branding.packFor(program, failed);
@@ -141,7 +159,7 @@ function ProgramCard({ program, balances, balanceExpiresAt, branding }: ProgramC
   return (
     <Card padding="l">
       <div onError={onError}>
-        <GuestView program={program} balances={balances} balanceExpiresAt={balanceExpiresAt} assetPack={pack} />
+        <GuestView program={program} balances={balances} balanceExpiresAt={balanceExpiresAt} tier={tier} assetPack={pack} />
       </div>
     </Card>
   );
@@ -169,4 +187,23 @@ function useReviewPrompt(card: GuestCard) {
     setDoneAt(now);
   };
   return { link, done };
+}
+
+/**
+ * Feedback to the Owner: offered after an Accrual in this session (next to the review link) or opened
+ * by «Написать владельцу»; hidden until the next Accrual once closed.
+ */
+function useFeedbackPrompt(card: GuestCard) {
+  const accruedAt = useCards().accruals[card.customer.id];
+  const [opened, setOpened] = useState(false);
+  const [hiddenAt, setHiddenAt] = useState<number | undefined>(undefined);
+  const offered = accruedAt !== undefined && (hiddenAt === undefined || accruedAt > hiddenAt);
+  return {
+    shown: opened || offered,
+    open: () => setOpened(true),
+    hide: () => {
+      setOpened(false);
+      setHiddenAt(Date.now());
+    },
+  };
 }

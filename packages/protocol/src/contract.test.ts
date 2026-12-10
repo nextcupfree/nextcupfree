@@ -55,6 +55,9 @@ const expected: Record<string, string> = {
   "POST /guest/redemptions/{redemptionId}/confirm": "confirmRedemption",
   "GET /guest/code": "getGuestCode",
   "PATCH /guest/customers/{customerId}/attrs": "patchGuestCustomerAttrs",
+  "POST /guest/customers/{customerId}/referral-link": "createReferralLink",
+  "POST /guest/referrals/accept": "acceptReferral",
+  "POST /guest/customers/{customerId}/feedback": "createFeedback",
   "GET /guest/recovery": "getGuestRecovery",
   "POST /guest/recovery/passkey/register/options": "guestPasskeyRegisterOptions",
   "POST /guest/recovery/passkey/register/verify": "guestPasskeyRegisterVerify",
@@ -221,6 +224,60 @@ describe("representative documents", () => {
     const example = jsonBlockAfter("### Пример программы");
     expect(validate(example), JSON.stringify(validate.errors)).toBe(true);
     expect(example).toMatchObject({ counters: { stamps: { welcome: 1, carryOver: false } } });
+  });
+
+  it("knows referrals and tiers in a program and rejects bad levels", () => {
+    const validate = componentValidator("ProgramConfig");
+    const example = jsonBlockAfter("### Пример программы") as Record<string, unknown>;
+    expect(example).toMatchObject({
+      referral: { counter: "stamps", referrerBonus: 2, friendBonus: 1, maxPer30Days: 5 },
+      tiers: { basis: "visits", periodDays: 90 },
+    });
+    const level = { id: "gold", threshold: 10, bonusPercent: 100 };
+    expect(validate({ ...example, tiers: { basis: "visits", periodDays: 90, levels: [{ ...level, id: "Gold" }] } })).toBe(false);
+    expect(validate({ ...example, tiers: { basis: "spend", periodDays: 90, levels: [level] } })).toBe(false);
+    expect(validate({ ...example, tiers: { basis: "visits", periodDays: 29, levels: [level] } })).toBe(false);
+    expect(validate({ ...example, tiers: { basis: "visits", periodDays: 90, levels: [] } })).toBe(false);
+    expect(validate({ ...example, referral: { counter: "stamps", referrerBonus: 0, friendBonus: 1, maxPer30Days: 5 } })).toBe(false);
+    const patch = componentValidator("ProgramPatch");
+    expect(patch({ referral: null, tiers: null }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ referral: { counter: "stamps", referrerBonus: 1, friendBonus: 0, maxPer30Days: 1 } }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ referral: { counter: "stamps" } })).toBe(false);
+  });
+
+  it("knows the server bonuses, Customer tiers, pending referrals and the referral notification", () => {
+    const kinds = (spec.components.schemas["Operation"]?.["properties"] as Record<string, Schema>)["kind"]?.["enum"];
+    expect(kinds).toEqual(expect.arrayContaining(["referral", "tier"]));
+    const result = componentValidator("AccrualResult");
+    const op = { id: "op_2", customerId: "cus_1", programId: "prg_1", counter: "stamps", kind: "tier", amount: 1, staffId: "stf_1", createdAt: "2026-12-10T10:00:00Z" };
+    expect(result({ operation: { ...op, kind: "accrual" }, balance: 2, bonuses: [op] }), JSON.stringify(result.errors)).toBe(true);
+    const customer = componentValidator("Customer");
+    const tiers = { prg_1: { level: null, value: 3, next: { level: "silver", threshold: 5 } } };
+    expect(customer({ id: "cus_1", marker: "🦊 47", pushReady: false, balances: {}, tiers }), JSON.stringify(customer.errors)).toBe(true);
+    const card = componentValidator("GuestCard");
+    const business = { id: "biz_1", name: "Кофейня", branding: false };
+    expect(card({ business, customer: { id: "cus_1", marker: "🦊 47", pushReady: false, balances: {} }, programs: [], marketingConsent: false, referral: { status: "pending" } }), JSON.stringify(card.errors)).toBe(true);
+    const payload = deref(spec.components.schemas["NotificationPayload"] as Schema & { $ref?: string });
+    expect((payload["properties"] as Record<string, Schema>)["kind"]?.["enum"]).toContain("referral.rewarded");
+    const accept = componentValidator("ReferralAccept");
+    expect(accept({ businessId: "biz_1", cards: [] }), JSON.stringify(accept.errors)).toBe(true);
+  });
+
+  it("keeps Feedback for the Owner: an entity kind, a read flag and a guest input", () => {
+    const pattern = new RegExp(String(spec.components.schemas["EntityKind"]?.["pattern"]));
+    expect(pattern.test("feedback")).toBe(true);
+    const feedback = componentValidator("Feedback");
+    const row = { id: "fbk_1", customerId: "cus_1", rating: 4, text: "Вкусно", createdAt: "2026-12-10T10:00:00Z" };
+    expect(feedback(row), JSON.stringify(feedback.errors)).toBe(true);
+    expect(feedback({ ...row, rating: 6 })).toBe(false);
+    const patch = componentValidator("FeedbackPatch");
+    expect(patch({ read: true }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ read: false })).toBe(false);
+    const input = componentValidator("FeedbackInput");
+    expect(input({ rating: 5 }), JSON.stringify(input.errors)).toBe(true);
+    expect(input({ rating: 0 })).toBe(false);
+    const created = operations.find((o) => o.key === "POST /guest/customers/{customerId}/feedback");
+    expect(Object.keys(created?.op.responses ?? {})).toContain("201");
   });
 
   it("rejects unknown counter options", () => {

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { cashierSession, customer, errorBody, fakeServer, feedScan, location, pointsProgram, register, renderApp, type Handler } from "../../test-utils.tsx";
+import { cashierSession, customer, errorBody, fakeServer, feedScan, location, operation, pointsProgram, register, renderApp, type Handler } from "../../test-utils.tsx";
 
 const guest = customer({ balances: { prg_1: { points: 40 } }, balanceExpiresAt: { prg_1: { points: "2027-01-07T10:00:00Z" } } });
 
@@ -40,6 +40,19 @@ describe("Customer panel: accrual from a bill", () => {
     expect(call?.headers.get("Idempotency-Key")).toBeTruthy();
     await waitFor(() => expect(within(panel).getByText("64 points")).toBeTruthy());
     expect((screen.getByLabelText("Bill, ₽") as HTMLInputElement).value).toBe("");
+  });
+
+  it("shows the tier bonus of a bill accrual", async () => {
+    const server = panelServer({
+      "POST /commands/accrual.create": () => ({
+        body: { operation: operation({ counter: "points", amount: 24 }), balance: 76, bonuses: [operation({ id: "op_tier", kind: "tier", counter: "points", amount: 12 })] },
+      }),
+    });
+    await openPanel(server);
+    await userEvent.type(screen.getByLabelText("Bill, ₽"), "499,90");
+    await userEvent.click(screen.getByRole("button", { name: "Add points" }));
+    expect(await screen.findByText("24 points added")).toBeTruthy();
+    expect(screen.getByText("+12 tier bonus")).toBeTruthy();
   });
 
   it("does not send a bill too small for a point or not a sum", async () => {

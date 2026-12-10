@@ -12,6 +12,7 @@ import { cashierSeesCustomer, type StaffCaller, worksIn } from "./access.ts";
 import { initialAttrs } from "./attrs.ts";
 import { cancelRecipients } from "./broadcasts.ts";
 import { cardImportsOf, deleteCardImport } from "./card-imports.ts";
+import { feedbackOf, markRead } from "./feedback.ts";
 import { imagesOf, removeImage } from "./images.ts";
 import { planPaymentsOf, planPaymentView } from "./plan-payments.ts";
 import * as views from "./views.ts";
@@ -30,6 +31,8 @@ type Kind = {
   cashierReads(app: App, rec: Rec, caller: StaffCaller): boolean;
   /** Whether attrs may be changed through `PATCH .../attrs`. */
   hasAttrs: boolean;
+  /** Lists newest first instead of oldest first. */
+  newestFirst?: boolean;
   create?(app: App, caller: StaffCaller, input: Record<string, unknown>): Rec;
   update?(app: App, caller: StaffCaller, rec: Rec, patch: Record<string, unknown>): void;
   remove?(app: App, caller: StaffCaller, rec: Rec): void;
@@ -121,6 +124,18 @@ const kinds: Record<string, Kind> = {
     cashierReads: () => false,
     hasAttrs: false,
     remove: (app, _c, rec) => deleteCardImport(app, rec.id),
+  },
+
+  feedback: {
+    all: (app, businessId) => feedbackOf(app, businessId),
+    view: (app, rec) => views.feedback(app.store.feedback.get(rec.id) ?? (rec as never)),
+    cashierList: false,
+    cashierReads: () => false,
+    hasAttrs: false,
+    newestFirst: true,
+    patchSchema: "FeedbackPatch",
+    update: (app, _c, rec) => markRead(app, rec.id),
+    remove: (app, _c, rec) => void app.store.feedback.delete(rec.id),
   },
 
   "plan-payment": {
@@ -261,6 +276,8 @@ const kinds: Record<string, Kind> = {
         counters: structuredClone(config.counters),
         rewards: structuredClone(config.rewards),
         ...(config.reminders !== undefined ? { reminders: structuredClone(config.reminders) } : {}),
+        ...(config.referral !== undefined ? { referral: structuredClone(config.referral) } : {}),
+        ...(config.tiers !== undefined ? { tiers: structuredClone(config.tiers) } : {}),
         active,
         ...(locationIds !== undefined ? { locationIds } : {}),
         attrs: initialAttrs(app, c.business.id, "program", c.viewer, input["attrs"]),
@@ -275,12 +292,19 @@ const kinds: Record<string, Kind> = {
       const counters = (patch["counters"] as S["ProgramConfig"]["counters"] | undefined) ?? p.counters;
       const rewards = (patch["rewards"] as S["Reward"][] | undefined) ?? p.rewards;
       const reminders = (patch["reminders"] as S["Reminders"] | undefined) ?? p.reminders;
-      validateProgramConfig(reminders === undefined ? { counters, rewards } : { counters, rewards, reminders });
+      // `null` turns referrals or tiers off; absent keeps them.
+      const referral = "referral" in patch ? ((patch["referral"] as S["ReferralConfig"] | null) ?? undefined) : p.referral;
+      const tiers = "tiers" in patch ? ((patch["tiers"] as S["TiersConfig"] | null) ?? undefined) : p.tiers;
+      validateProgramConfig({ counters, rewards, ...(reminders === undefined ? {} : { reminders }), referral, tiers });
       if (patch["active"] === true && !p.active) quota(app, c.business, "programs.max", app.store.activePrograms(c.business.id).length);
       if (patch["locationIds"] !== undefined) p.locationIds = locationIdsOf(app, c.business.id, patch["locationIds"], "locationIds") ?? [];
       p.counters = structuredClone(counters);
       p.rewards = structuredClone(rewards);
       if (reminders !== undefined) p.reminders = structuredClone(reminders);
+      if (referral === undefined) delete p.referral;
+      else p.referral = structuredClone(referral);
+      if (tiers === undefined) delete p.tiers;
+      else p.tiers = structuredClone(tiers);
       set(p, patch, ["mechanic", "assetPack", "active"]);
     },
     remove: (app, _c, rec) => {
@@ -444,7 +468,9 @@ export function findEntity(app: App, caller: StaffCaller, kind: string, id: stri
 export function listEntities(app: App, caller: StaffCaller, kind: string): unknown[] {
   const k = kindOf(kind);
   assertCashierList(k, caller, kind);
-  const recs = sortByCreated(k.all(app, caller.business.id)).filter((r) => caller.viewer === "owner" || k.cashierReads(app, r, caller));
+  const sorted = sortByCreated(k.all(app, caller.business.id));
+  if (k.newestFirst) sorted.reverse();
+  const recs = sorted.filter((r) => caller.viewer === "owner" || k.cashierReads(app, r, caller));
   log.debug("list", { kind, count: recs.length, viewer: caller.viewer });
   return recs.map((r) => k.view(app, r, caller));
 }

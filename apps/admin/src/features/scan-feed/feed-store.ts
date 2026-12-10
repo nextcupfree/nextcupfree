@@ -1,5 +1,6 @@
 // State of one Register page: the Scan feed, the latest known Customers and their Redemptions.
 import type { Customer, FeedScan, Redemption, RegisterEvent } from "../../shared/types.ts";
+import { withBalance } from "./customer-update.ts";
 
 /** The feed shows the last 30 minutes (docs/protocol.md "Касса"). */
 export const feedWindowMs = 30 * 60_000;
@@ -20,6 +21,8 @@ export type FeedAction =
   | { type: "loaded"; scans: FeedScan[]; pending: Redemption[] }
   | { type: "scanCreated"; scan: FeedScan }
   | { type: "customer"; customer: Customer }
+  /** A new balance from a command result, applied to the latest copy of the Customer (events may have changed the rest). */
+  | { type: "balance"; customer: Customer; programId: string; counter: string; balance: number }
   | { type: "redemption"; redemption: Redemption; customer?: Customer }
   | { type: "prune"; now: number }
   | { type: "connection"; connection: FeedState["connection"] };
@@ -75,6 +78,10 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
       return { ...state, scans: upsertScan(state.scans, action.scan), customers: withCustomer(state.customers, action.scan.customer) };
     case "customer":
       return { ...state, customers: withCustomer(state.customers, action.customer) };
+    case "balance": {
+      const latest = state.customers[action.customer.id] ?? action.customer;
+      return { ...state, customers: withCustomer(state.customers, withBalance(latest, action.programId, action.counter, action.balance)) };
+    }
     case "redemption": {
       const key = redemptionKey(action.redemption.customerId, action.redemption.programId);
       const customers = action.customer ? withCustomer(state.customers, action.customer) : state.customers;

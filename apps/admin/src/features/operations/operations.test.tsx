@@ -87,6 +87,37 @@ describe("OperationsPage", () => {
     expect(options).toContain("Expiry");
   });
 
+  it("names tier and referral bonuses and filters by them", async () => {
+    const server = logServer({
+      "GET /entities/operation": () => ({
+        body: {
+          items: [
+            operation({ id: "op_tier", createdAt: "2026-12-08T10:00:00Z", kind: "tier", amount: 1 }),
+            operation({ id: "op_ref", createdAt: "2026-12-08T09:00:00Z", kind: "referral", amount: 2, staffId: undefined, registerId: undefined } as never),
+          ],
+        },
+      }),
+    });
+    renderApp({ route: "/operations", session: ownerSession(), server });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const [tier, referral] = rows();
+    expect(within(tier!).getByText("Tier bonus")).toBeTruthy();
+    expect(within(referral!).getByText("Referral bonus")).toBeTruthy();
+    const options = Array.from((screen.getByLabelText("Kind") as HTMLSelectElement).options).map((o) => o.textContent);
+    expect(options).toEqual(expect.arrayContaining(["Tier bonus", "Referral bonus"]));
+    await userEvent.selectOptions(screen.getByLabelText("Kind"), "Tier bonus");
+    await waitFor(() => expect(filterOf(server.find("GET /entities/operation").at(-1)!)).toContainEqual({ field: "kind", op: "eq", value: "tier" }));
+  });
+
+  it("names the bonuses in Russian", async () => {
+    const server = logServer({ "GET /entities/operation": () => ({ body: { items: [operation({ kind: "referral", amount: 2 })] } }) });
+    renderApp({ route: "/operations", session: ownerSession(), server, locale: "ru" });
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(within(rows()[0]!).getByText("За друга")).toBeTruthy();
+    const options = Array.from((screen.getByLabelText("Тип") as HTMLSelectElement).options).map((o) => o.textContent);
+    expect(options).toEqual(expect.arrayContaining(["За друга", "Бонус уровня"]));
+  });
+
   it("stops at 1000 rows and says so", async () => {
     let page = 0;
     const server = logServer({

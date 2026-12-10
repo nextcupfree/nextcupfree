@@ -121,6 +121,28 @@ export interface paths {
          *     violation is reported. Creates an Operation of kind `accrual` (with
          *     `receiptAmount` when given). When `registerId` is given, the register
          *     stream receives `accrual.created`.
+         *
+         *     Server bonuses of this accrual (ADR-0012), written in the same
+         *     transaction after the `accrual` and returned in `bonuses`:
+         *     - Tier bonus: the program has `tiers`, the effective plan has the
+         *       feature `tiers` and the Customer has a level after this accrual →
+         *       an Operation of kind `tier` with `floor(amount × bonusPercent / 100)`
+         *       on the same counter, Staff member and register (none when 0).
+         *     - Referral bonuses: this is the first staff accrual of a Customer
+         *       created by a Referral link (`acceptReferral`). When the accrual's
+         *       program has `referral` and the plan has `referrals`, the friend gets
+         *       `friendBonus` and the referrer `referrerBonus` (unless the referrer
+         *       already got `maxPer30Days` referral bonuses in the rolling 30 days or
+         *       was deleted) as Operations of kind `referral` on `referral.counter`,
+         *       and the referrer gets the Service notification `referral.rewarded`.
+         *       Otherwise the referral ends without bonuses. Only the first staff
+         *       accrual counts.
+         *     Bonuses never count toward `maxPerOperation`, `cooldownMinutes`,
+         *     `maxPerDay` or the tier value. With `carryOver: false` a bonus is cut
+         *     to the room left under the largest reward cost (no Operation when no
+         *     room is left); a bonus never refuses the accrual. Each bonus emits its
+         *     own `accrual.created` on the streams of its Customer's guest (and on
+         *     the register stream for the Customer of this accrual).
          */
         post: operations["accrualCreate"];
         delete?: never;
@@ -262,13 +284,17 @@ export interface paths {
          * @description Staff only, own business. Read rights follow the role: Cashier sees
          *     registers and customers of their locations, programs, locations;
          *     Owner sees everything (`segment`, `broadcast`, `image`,
-         *     `card-import` and `plan-payment` are Owner-only). `operation`,
-         *     `redemption`, `image`, `card-import` and `plan-payment` are read-only
-         *     kinds (images are created with `POST /images`, Card imports with
-         *     `cardImport.create`, Plan payments with `planPayment.create`). Filter
+         *     `card-import`, `plan-payment` and `feedback` are Owner-only).
+         *     `operation`, `redemption`, `image`, `card-import` and `plan-payment`
+         *     are read-only kinds (images are created with `POST /images`, Card
+         *     imports with `cardImport.create`, Plan payments with
+         *     `planPayment.create`); `feedback` is created only by a guest
+         *     (`createFeedback`) and changed only with `{ "read": true }`. Filter
          *     fields of `card-import`: `status`, `programId`, `label` (`contains`),
-         *     `createdAt`; of `plan-payment`: `status`, `createdAt`. Attrs are
-         *     returned only in scopes the caller may read.
+         *     `createdAt`; of `plan-payment`: `status`, `createdAt`; of `feedback`:
+         *     `readAt` (`exists`), `rating`, `locationId`, `customerId`,
+         *     `createdAt`. Attrs are returned only in scopes the caller may read.
+         *     Pages are oldest first, except `feedback`, which is newest first.
          */
         get: operations["listEntities"];
         put?: never;
@@ -276,9 +302,10 @@ export interface paths {
          * Create an entity
          * @description Owner only. Creatable kinds: `location`, `register`, `program`,
          *     `segment`, `broadcast` (as `draft`) and custom `x-*` kinds. Business,
-         *     staff, customers, operations, redemptions, Card imports and Plan
-         *     payments are created by sign-up, invites, scans (customers also by a Guest code lookup or a
-         *     Card import claim) and commands. Quotas (`locations.max`, `registers.max`,
+         *     staff, customers, operations, redemptions, Card imports, Plan
+         *     payments and Feedback are created by sign-up, invites, scans
+         *     (customers also by a Guest code lookup, a Card import claim or a
+         *     Referral link), commands and guest requests. Quotas (`locations.max`, `registers.max`,
          *     `programs.max`, `attrs.maxBytes`) are checked; a registered entity
          *     schema validates attrs.
          */
@@ -308,7 +335,8 @@ export interface paths {
          *     `draft`, `staff` (a Cashier; the Owner cannot delete themselves) and
          *     `x-*`, `image` (a logo that uses it is cleared), `card-import` in any
          *     status (a waiting Claim link stops working; the Operation of a claimed
-         *     one stays). Customers are deleted only by the guest (`DELETE /guest`).
+         *     one stays), `feedback`. Customers are deleted only by the guest
+         *     (`DELETE /guest`).
          */
         delete: operations["deleteEntity"];
         options?: never;
@@ -317,7 +345,9 @@ export interface paths {
          * Change core fields of an entity
          * @description Core fields only, by role (Owner; Cashier may not change anything).
          *     Counters, operations, redemptions, confirmations and the plan are
-         *     never changed through CRUD, only by core commands. Attrs are changed
+         *     never changed through CRUD, only by core commands. `feedback` accepts
+         *     only `{ "read": true }`, which sets `readAt` once (a repeat keeps the
+         *     first time). Attrs are changed
          *     with `PATCH .../attrs`.
          */
         patch: operations["updateEntity"];
@@ -1283,6 +1313,96 @@ export interface paths {
         patch: operations["patchGuestCustomerAttrs"];
         trace?: never;
     };
+    "/guest/customers/{customerId}/referral-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Referral link of the guest's Customer
+         * @description The guest's personal Referral link for the business of this Customer
+         *     (docs/protocol.md «Приглашение друга»). The link is stable: every call
+         *     returns the same `code` and `url` (`<guest app>/invite?code=<code>`);
+         *     it may be shared with many friends. Refusals: a foreign, unknown or
+         *     retired Customer → `NOT_FOUND`; the effective plan has no `referrals`
+         *     → `FEATURE_NOT_IN_PLAN` (`details.feature: "referrals"`); no active
+         *     program of the business has `referral` → `VALIDATION_FAILED`
+         *     (`details.field: "customerId"`, `details.reason: "noReferralProgram"`).
+         */
+        post: operations["createReferralLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guest/referrals/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a Referral link
+         * @description Called by the guest app on `/invite?code=<code>`. Without a device
+         *     cookie the server creates a guest and a device and sets `ncf_device`,
+         *     like the first scan; a refused accept creates neither. Refusals
+         *     (`VALIDATION_FAILED`, `details.field: "code"`, `details.reason`), in
+         *     this order: `unknown` (no such code, or its Customer was deleted),
+         *     `program` (the effective plan has no `referrals` or no active program
+         *     of the business has `referral`), `own` (the guest is the referrer),
+         *     `customer` (the guest already has a Customer in this business).
+         *
+         *     On success a Customer is created in the business of the code (a new
+         *     Guest marker, no register, no Welcome Stamps) with a pending referral
+         *     to the referrer. The friend and the referrer get their bonuses with
+         *     the friend's first staff accrual (see `accrualCreate`); until then
+         *     the friend's card has `referral.status: pending`. The response names
+         *     the business and lists the cards of the guest. A repeat with the same
+         *     `Idempotency-Key` returns the same answer.
+         */
+        post: operations["acceptReferral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guest/customers/{customerId}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send private Feedback to the Owner
+         * @description Free on every plan. Creates a `feedback` entity that only the Owner
+         *     of the business reads (docs/protocol.md «Отзывы владельцу»);
+         *     `locationId` is the Location of the Customer's latest Scan. `text` is
+         *     trimmed; at most 1000 characters; line breaks are allowed, other
+         *     control characters → `VALIDATION_FAILED` (`details.field: "text"`).
+         *     A foreign, unknown or retired Customer → `NOT_FOUND`. At most one
+         *     Feedback per Customer in any rolling 24 hours → `LIMIT_EXCEEDED`
+         *     (`details.limit: "feedback"`, `details.retryAfterSeconds`). The guest
+         *     cannot read Feedback back.
+         */
+        post: operations["createFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guest/recovery": {
         parameters: {
             query?: never;
@@ -1563,7 +1683,7 @@ export interface paths {
          *       Reminders sent to Customers of the business): `id`, `kind` [text:
          *       `redemption.confirm`, `broadcast`, `reminder.almostThere`,
          *       `reminder.rewardWaiting`, `reminder.winBack`,
-         *       `reminder.expiring`], `customerId`,
+         *       `reminder.expiring`, `referral.rewarded`], `customerId`,
          *       `broadcastId` [id], `createdAt` [time].
          *     - `entities:x-<kind>`: `id`, `createdAt`, `updatedAt` [time],
          *       `attrs.<scope>.<path>`.
@@ -1883,6 +2003,55 @@ export interface components {
             };
             rewards: components["schemas"]["Reward"][];
             reminders?: components["schemas"]["Reminders"];
+            referral?: components["schemas"]["ReferralConfig"];
+            tiers?: components["schemas"]["TiersConfig"];
+        };
+        /**
+         * @description Referrals ("invite a friend", docs/protocol.md «Приглашение друга»).
+         *     Absent means off. Can be saved on any plan; the server writes the
+         *     bonuses only while the effective plan has the feature `referrals`
+         *     (guests see this block only then). Checked by the server:
+         *     `counter` exists in the program (`details.field: "referral.counter"`);
+         *     `welcome + friendBonus` of that counter is less than its cheapest
+         *     reward cost (`details.field: "referral.friendBonus"`).
+         */
+        ReferralConfig: {
+            /** @description Counter that receives both bonuses. */
+            counter: string;
+            /** @description Units for the referrer when the friend's first staff accrual happens. */
+            referrerBonus: number;
+            /** @description Units for the friend with their first staff accrual; 0 gives none. */
+            friendBonus: number;
+            /** @description Most referral bonuses one referrer gets in any rolling 30 days; above it the friend still gets theirs. */
+            maxPer30Days: number;
+        };
+        /**
+         * @description Loyalty tiers (docs/protocol.md «Уровни»). Absent means off. Can be
+         *     saved on any plan; tier bonuses are written and guests see tiers only
+         *     while the effective plan has the feature `tiers`. The tier value of
+         *     a Customer over the rolling `periodDays`: `visits` = number of
+         *     Operations of kind `accrual` in the program (any counter);
+         *     `receipts` = sum of their `receiptAmount` in kopecks. The level is the
+         *     highest one with `threshold` ≤ value; below the first there is none.
+         *     Checked by the server (`details.field: "tiers.<path>"`): level ids
+         *     unique, thresholds strictly increasing, `bonusPercent` not
+         *     decreasing, `receipts` needs a counter with `earn`
+         *     (`details.field: "tiers.basis"`).
+         */
+        TiersConfig: {
+            /** @enum {string} */
+            basis: "visits" | "receipts";
+            periodDays: number;
+            levels: components["schemas"]["TierLevel"][];
+        };
+        TierLevel: {
+            id: string;
+            /** @description Visits, or kopecks with basis `receipts`. */
+            threshold: number;
+            /** @description Tier bonus of every staff accrual, percent of its amount (floor). */
+            bonusPercent: number;
+            /** @description `public.title` is the level name shown to guests. */
+            attrs?: components["schemas"]["Attrs"];
         };
         /**
          * @description Reminders of the Program: advertising notifications the server sends
@@ -1952,7 +2121,9 @@ export interface components {
             locationIds?: components["schemas"]["Id"][];
             /**
              * @description Attrs of the program; a guest receives only the `public`
-             *     scope (e.g. `assetImages`, docs/protocol.md «Брендинг»).
+             *     scope (e.g. `assetImages`, docs/protocol.md «Брендинг»). A
+             *     guest receives `referral` only while the plan has `referrals`
+             *     and `tiers` only while it has `tiers`; never `reminders`.
              */
             attrs?: components["schemas"]["Attrs"];
         };
@@ -1980,8 +2151,28 @@ export interface components {
             pushReady: boolean;
             balances: components["schemas"]["Balances"];
             balanceExpiresAt?: components["schemas"]["BalanceExpiries"];
+            tiers?: components["schemas"]["CustomerTiers"];
             lastSeenAt?: components["schemas"]["Timestamp"];
             attrs?: components["schemas"]["Attrs"];
+        };
+        /**
+         * @description `{ [programId]: CustomerTier }` for programs with `tiers`, computed
+         *     at read time. Staff always see it; a guest only while the plan has
+         *     the feature `tiers`.
+         */
+        CustomerTiers: {
+            [key: string]: components["schemas"]["CustomerTier"];
+        };
+        CustomerTier: {
+            /** @description Current level id; `null` below the first threshold. */
+            level: string | null;
+            /** @description Tier value over the rolling period (visits or kopecks). */
+            value: number;
+            /** @description The next level; absent at the top level. */
+            next?: {
+                level: string;
+                threshold: number;
+            };
         };
         /**
          * @description `{ [programId]: { [counter]: Timestamp } }`: when each balance
@@ -2039,10 +2230,13 @@ export interface components {
              *     Card import; their `staffId` is the Owner who created it, and they
              *     have no `registerId`. `expiry` operations are created by the
              *     server when a balance expires (`CounterConfig.expireAfterDays`):
-             *     negative `amount`, no `staffId`, no `registerId`.
+             *     negative `amount`, no `staffId`, no `registerId`. `tier` (Tier
+             *     bonus) and `referral` (referral bonus) are written by the server
+             *     with a staff accrual (ADR-0012): `tier` carries the `staffId` and
+             *     `registerId` of that accrual, `referral` has neither.
              * @enum {string}
              */
-            kind: "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry";
+            kind: "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier";
             amount: number;
             staffId?: components["schemas"]["Id"];
             registerId?: components["schemas"]["Id"];
@@ -2057,8 +2251,10 @@ export interface components {
         };
         AccrualResult: {
             operation: components["schemas"]["Operation"];
-            /** @description New value of the counter. */
+            /** @description New value of the counter, bonuses on it included. */
             balance: number;
+            /** @description Tier and referral bonuses written with this accrual (also the referrer's); absent or empty when none. */
+            bonuses?: components["schemas"]["Operation"][];
         };
         /** @description `scan.created` data. Repeated for a deduplicated scan with the same `id` and a new `scannedAt`. */
         ScanCreatedEvent: components["schemas"]["FeedScan"];
@@ -2158,7 +2354,9 @@ export interface components {
              *     admin; `/query` itself is available on every plan), `export`
              *     (`/export`), `branding` (upload images, set the logo; the guest
              *     app shows the logo, brand color and custom images and hides the
-             *     service mark), `reminders` (the server sends Reminders).
+             *     service mark), `reminders` (the server sends Reminders),
+             *     `referrals` (Referral links and referral bonuses), `tiers` (Tier
+             *     bonuses; guests see tiers).
              * @example [
              *       "broadcasts.segments",
              *       "broadcasts.scheduled"
@@ -2402,6 +2600,51 @@ export interface components {
             businessId: components["schemas"]["Id"];
             cards: components["schemas"]["GuestCard"][];
         };
+        /**
+         * @description Private Feedback of a guest to the Owner (`createFeedback`). Owner
+         *     only; no attrs. `customerId` is the effective Customer after a
+         *     recovery merge; Feedback of a deleted guest is deleted.
+         */
+        Feedback: {
+            id: components["schemas"]["Id"];
+            customerId: components["schemas"]["Id"];
+            rating: number;
+            /** @description Absent when the guest wrote none. */
+            text?: string;
+            /** @description Location of the Customer's latest Scan when the Feedback was sent; absent without one. */
+            locationId?: components["schemas"]["Id"];
+            /** @description When the Owner first marked it read; absent while unread. */
+            readAt?: components["schemas"]["Timestamp"];
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        FeedbackPatch: {
+            /** @enum {boolean} */
+            read: true;
+        };
+        FeedbackInput: {
+            rating: number;
+            /** @description Trimmed by the server; at most 1000 characters after trimming; empty means none. */
+            text?: string;
+        };
+        FeedbackCreated: {
+            id: components["schemas"]["Id"];
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        ReferralLink: {
+            /**
+             * Format: uri
+             * @description `<guest app>/invite?code=<code>`.
+             */
+            url: string;
+            code: string;
+        };
+        ReferralCodeInput: {
+            code: string;
+        };
+        ReferralAccept: {
+            businessId: components["schemas"]["Id"];
+            cards: components["schemas"]["GuestCard"][];
+        };
         /** @description Document of a custom `x-*` kind; the server does not know its meaning. */
         CustomEntity: {
             id: components["schemas"]["Id"];
@@ -2410,7 +2653,7 @@ export interface components {
             updatedAt?: components["schemas"]["Timestamp"];
         };
         /** @description One entity; the shape follows the `kind` of the request path. */
-        Entity: components["schemas"]["Business"] | components["schemas"]["Location"] | components["schemas"]["Register"] | components["schemas"]["StaffMember"] | components["schemas"]["ProgramEntity"] | components["schemas"]["CustomerEntity"] | components["schemas"]["Segment"] | components["schemas"]["Broadcast"] | components["schemas"]["Operation"] | components["schemas"]["Redemption"] | components["schemas"]["Image"] | components["schemas"]["CardImport"] | components["schemas"]["PlanPayment"] | components["schemas"]["CustomEntity"];
+        Entity: components["schemas"]["Business"] | components["schemas"]["Location"] | components["schemas"]["Register"] | components["schemas"]["StaffMember"] | components["schemas"]["ProgramEntity"] | components["schemas"]["CustomerEntity"] | components["schemas"]["Segment"] | components["schemas"]["Broadcast"] | components["schemas"]["Operation"] | components["schemas"]["Redemption"] | components["schemas"]["Image"] | components["schemas"]["CardImport"] | components["schemas"]["PlanPayment"] | components["schemas"]["Feedback"] | components["schemas"]["CustomEntity"];
         EntityPage: {
             items: components["schemas"]["Entity"][];
             /** @description Absent on the last page. */
@@ -2499,6 +2742,20 @@ export interface components {
             };
             rewards?: components["schemas"]["Reward"][];
             reminders?: components["schemas"]["Reminders"];
+            /** @description A `ReferralConfig`; `null` turns referrals off. */
+            referral?: {
+                counter: string;
+                referrerBonus: number;
+                friendBonus: number;
+                maxPer30Days: number;
+            } | null;
+            /** @description A `TiersConfig`; `null` turns tiers off. */
+            tiers?: {
+                /** @enum {string} */
+                basis: "visits" | "receipts";
+                periodDays: number;
+                levels: components["schemas"]["TierLevel"][];
+            } | null;
             active?: boolean;
             locationIds?: components["schemas"]["Id"][];
         };
@@ -2525,7 +2782,7 @@ export interface components {
             status?: "cancelled";
         };
         /** @description Body of `PATCH /entities/{kind}/{id}`; the shape follows `kind`. */
-        EntityPatch: components["schemas"]["BusinessPatch"] | components["schemas"]["LocationPatch"] | components["schemas"]["RegisterPatch"] | components["schemas"]["StaffPatch"] | components["schemas"]["ProgramPatch"] | components["schemas"]["SegmentPatch"] | components["schemas"]["BroadcastPatch"];
+        EntityPatch: components["schemas"]["BusinessPatch"] | components["schemas"]["LocationPatch"] | components["schemas"]["RegisterPatch"] | components["schemas"]["StaffPatch"] | components["schemas"]["ProgramPatch"] | components["schemas"]["SegmentPatch"] | components["schemas"]["BroadcastPatch"] | components["schemas"]["FeedbackPatch"];
         /** @enum {string} */
         AttrsScope: "client" | "staff" | "owner" | "public";
         AttrsPatch: {
@@ -2780,6 +3037,15 @@ export interface components {
             customer: components["schemas"]["Customer"];
             programs: components["schemas"]["Program"][];
             marketingConsent: boolean;
+            /**
+             * @description Present while this Customer was created by a Referral link and
+             *     its first staff accrual has not happened yet; the bonus comes
+             *     from `referral` of the program of that accrual.
+             */
+            referral?: {
+                /** @enum {string} */
+                status: "pending";
+            };
         };
         GuestCards: {
             cards: components["schemas"]["GuestCard"][];
@@ -2829,8 +3095,13 @@ export interface components {
         };
         /** @description Data of a Web Push message (encrypted by the server, read by the service worker). */
         NotificationPayload: {
-            /** @enum {string} */
-            kind: "redemption.confirm" | "broadcast" | "reminder.almostThere" | "reminder.rewardWaiting" | "reminder.winBack" | "reminder.expiring";
+            /**
+             * @description `referral.rewarded` is a Service notification to the referrer
+             *     when a friend's first staff accrual gave them a referral bonus
+             *     (with `businessId`; no consent needed).
+             * @enum {string}
+             */
+            kind: "redemption.confirm" | "broadcast" | "reminder.almostThere" | "reminder.rewardWaiting" | "reminder.winBack" | "reminder.expiring" | "referral.rewarded";
             title: string;
             body: string;
             url?: string;
@@ -3396,7 +3667,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of entities, oldest first. */
+            /** @description One page of entities, oldest first (`feedback` newest first). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4781,6 +5052,102 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["QuotaExceeded"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    createReferralLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                customerId: components["parameters"]["CustomerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Referral link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferralLink"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenOrNotInPlan"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    acceptReferral: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferralCodeInput"];
+            };
+        };
+        responses: {
+            /** @description The business of the Referral link and the cards of the guest. */
+            200: {
+                headers: {
+                    /** @description `ncf_device` token, when the device had none. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferralAccept"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    createFeedback: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                customerId: components["parameters"]["CustomerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackInput"];
+            };
+        };
+        responses: {
+            /** @description Feedback accepted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackCreated"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["LimitExceeded"];
             501: components["responses"]["NotImplemented"];
         };
     };
