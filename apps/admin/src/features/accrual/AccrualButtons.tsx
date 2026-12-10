@@ -6,8 +6,9 @@ import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { errorCode } from "../../shared/errors.ts";
 import { useIdempotencyKeys } from "../../shared/idempotency.ts";
 import { mainCounter } from "../../shared/programs.ts";
-import type { Customer, ProgramEntity } from "../../shared/types.ts";
+import type { Customer, Operation, ProgramEntity } from "../../shared/types.ts";
 import { describeAccrualLimit } from "./accrual-errors.ts";
+import { AccrualBonuses } from "./AccrualBonuses.tsx";
 import { accrualMessages } from "./messages.ts";
 
 /** More buttons than this do not fit a phone row; bigger accruals are rare. */
@@ -29,7 +30,7 @@ export function AccrualButtons({ customer, program, registerId, onAccrued }: Acc
   const keys = useIdempotencyKeys();
   const counter = mainCounter(program);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<number | null>(null);
+  const [done, setDone] = useState<{ amount: number; bonuses: Operation[] | undefined } | null>(null);
   const [failed, setFailed] = useState<{ error: unknown; amount: number } | null>(null);
   if (!counter) return null;
 
@@ -45,7 +46,7 @@ export function AccrualButtons({ customer, program, registerId, onAccrued }: Acc
       const result = await sdk.commands.accrualCreate(input, { idempotencyKey: keys.keyFor(input) });
       keys.settle();
       onAccrued(counter, result.balance);
-      setDone(amount);
+      setDone({ amount, bonuses: result.bonuses });
     } catch (error) {
       keys.settle(error);
       if (import.meta.env.DEV) console.warn("[admin] accrual failed", errorCode(error));
@@ -65,7 +66,8 @@ export function AccrualButtons({ customer, program, registerId, onAccrued }: Acc
           </Button>
         ))}
       </Stack>
-      {done !== null ? <Notice tone="success">{t("accrual.done", { units: formatUnits(locale, program, done) })}</Notice> : null}
+      {done !== null ? <Notice tone="success">{t("accrual.done", { units: formatUnits(locale, program, done.amount) })}</Notice> : null}
+      {done !== null ? <AccrualBonuses bonuses={done.bonuses} customerId={customer.id} /> : null}
       {failed && limit ? <Notice tone="warning">{t(limit.key, limit.params)}</Notice> : null}
       {failed && !limit ? <ErrorNotice error={failed.error} onRetry={() => void accrue(failed.amount)} /> : null}
     </Stack>

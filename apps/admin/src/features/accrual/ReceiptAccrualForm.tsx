@@ -7,8 +7,9 @@ import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { errorCode } from "../../shared/errors.ts";
 import { useIdempotencyKeys } from "../../shared/idempotency.ts";
 import { parseRubles, rublesInput } from "../../shared/money.ts";
-import type { Customer, ProgramEntity } from "../../shared/types.ts";
+import type { Customer, Operation, ProgramEntity } from "../../shared/types.ts";
 import { describeAccrualLimit } from "./accrual-errors.ts";
+import { AccrualBonuses } from "./AccrualBonuses.tsx";
 import { accrualMessages } from "./messages.ts";
 
 export type ReceiptAccrualFormProps = {
@@ -38,7 +39,7 @@ export function ReceiptAccrualForm({ customer, program, counter, registerId, ini
   const keys = useIdempotencyKeys();
   const [text, setText] = useState(() => (initialReceipt ? rublesInput(initialReceipt, locale) : ""));
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<number | null>(null);
+  const [done, setDone] = useState<{ amount: number; bonuses: Operation[] | undefined } | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
   const basisPoints = program.counters[counter]?.earn?.basisPoints ?? 0;
   const receiptAmount = parseRubles(text);
@@ -61,7 +62,7 @@ export function ReceiptAccrualForm({ customer, program, counter, registerId, ini
       const result = await sdk.commands.accrualCreate(input, { idempotencyKey: keys.keyFor(input) });
       keys.settle();
       onAccrued(counter, result.balance);
-      setDone(result.operation.amount ?? points);
+      setDone({ amount: result.operation.amount ?? points, bonuses: result.bonuses });
       setText("");
     } catch (error) {
       keys.settle(error);
@@ -90,7 +91,8 @@ export function ReceiptAccrualForm({ customer, program, counter, registerId, ini
         <Button type="submit" size="l" disabled={busy || !points} loading={busy}>
           {t("receipt.submit")}
         </Button>
-        {done !== null ? <Notice tone="success">{t("accrual.done", { units: formatUnits(locale, program, done) })}</Notice> : null}
+        {done !== null ? <Notice tone="success">{t("accrual.done", { units: formatUnits(locale, program, done.amount) })}</Notice> : null}
+        {done !== null ? <AccrualBonuses bonuses={done.bonuses} customerId={customer.id} /> : null}
         {small ? <Notice tone="warning">{t("receipt.tooSmall")}</Notice> : null}
         {limit ? <Notice tone="warning">{t(limit.key, limit.params)}</Notice> : null}
         {failed !== null && !limit && !tooSmall(failed) ? <ErrorNotice error={failed} /> : null}

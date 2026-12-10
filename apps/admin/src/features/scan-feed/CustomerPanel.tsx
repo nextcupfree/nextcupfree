@@ -44,7 +44,12 @@ export function CustomerPanel({ customer, register, programs, redemptions, dispa
           const prefill = rest[program.id];
           return (
             <Stack key={program.id} gap={2}>
-              <AdminView program={program} balances={customer.balances[program.id] ?? {}} balanceExpiresAt={customer.balanceExpiresAt?.[program.id]} />
+              <AdminView
+                program={program}
+                balances={customer.balances[program.id] ?? {}}
+                balanceExpiresAt={customer.balanceExpiresAt?.[program.id]}
+                tier={customer.tiers?.[program.id]}
+              />
               {counter && program.counters[counter]?.earn ? (
                 <ReceiptAccrualForm
                   key={prefill?.n ?? 0}

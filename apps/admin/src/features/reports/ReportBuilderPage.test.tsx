@@ -50,7 +50,8 @@ describe("ReportBuilderPage", () => {
     const s = server();
     await openBuilder("/reports/builder", s, ownerSession());
     expect(screen.getByText(/available on a paid plan/)).toBeTruthy();
-    expect(s.calls.filter((c) => c.path !== "/meta" && c.path !== "/auth/session")).toEqual([]);
+    // The menu's unread Feedback badge is not the builder's.
+    expect(s.calls.filter((c) => c.path !== "/meta" && c.path !== "/auth/session" && c.path !== "/entities/feedback")).toEqual([]);
   });
 
   it("previews the report in the business time zone", async () => {

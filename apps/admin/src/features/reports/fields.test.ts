@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { datasetFields } from "./fields.ts";
+import { reportsMessages } from "./messages.ts";
+
+const values = (dataset: keyof typeof datasetFields, name: string) => datasetFields[dataset].find((f) => f.name === name)?.values;
+
+describe("report builder fields", () => {
+  it("offers every Operation kind of the protocol", () => {
+    expect(values("operations", "kind")).toEqual(["accrual", "welcome", "redemption", "adjustment", "import", "expiry", "referral", "tier"]);
+  });
+
+  it("offers every notification kind of the protocol", () => {
+    expect(values("notifications", "kind")).toEqual([
+      "redemption.confirm",
+      "broadcast",
+      "reminder.almostThere",
+      "reminder.rewardWaiting",
+      "reminder.winBack",
+      "reminder.expiring",
+      "referral.rewarded",
+    ]);
+  });
+
+  it("names every enum value in both languages", () => {
+    for (const fields of Object.values(datasetFields)) {
+      for (const field of fields) {
+        for (const value of field.values ?? []) {
+          expect(reportsMessages.ru).toHaveProperty([`value.${value}`]);
+          expect(reportsMessages.en).toHaveProperty([`value.${value}`]);
+        }
+      }
+    }
+    expect(reportsMessages.ru["value.tier"]).toBe("Бонус уровня");
+    expect(reportsMessages.ru["value.referral"]).toBe("За друга");
+    expect(reportsMessages.ru["value.expiry"]).toBe("Сгорание");
+  });
+});

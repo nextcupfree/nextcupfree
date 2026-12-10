@@ -313,6 +313,116 @@ describe("ProgramEditorPage", () => {
     });
   });
 
+  describe("referrals and tiers", () => {
+    const withEngagement = sessionWithFeatures(["referrals", "tiers"]);
+    const engaged = docsProgram({
+      referral: { counter: "stamps", referrerBonus: 2, friendBonus: 1, maxPer30Days: 10 },
+      tiers: {
+        basis: "visits",
+        periodDays: 180,
+        levels: [
+          { id: "silver", threshold: 5, bonusPercent: 50, attrs: { public: { title: "Серебро" } } },
+          { id: "gold", threshold: 15, bonusPercent: 100, attrs: { public: { title: "Золото" } } },
+        ],
+      },
+    });
+    const engagedServer = () =>
+      programServer({
+        "GET /entities/program/prg_1": () => ({ body: engaged }),
+        "PATCH /entities/program/prg_1": ({ body }) => ({ body: { ...engaged, ...(body as object) } }),
+      });
+
+    it("keeps both read-only without the plan features and sends neither", async () => {
+      const server = engagedServer();
+      renderApp({ route: "/programs/prg_1", session: ownerSession(), server });
+      await screen.findByRole("form", { name: "Program" });
+      expect(screen.getByText(/Invite a friend works on the paid plan and in the Trial/)).toBeTruthy();
+      expect(screen.getByText(/Tiers work on the paid plan and in the Trial/)).toBeTruthy();
+      expect((screen.getByRole("switch", { name: "Guests invite friends" }) as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByRole("switch", { name: "Customer tiers" }) as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByLabelText("Bonus to the referrer") as HTMLInputElement).value).toBe("2");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await screen.findByText("Saved.");
+      const body = server.find("PATCH /entities/program/prg_1")[0]?.body as Record<string, unknown>;
+      expect(body).not.toHaveProperty("referral");
+      expect(body).not.toHaveProperty("tiers");
+    });
+
+    it("creates a Program with referrals and tiers", async () => {
+      const server = programServer({ "POST /entities/program": () => created, "GET /entities/program/prg_9": () => ({ body: docsProgram({ id: "prg_9" }) }) });
+      await openNew(server, withEngagement);
+      await setRewardTitle("Кофе");
+      await userEvent.click(screen.getByRole("switch", { name: "Guests invite friends" }));
+      await userEvent.click(screen.getByRole("switch", { name: "Customer tiers" }));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(server.find("POST /entities/program")).toHaveLength(1));
+      expect(server.find("POST /entities/program")[0]?.body).toMatchObject({
+        referral: { counter: "stamps", referrerBonus: 1, friendBonus: 1, maxPer30Days: 5 },
+        tiers: { basis: "visits", periodDays: 365, levels: [{ id: "level-1", threshold: 5, bonusPercent: 50, attrs: { public: { title: "Silver" } } }] },
+      });
+    });
+
+    it("creates a Program without either when they are off", async () => {
+      const server = programServer({ "POST /entities/program": () => created, "GET /entities/program/prg_9": () => ({ body: docsProgram({ id: "prg_9" }) }) });
+      await openNew(server, withEngagement);
+      await setRewardTitle("Кофе");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(server.find("POST /entities/program")).toHaveLength(1));
+      const body = server.find("POST /entities/program")[0]?.body as Record<string, unknown>;
+      expect(body).not.toHaveProperty("referral");
+      expect(body).not.toHaveProperty("tiers");
+    });
+
+    it("saves edited blocks and null to turn them off", async () => {
+      const server = engagedServer();
+      renderApp({ route: "/programs/prg_1", session: withEngagement, server });
+      await screen.findByRole("form", { name: "Program" });
+      const cap = screen.getByLabelText("Bonuses per referrer in 30 days, at most");
+      await userEvent.clear(cap);
+      await userEvent.type(cap, "3");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await screen.findByText("Saved.");
+      expect(server.find("PATCH /entities/program/prg_1")[0]?.body).toMatchObject({
+        referral: { counter: "stamps", referrerBonus: 2, friendBonus: 1, maxPer30Days: 3 },
+        tiers: engaged.tiers,
+      });
+
+      await userEvent.click(screen.getByRole("switch", { name: "Guests invite friends" }));
+      await userEvent.click(screen.getByRole("switch", { name: "Customer tiers" }));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(server.find("PATCH /entities/program/prg_1")).toHaveLength(2));
+      expect(server.find("PATCH /entities/program/prg_1")[1]?.body).toMatchObject({ referral: null, tiers: null });
+    });
+
+    it("blocks saving tiers whose thresholds do not grow", async () => {
+      const server = engagedServer();
+      renderApp({ route: "/programs/prg_1", session: withEngagement, server });
+      await screen.findByRole("form", { name: "Program" });
+      const threshold = within(screen.getByRole("group", { name: "Level 2" })).getByLabelText("Visits from");
+      await userEvent.clear(threshold);
+      await userEvent.type(threshold, "5");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(screen.getByText("Fix the errors in the form.")).toBeTruthy();
+      expect(server.find("PATCH /entities/program/prg_1")).toHaveLength(0);
+    });
+
+    it.each([
+      ["referral.friendBonus", () => screen.getByLabelText("Bonus to the friend")],
+      ["tiers.levels.1.threshold", () => within(screen.getByRole("group", { name: "Level 2" })).getByLabelText("Visits from")],
+      ["tiers.periodDays", () => screen.getByLabelText("Count over the last, days")],
+    ])("marks the field the server refused (%s)", async (field, input) => {
+      const refusing = programServer({
+        "GET /entities/program/prg_1": () => ({ body: engaged }),
+        "PATCH /entities/program/prg_1": () => ({ status: 400, body: errorBody("VALIDATION_FAILED", { field }) }),
+      });
+      renderApp({ route: "/programs/prg_1", session: withEngagement, server: refusing });
+      await screen.findByRole("form", { name: "Program" });
+      expect(input().getAttribute("aria-invalid")).not.toBe("true");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(input().getAttribute("aria-invalid")).toBe("true"));
+    });
+  });
+
   it("previews the guest's card", async () => {
     await openNew(programServer());
     expect(within(screen.getByRole("region", { name: "What the guest sees" })).getAllByRole("img").length).toBeGreaterThan(0);

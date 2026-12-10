@@ -1,20 +1,19 @@
 // Operation log data: the Operations of a period plus the names to show next to them.
 import type { Client } from "@nextcupfree/sdk";
+import { customerMarkers } from "../../shared/customer-markers.ts";
 import { listAll } from "../../shared/entities.ts";
 import { errorCode } from "../../shared/errors.ts";
-import type { CustomerEntity, Operation, QueryFilter, Register, StaffMember } from "../../shared/types.ts";
+import type { Operation, QueryFilter, Register, StaffMember } from "../../shared/types.ts";
 
 export const periods = ["-1d", "-7d", "-30d"] as const;
 export type Period = (typeof periods)[number];
-export const kinds = ["accrual", "welcome", "redemption", "adjustment", "import", "expiry"] as const;
+export const kinds = ["accrual", "welcome", "redemption", "adjustment", "import", "expiry", "referral", "tier"] as const;
 export type Kind = (typeof kinds)[number];
 
 export type OperationFilters = { period: Period; kind: Kind | ""; programId: string };
 
 /** Rows shown at most; the log asks to narrow the filters beyond it. */
 export const maxRows = 1000;
-/** Customers resolved per `id in [...]` request. */
-const markerBatch = 100;
 
 export type OperationLog = {
   /** Newest first. */
@@ -44,16 +43,6 @@ async function optional<T>(label: string, load: () => Promise<T>, fallback: T): 
   }
 }
 
-async function customerMarkers(sdk: Client, ids: string[]): Promise<Record<string, string>> {
-  const markers: Record<string, string> = {};
-  for (let i = 0; i < ids.length; i += markerBatch) {
-    const chunk = ids.slice(i, i + markerBatch);
-    const page = await optional("customers", () => sdk.entities.list("customer", { filter: [{ field: "id", op: "in", value: chunk }], limit: chunk.length }), { items: [] });
-    for (const customer of page.items as CustomerEntity[]) markers[customer.id] = customer.marker;
-  }
-  return markers;
-}
-
 export async function loadOperationLog(sdk: Client, filters: OperationFilters, owner: boolean): Promise<OperationLog> {
   // Lists come oldest first and cannot be ordered, so past the cap the newest of the period are the ones missing.
   const [page, registers, staff] = await Promise.all([
@@ -62,7 +51,7 @@ export async function loadOperationLog(sdk: Client, filters: OperationFilters, o
     owner ? optional("staff", () => listAll<StaffMember>(sdk, "staff"), { items: [], truncated: false }) : Promise.resolve({ items: [], truncated: false }),
   ]);
   const operations = [...page.items].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  const markers = await customerMarkers(sdk, [...new Set(operations.map((o) => o.customerId))]);
+  const markers = await customerMarkers(sdk, operations.map((o) => o.customerId), "operations");
   return {
     operations,
     truncated: page.truncated,
