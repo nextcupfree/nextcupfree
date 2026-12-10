@@ -173,3 +173,45 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+.ncf-birthday {
+  padding: var(--ncf-space-3);
+  border: 1px solid var(--ncf-color-border);
+  border-radius: var(--ncf-radius-m);
+}
+
+.ncf-birthday__text {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ncf-birthday__date {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--ncf-space-2);
+}
+
+.ncf-birthday__date select {
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+}
+
+.ncf-birthday__consent {
+  display: flex;
+  gap: var(--ncf-space-2);
+  align-items: flex-start;
+  font-size: var(--ncf-font-size-s);
+}
+
+.ncf-birthday__consent input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.ncf-birthday__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ncf-space-2);
+}

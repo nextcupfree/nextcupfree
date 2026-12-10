@@ -18,6 +18,23 @@ describe("CardPage", () => {
     expect(await screen.findByText("2 more visits to “Серебро”")).toBeTruthy();
   });
 
+  it("shows the happy hours of the program on its card", async () => {
+    const happyHours = { windows: [{ days: [1, 2, 3, 4, 5, 6, 7], from: "00:00", to: "24:00", bonusPercent: 100 }], timeZone: "Europe/Moscow" };
+    renderApp({ route: "/cards/bus_1", cards: cardsState([card({ programs: [{ ...docsProgram, happyHours }] })]) });
+    expect(await screen.findByText("Happy hours now: +100% until 24:00")).toBeTruthy();
+    expect(screen.getByText("Every day 00:00–24:00 · +100%")).toBeTruthy();
+  });
+
+  it("places the birthday block after the programs, before the push panel", async () => {
+    const programs = [{ ...docsProgram, birthday: { windowDays: 7, counter: "stamps", amount: 2 } }];
+    const { container } = renderApp({ route: "/cards/bus_1", cards: cardsState([card({ programs })]) });
+    const birthday = await screen.findByRole("region", { name: "Birthday" });
+    const program = container.querySelector(".ncf-stamps");
+    const hint = screen.getByText("To get a reward, turn on notifications.");
+    expect(program && program.compareDocumentPosition(birthday) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(birthday.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("shows the push hint until the Customer is push-ready", async () => {
     const { unmount } = renderApp({ route: "/cards/bus_1", cards: cardsState([card()]) });
     expect(await screen.findByText("To get a reward, turn on notifications.")).toBeTruthy();

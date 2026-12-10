@@ -12,6 +12,7 @@ import { LinkAccount, SocialNotice } from "../social/index.ts";
 import { GuestCodeButton } from "../../shared/GuestCode.tsx";
 import type { CustomerTier, GuestCard, Program } from "../../shared/types.ts";
 import { brandingOf, customImageSlot, type Branding, type ImageSlot } from "./brand.ts";
+import { BirthdayBlock } from "./BirthdayBlock.tsx";
 import { FeedbackPrompt } from "./FeedbackPrompt.tsx";
 import { InviteFriend } from "./InviteFriend.tsx";
 import { PendingReferral } from "./PendingReferral.tsx";
@@ -98,6 +99,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
               branding={branding}
             />
           ))}
+
+        <BirthdayBlock card={card} />
 
         {customer.pushReady ? null : <Notice tone="info">{t("card.pushHint")}</Notice>}
 

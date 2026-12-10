@@ -2,6 +2,7 @@
 import type { Schemas } from "@nextcupfree/sdk";
 
 export type GuestCard = Schemas["GuestCard"];
+export type GuestBirthday = Schemas["GuestBirthday"];
 export type PublicBusiness = Schemas["PublicBusiness"];
 export type Program = Schemas["Program"];
 export type Reward = Schemas["Reward"];
