@@ -1,6 +1,7 @@
 // /_test/*: seeding businesses and staff sessions for conformance and E2E tests.
 import type { App } from "../app.ts";
 import { planWith } from "../models/plan.ts";
+import { storedHappyHours } from "../models/happy-hours.ts";
 import { validateProgramConfig } from "../models/program.ts";
 import { setCookie, staffCookie } from "../platform/cookies.ts";
 import { invalid, notFound } from "../platform/errors.ts";
@@ -47,6 +48,8 @@ export function createTestBusiness(app: App, input: S["TestBusinessInput"]): S["
     ...(config.reminders !== undefined ? { reminders: structuredClone(config.reminders) } : {}),
     ...(config.referral !== undefined ? { referral: structuredClone(config.referral) } : {}),
     ...(config.tiers !== undefined ? { tiers: structuredClone(config.tiers) } : {}),
+    ...(config.happyHours !== undefined ? { happyHours: storedHappyHours(config.happyHours) } : {}),
+    ...(config.birthday !== undefined ? { birthday: structuredClone(config.birthday) } : {}),
     active: true,
     attrs: {},
     createdAt: now,

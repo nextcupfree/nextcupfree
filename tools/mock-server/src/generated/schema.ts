@@ -128,6 +128,19 @@ export interface paths {
          *       feature `tiers` and the Customer has a level after this accrual →
          *       an Operation of kind `tier` with `floor(amount × bonusPercent / 100)`
          *       on the same counter, Staff member and register (none when 0).
+         *     - Happy hour bonus (ADR-0013): the program has `happyHours`, the
+         *       plan has `happyHours` and the local time of the accrual is inside
+         *       a window → an Operation of kind `happyHour` with
+         *       `floor(amount × bonusPercent / 100)` of the matching window (the
+         *       largest one when several match) on the same counter, Staff member
+         *       and register. It adds up with the Tier bonus: both are computed
+         *       from `amount`.
+         *     - Birthday bonus (ADR-0013): the program has `birthday`, the plan
+         *       has `birthday` and the Customer's birthday status in this program
+         *       is `available` → an Operation of kind `birthday` with the Staff
+         *       member and register of this accrual: `amount` on
+         *       `birthday.counter`, or `floor(amount × percent / 100)` on the
+         *       accrual's counter.
          *     - Referral bonuses: this is the first staff accrual of a Customer
          *       created by a Referral link (`acceptReferral`). When the accrual's
          *       program has `referral` and the plan has `referrals`, the friend gets
@@ -137,7 +150,11 @@ export interface paths {
          *       and the referrer gets the Service notification `referral.rewarded`.
          *       Otherwise the referral ends without bonuses. Only the first staff
          *       accrual counts.
-         *     Bonuses never count toward `maxPerOperation`, `cooldownMinutes`,
+         *     The local time of happy hours and the birthday is taken in the time zone of the register's Location;
+         *     without a register, of the Location of the Customer's latest Scan;
+         *     without a time zone, `Europe/Moscow`.
+         *     Bonuses are written in this order: tier, happy hour, birthday,
+         *     referral. Bonuses never count toward `maxPerOperation`, `cooldownMinutes`,
          *     `maxPerDay` or the tier value. With `carryOver: false` a bonus is cut
          *     to the room left under the largest reward cost (no Operation when no
          *     room is left); a bonus never refuses the accrual. Each bonus emits its
@@ -1403,6 +1420,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guest/customers/{customerId}/birthday": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the guest's birthday in this business
+         * @description Stores the day and month of birth on this Customer with the consent
+         *     to processing (docs/protocol.md «День рождения», ADR-0013). Refusals
+         *     in this order: a foreign, unknown or retired Customer → `NOT_FOUND`;
+         *     the effective plan has no `birthday` → `FEATURE_NOT_IN_PLAN`
+         *     (`details.feature: "birthday"`); no active program of the business
+         *     has `birthday` → `VALIDATION_FAILED` (`details.field: "customerId"`,
+         *     `details.reason: "noBirthdayProgram"`); an impossible date →
+         *     `VALIDATION_FAILED` (`details.field: "month"` or `"day"`); an empty
+         *     consent → `VALIDATION_FAILED` (`details.field: "consent"`); a date
+         *     other than the stored one while the last `setAt` is less than 365
+         *     days ago (also after `deleteBirthday`) → `LIMIT_EXCEEDED`
+         *     (`details.limit: "birthday"`, `details.retryAfterSeconds`). The same
+         *     date again changes nothing. A new or changed date sets `setAt` to now
+         *     and `changeableAt` to `setAt` + 365 days.
+         */
+        put: operations["setBirthday"];
+        post?: never;
+        /**
+         * Delete the guest's birthday in this business
+         * @description Deletes the day, month and consent. The time of the last change
+         *     (`setAt`) stays without the date, so a new date within 365 days of it
+         *     is still refused. Idempotent; works on every plan. A foreign, unknown
+         *     or retired Customer → `NOT_FOUND`.
+         */
+        delete: operations["deleteBirthday"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guest/recovery": {
         parameters: {
             query?: never;
@@ -1683,7 +1740,8 @@ export interface paths {
          *       Reminders sent to Customers of the business): `id`, `kind` [text:
          *       `redemption.confirm`, `broadcast`, `reminder.almostThere`,
          *       `reminder.rewardWaiting`, `reminder.winBack`,
-         *       `reminder.expiring`, `referral.rewarded`], `customerId`,
+         *       `reminder.expiring`, `reminder.birthday`, `referral.rewarded`],
+         *       `customerId`,
          *       `broadcastId` [id], `createdAt` [time].
          *     - `entities:x-<kind>`: `id`, `createdAt`, `updatedAt` [time],
          *       `attrs.<scope>.<path>`.
@@ -2005,6 +2063,66 @@ export interface components {
             reminders?: components["schemas"]["Reminders"];
             referral?: components["schemas"]["ReferralConfig"];
             tiers?: components["schemas"]["TiersConfig"];
+            happyHours?: components["schemas"]["HappyHoursConfig"];
+            birthday?: components["schemas"]["BirthdayConfig"];
+        };
+        /**
+         * @description Happy hours (docs/protocol.md «Счастливые часы», ADR-0013). Absent
+         *     means off. Can be saved on any plan; the server writes happy hour
+         *     bonuses and guests see this block only while the effective plan has
+         *     the feature `happyHours`. A window matches a local time `t` on a
+         *     weekday when the weekday is in `days` and `from ≤ t < to`; several
+         *     matching windows give the largest `bonusPercent` (they do not add
+         *     up). A window never crosses midnight: split it into two. Checked by
+         *     the server (`details.field: "happyHours.windows.<i>.<field>"`):
+         *     `days` unique, `from` < `to`.
+         */
+        HappyHoursConfig: {
+            windows: components["schemas"]["HappyHoursWindow"][];
+            /**
+             * @description Only in the guest's view of the program: the IANA time zone the
+             *     windows are judged in for this guest (the Location of the guest's
+             *     latest Scan in the business, else `Europe/Moscow`). Ignored on
+             *     write.
+             */
+            readonly timeZone?: string;
+        };
+        HappyHoursWindow: {
+            /** @description ISO weekdays, 1 = Monday … 7 = Sunday. */
+            days: number[];
+            /** @description Local start time, inclusive. */
+            from: string;
+            /** @description Local end time, exclusive; `24:00` is the end of the day. */
+            to: string;
+            /** @description Happy hour bonus of every staff accrual in the window, percent of its amount (floor). */
+            bonusPercent: number;
+        };
+        /**
+         * @description Birthday bonus (docs/protocol.md «День рождения», ADR-0013). Absent
+         *     means off. Can be saved on any plan; guests may set their birthday,
+         *     get the bonus and the birthday greeting only while the effective
+         *     plan has the feature `birthday`. Exactly one of `amount` (a fixed
+         *     bonus on `counter`) or `percent` (a percent of the staff accrual on
+         *     its own counter). Checked by the server: both or neither →
+         *     `details.field: "birthday.amount"`; `amount` needs a `counter` of the
+         *     program (`birthday.counter`); `percent` must come without `counter`
+         *     (`birthday.counter`).
+         */
+        BirthdayConfig: {
+            /** @description Days before and after the birthday when the bonus is given. */
+            windowDays: number;
+            /** @description Counter of the fixed bonus. */
+            counter?: string;
+            /** @description Fixed bonus in units of `counter`. */
+            amount?: number;
+            /** @description Bonus in percent of the staff accrual amount (floor), on its counter. */
+            percent?: number;
+            /**
+             * @description Send the birthday greeting (Reminder `reminder.birthday`) when the
+             *     window starts. Not shown to guests.
+             * @default true
+             */
+            greeting?: boolean;
         };
         /**
          * @description Referrals ("invite a friend", docs/protocol.md «Приглашение друга»).
@@ -2096,6 +2214,15 @@ export interface components {
          *     rule, the occasion unchanged) and otherwise skips the Reminder. The
          *     notification kind is `reminder.<kind>`; the server writes the text in
          *     the Owner's language.
+         *
+         *     The birthday greeting `reminder.birthday` is not a rule of this block:
+         *     it is on with `BirthdayConfig.greeting` and needs the feature
+         *     `birthday`, not `reminders`. Its occasion time is the start of the
+         *     birthday window (local midnight, the Location of the latest Scan),
+         *     it stays fresh until the window ends, it is created only while the
+         *     birthday bonus would be `available`, and one greeting per Customer
+         *     and birthday is sent however many programs have `birthday`. All other
+         *     delivery rules above apply.
          */
         Reminders: {
             /** @description "One Stamp left": days without a balance change before the Reminder. */
@@ -2122,8 +2249,11 @@ export interface components {
             /**
              * @description Attrs of the program; a guest receives only the `public`
              *     scope (e.g. `assetImages`, docs/protocol.md «Брендинг»). A
-             *     guest receives `referral` only while the plan has `referrals`
-             *     and `tiers` only while it has `tiers`; never `reminders`.
+             *     guest receives `referral` only while the plan has `referrals`,
+             *     `tiers` only while it has `tiers`, `happyHours` (with
+             *     `timeZone`) only while it has `happyHours` and `birthday`
+             *     (without `greeting`) only while it has `birthday`; never
+             *     `reminders`.
              */
             attrs?: components["schemas"]["Attrs"];
         };
@@ -2152,8 +2282,22 @@ export interface components {
             balances: components["schemas"]["Balances"];
             balanceExpiresAt?: components["schemas"]["BalanceExpiries"];
             tiers?: components["schemas"]["CustomerTiers"];
+            birthdayBonus?: components["schemas"]["CustomerBirthdayBonus"];
             lastSeenAt?: components["schemas"]["Timestamp"];
             attrs?: components["schemas"]["Attrs"];
+        };
+        /**
+         * @description `{ [programId]: status }` of the birthday bonus for programs with
+         *     `birthday` while the plan has the feature `birthday`, computed at read
+         *     time (docs/protocol.md «День рождения»). Never carries the date.
+         *     Staff see only `available` (the next staff accrual gets the bonus)
+         *     and `given` (already given in this birthday window); the guest also
+         *     sees `early` (in the window, but the birthday was set less than 30
+         *     days before the window started). Programs where the Customer is
+         *     outside the window or has no birthday are absent.
+         */
+        CustomerBirthdayBonus: {
+            [key: string]: "available" | "given" | "early";
         };
         /**
          * @description `{ [programId]: CustomerTier }` for programs with `tiers`, computed
@@ -2233,10 +2377,13 @@ export interface components {
              *     negative `amount`, no `staffId`, no `registerId`. `tier` (Tier
              *     bonus) and `referral` (referral bonus) are written by the server
              *     with a staff accrual (ADR-0012): `tier` carries the `staffId` and
-             *     `registerId` of that accrual, `referral` has neither.
+             *     `registerId` of that accrual, `referral` has neither. `happyHour`
+             *     (happy hour bonus) and `birthday` (birthday bonus) are written the
+             *     same way and carry the `staffId` and `registerId` of the accrual
+             *     (ADR-0013).
              * @enum {string}
              */
-            kind: "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier";
+            kind: "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier" | "happyHour" | "birthday";
             amount: number;
             staffId?: components["schemas"]["Id"];
             registerId?: components["schemas"]["Id"];
@@ -2356,7 +2503,9 @@ export interface components {
              *     app shows the logo, brand color and custom images and hides the
              *     service mark), `reminders` (the server sends Reminders),
              *     `referrals` (Referral links and referral bonuses), `tiers` (Tier
-             *     bonuses; guests see tiers).
+             *     bonuses; guests see tiers), `happyHours` (happy hour bonuses;
+             *     guests see the schedule), `birthday` (guests set their birthday;
+             *     birthday bonuses and greetings).
              * @example [
              *       "broadcasts.segments",
              *       "broadcasts.scheduled"
@@ -2626,6 +2775,25 @@ export interface components {
             /** @description Trimmed by the server; at most 1000 characters after trimming; empty means none. */
             text?: string;
         };
+        BirthdayInput: {
+            month: number;
+            /** @description Checked against the month by the server; 29 February is allowed. */
+            day: number;
+            /** @description Consent of the guest to the processing of the birthday (personal data). */
+            consent: {
+                textVersion: string;
+            };
+        };
+        /**
+         * @description The guest's own birthday in this business (day and month only).
+         *     Only the guest receives it, never Staff.
+         */
+        GuestBirthday: {
+            month: number;
+            day: number;
+            setAt: components["schemas"]["Timestamp"];
+            changeableAt: components["schemas"]["Timestamp"];
+        };
         FeedbackCreated: {
             id: components["schemas"]["Id"];
             createdAt: components["schemas"]["Timestamp"];
@@ -2755,6 +2923,18 @@ export interface components {
                 basis: "visits" | "receipts";
                 periodDays: number;
                 levels: components["schemas"]["TierLevel"][];
+            } | null;
+            /** @description A `HappyHoursConfig`; `null` turns happy hours off. */
+            happyHours?: {
+                windows: components["schemas"]["HappyHoursWindow"][];
+            } | null;
+            /** @description A `BirthdayConfig`; `null` turns the birthday bonus off. */
+            birthday?: {
+                windowDays: number;
+                counter?: string;
+                amount?: number;
+                percent?: number;
+                greeting?: boolean;
             } | null;
             active?: boolean;
             locationIds?: components["schemas"]["Id"][];
@@ -3046,6 +3226,7 @@ export interface components {
                 /** @enum {string} */
                 status: "pending";
             };
+            birthday?: components["schemas"]["GuestBirthday"];
         };
         GuestCards: {
             cards: components["schemas"]["GuestCard"][];
@@ -3101,7 +3282,7 @@ export interface components {
              *     (with `businessId`; no consent needed).
              * @enum {string}
              */
-            kind: "redemption.confirm" | "broadcast" | "reminder.almostThere" | "reminder.rewardWaiting" | "reminder.winBack" | "reminder.expiring" | "referral.rewarded";
+            kind: "redemption.confirm" | "broadcast" | "reminder.almostThere" | "reminder.rewardWaiting" | "reminder.winBack" | "reminder.expiring" | "reminder.birthday" | "referral.rewarded";
             title: string;
             body: string;
             url?: string;
@@ -5148,6 +5329,67 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["LimitExceeded"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    setBirthday: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                customerId: components["parameters"]["CustomerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BirthdayInput"];
+            };
+        };
+        responses: {
+            /** @description The stored birthday. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestBirthday"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenOrNotInPlan"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["LimitExceeded"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    deleteBirthday: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                customerId: components["parameters"]["CustomerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
             501: components["responses"]["NotImplemented"];
         };
     };

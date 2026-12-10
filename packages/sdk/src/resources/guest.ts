@@ -48,6 +48,12 @@ export function guest(ctx: Context) {
     /** Private Feedback to the Owner (rating 1–5, optional text); one per Customer in 24 hours. */
     sendFeedback: (customerId: string, input: Body<"createFeedback">, o: CommandOptions = {}): Promise<Ok<"createFeedback">> =>
       t.request("POST", `/guest/customers/${enc(customerId)}/feedback`, { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
+    /** Set the guest's birthday (day and month, with consent) in one business; needs the plan feature `birthday`. */
+    setBirthday: (customerId: string, input: Body<"setBirthday">, o: CommandOptions = {}): Promise<Ok<"setBirthday">> =>
+      t.request("PUT", `/guest/customers/${enc(customerId)}/birthday`, { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
+    /** Delete the guest's birthday in one business; the yearly change limit keeps counting. */
+    deleteBirthday: (customerId: string, o: CommandOptions = {}): Promise<void> =>
+      t.request("DELETE", `/guest/customers/${enc(customerId)}/birthday`, o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}),
     /** Delete the guest and every Customer, consent and subscription. */
     deleteData: (): Promise<void> => t.request("DELETE", "/guest"),
 

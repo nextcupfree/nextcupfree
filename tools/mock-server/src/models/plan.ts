@@ -32,7 +32,7 @@ export function freePlan(): S["Plan"] {
 export function paidPlan(): S["Plan"] {
   return {
     id: "paid",
-    features: ["broadcasts", "broadcasts.segments", "broadcasts.scheduled", "reminders", "reports.builder", "export", "branding", "referrals", "tiers"],
+    features: ["broadcasts", "broadcasts.segments", "broadcasts.scheduled", "reminders", "reports.builder", "export", "branding", "referrals", "tiers", "happyHours", "birthday"],
     quotas: { "broadcasts.perCustomerPerWeek": 2, "attrs.maxBytes": 4096, "images.max": 20, "cardImports.max": 10_000 },
   };
 }
@@ -115,6 +115,8 @@ export function quotaOf(plan: S["Plan"], quota: string): number | undefined {
 export const brandingFeature = "branding";
 export const referralsFeature = "referrals";
 export const tiersFeature = "tiers";
+export const happyHoursFeature = "happyHours";
+export const birthdayFeature = "birthday";
 /** Send Broadcasts at all; checked on send and again at delivery. */
 export const broadcastsFeature = "broadcasts";
 /** The server sends Reminders. */

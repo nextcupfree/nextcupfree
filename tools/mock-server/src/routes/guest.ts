@@ -10,6 +10,7 @@ import { authenticationOptions, passkeyView, registrationOptions, verifyAuthenti
 import { attachDevice, claimInstall, createInstallLink, installManifest, recoveryInfo, requestRecoveryEmail, verifyRecoveryEmail } from "../services/recovery.ts";
 import { claimCardImport } from "../services/card-imports.ts";
 import { sendFeedback } from "../services/feedback.ts";
+import { deleteBirthday, setBirthday } from "../services/birthday.ts";
 import { acceptReferral, referralLink } from "../services/referrals.ts";
 import { confirm } from "../services/redemption.ts";
 import { guestScan } from "../services/scan.ts";
@@ -45,6 +46,11 @@ export const guestHandlers: Handlers = {
     status: 201,
     body: sendFeedback(ctx.app, guestOf(ctx), ctx.params["customerId"] ?? "", ctx.body as S["FeedbackInput"]),
   }),
+  setBirthday: (ctx) => ok(setBirthday(ctx.app, guestOf(ctx), ctx.params["customerId"] ?? "", ctx.body as S["BirthdayInput"])),
+  deleteBirthday: (ctx) => {
+    deleteBirthday(ctx.app, guestOf(ctx), ctx.params["customerId"] ?? "");
+    return noContent();
+  },
   confirmRedemption: (ctx) => ok(confirm(ctx.app, guestOf(ctx), ctx.params["redemptionId"] ?? "", (ctx.body as S["TokenInput"]).token)),
   getGuestCode: (ctx) => ok(guestCode(ctx.app, guestOf(ctx))),
   patchGuestCustomerAttrs: (ctx) =>

@@ -7,6 +7,7 @@ import { notFound } from "../platform/errors.ts";
 import { newId, newToken } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
 import type { DeviceRec, S, ScanRec } from "../store/store.ts";
+import { timeZoneOf } from "./broadcasts.ts";
 import { createCustomer } from "./customers.ts";
 import { feedScan, guestCustomer, program, programsFor, publicBusiness, scan as scanView } from "./views.ts";
 
@@ -67,7 +68,7 @@ export function guestScan(
       scan: scanView(rec),
       customer: guestCustomer(app, customer),
       business: publicBusiness(business, app.clock.now()),
-      programs: programsFor(app, business.id, register.locationId).map((p) => program(p, "guest", effectivePlan(business, app.clock.now()))),
+      programs: programsFor(app, business.id, register.locationId).map((p) => program(p, "guest", effectivePlan(business, app.clock.now()), timeZoneOf(app, customer.id))),
     },
     cookies,
   };

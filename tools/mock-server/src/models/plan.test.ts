@@ -13,7 +13,7 @@ const paidBase: PlanHolder = { plan: paid };
 describe("paidPlan", () => {
   it("has every paid feature and no Location, Register or Program quota", () => {
     const p = paidPlan();
-    expect([...p.features].sort()).toEqual(["branding", "broadcasts", "broadcasts.scheduled", "broadcasts.segments", "export", "referrals", "reminders", "reports.builder", "tiers"]);
+    expect([...p.features].sort()).toEqual(["birthday", "branding", "broadcasts", "broadcasts.scheduled", "broadcasts.segments", "export", "happyHours", "referrals", "reminders", "reports.builder", "tiers"]);
     expect(p.quotas).toEqual({ "broadcasts.perCustomerPerWeek": 2, "attrs.maxBytes": 4096, "images.max": 20, "cardImports.max": 10_000 });
   });
 });

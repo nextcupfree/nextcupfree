@@ -58,6 +58,11 @@ function fromLocal(year: number, month: number, day: number, hour: number, timeZ
   return ms;
 }
 
+/** The instant of local midnight of a calendar date in a time zone; month and day may overflow like Date.UTC. */
+export function localMidnight(year: number, month: number, day: number, timeZone: string): number {
+  return fromLocal(year, month, day, 0, timeZone);
+}
+
 /** Seconds since local midnight at `ms` in a time zone. */
 export function localSeconds(ms: number, timeZone: string): number {
   const p = localParts(ms, timeZone);
