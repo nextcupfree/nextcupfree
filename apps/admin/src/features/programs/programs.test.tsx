@@ -423,6 +423,62 @@ describe("ProgramEditorPage", () => {
     });
   });
 
+  describe("happy hours and birthday", () => {
+    const withBoth = sessionWithFeatures(["happyHours", "birthday"]);
+    const happy = docsProgram({
+      happyHours: { windows: [{ days: [1, 2, 3, 4, 5], from: "15:00", to: "17:00", bonusPercent: 100 }] },
+      birthday: { windowDays: 7, counter: "stamps", amount: 2, greeting: true },
+    });
+    const happyServer = () =>
+      programServer({
+        "GET /entities/program/prg_1": () => ({ body: happy }),
+        "PATCH /entities/program/prg_1": ({ body }) => ({ body: { ...happy, ...(body as object) } }),
+      });
+
+    it("keeps both read-only without the plan features and sends neither", async () => {
+      const server = happyServer();
+      renderApp({ route: "/programs/prg_1", session: ownerSession(), server });
+      await screen.findByRole("form", { name: "Program" });
+      expect(screen.getByText(/Happy hours work on the paid plan and in the Trial/)).toBeTruthy();
+      expect(screen.getByText(/The birthday gift works on the paid plan and in the Trial/)).toBeTruthy();
+      expect((screen.getByRole("switch", { name: "Bonus at chosen hours" }) as HTMLButtonElement).disabled).toBe(true);
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await screen.findByText("Saved.");
+      const body = server.find("PATCH /entities/program/prg_1")[0]?.body as Record<string, unknown>;
+      expect(body).not.toHaveProperty("happyHours");
+      expect(body).not.toHaveProperty("birthday");
+    });
+
+    it("saves both blocks and null to turn them off", async () => {
+      const server = happyServer();
+      renderApp({ route: "/programs/prg_1", session: withBoth, server });
+      await screen.findByRole("form", { name: "Program" });
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await screen.findByText("Saved.");
+      expect(server.find("PATCH /entities/program/prg_1")[0]?.body).toMatchObject({ happyHours: happy.happyHours, birthday: happy.birthday });
+      await userEvent.click(screen.getByRole("switch", { name: "Bonus at chosen hours" }));
+      await userEvent.click(screen.getByRole("switch", { name: "Birthday gift" }));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(server.find("PATCH /entities/program/prg_1")).toHaveLength(2));
+      expect(server.find("PATCH /entities/program/prg_1")[1]?.body).toMatchObject({ happyHours: null, birthday: null });
+    });
+
+    it.each([
+      ["happyHours.windows.0.to", () => within(screen.getByRole("group", { name: "Window 1" })).getByLabelText("To")],
+      ["birthday.amount", () => screen.getByLabelText("Gift amount")],
+      ["birthday.windowDays", () => screen.getByLabelText("Days before and after the birthday")],
+    ])("marks the field the server refused (%s)", async (field, input) => {
+      const refusing = programServer({
+        "GET /entities/program/prg_1": () => ({ body: happy }),
+        "PATCH /entities/program/prg_1": () => ({ status: 400, body: errorBody("VALIDATION_FAILED", { field }) }),
+      });
+      renderApp({ route: "/programs/prg_1", session: withBoth, server: refusing });
+      await screen.findByRole("form", { name: "Program" });
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(input().getAttribute("aria-invalid")).toBe("true"));
+    });
+  });
+
   it("previews the guest's card", async () => {
     await openNew(programServer());
     expect(within(screen.getByRole("region", { name: "What the guest sees" })).getAllByRole("img").length).toBeGreaterThan(0);

@@ -121,6 +121,8 @@ export const reportsMessages = defineMessages({
     "value.expiry": "Сгорание",
     "value.referral": "За друга",
     "value.tier": "Бонус уровня",
+    "value.happyHour": "Счастливые часы",
+    "value.birthday": "Подарок ко дню рождения",
     "value.pending": "Ожидает",
     "value.confirmed": "Подтверждено",
     "value.cancelled": "Отменено",
@@ -132,6 +134,7 @@ export const reportsMessages = defineMessages({
     "value.reminder.winBack": "Напоминание: давно не заходил",
     "value.reminder.expiring": "Напоминание: скоро сгорят",
     "value.referral.rewarded": "Бонус за друга",
+    "value.reminder.birthday": "Поздравление с днём рождения",
   },
   en: {
     "reports.title": "Statistics",
@@ -253,6 +256,8 @@ export const reportsMessages = defineMessages({
     "value.expiry": "Expiry",
     "value.referral": "Referral bonus",
     "value.tier": "Tier bonus",
+    "value.happyHour": "Happy hours",
+    "value.birthday": "Birthday gift",
     "value.pending": "Pending",
     "value.confirmed": "Confirmed",
     "value.cancelled": "Cancelled",
@@ -264,5 +269,6 @@ export const reportsMessages = defineMessages({
     "value.reminder.winBack": "Reminder: win-back",
     "value.reminder.expiring": "Reminder: expiring soon",
     "value.referral.rewarded": "Referral bonus",
+    "value.reminder.birthday": "Birthday greeting",
   },
 });

@@ -37,7 +37,7 @@ describe("builder options", () => {
   it("offers condition fields with operators by kind", () => {
     const fields = conditionFieldsOf("operations");
     expect(fields.map((f) => f.name)).toEqual(["kind", "counter", "programId", "locationId", "registerId", "staffId", "amount"]);
-    expect(fields.find((f) => f.name === "kind")?.values).toEqual(["accrual", "welcome", "redemption", "adjustment", "import", "expiry", "referral", "tier"]);
+    expect(fields.find((f) => f.name === "kind")?.values).toEqual(["accrual", "welcome", "redemption", "adjustment", "import", "expiry", "referral", "tier", "happyHour", "birthday"]);
     expect(operatorsOf(fields.find((f) => f.name === "kind")!)).toEqual(["eq", "neq"]);
     expect(operatorsOf(fields.find((f) => f.name === "amount")!)).toEqual(["eq", "gt", "gte", "lt", "lte"]);
     expect(operatorsOf(fields.find((f) => f.name === "counter")!)).toEqual(["eq", "neq", "contains"]);

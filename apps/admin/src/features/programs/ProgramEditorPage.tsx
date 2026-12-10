@@ -12,12 +12,16 @@ import { errorCode } from "../../shared/errors.ts";
 import { assetImagesOf, packWithImages, type AssetImages } from "../../shared/images.ts";
 import { LocationScope, scopeBody, scopePatch } from "../../shared/LocationScope.tsx";
 import { mergePatchFor } from "../../shared/merge-patch.ts";
-import { brandingFeature, hasFeature, referralsFeature, remindersFeature, tiersFeature } from "../../shared/plan.ts";
+import { birthdayFeature, brandingFeature, happyHoursFeature, hasFeature, referralsFeature, remindersFeature, tiersFeature } from "../../shared/plan.ts";
 import { PlanLink, PlanLock } from "../../shared/PlanLock.tsx";
 import { mainCounter } from "../../shared/programs.ts";
 import type { Location, ProgramEntity } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
+import { birthdayErrors, birthdayField, birthdayForm, toBirthday } from "./birthday.ts";
+import { BirthdaySection } from "./BirthdaySection.tsx";
 import { CustomImages } from "./CustomImages.tsx";
+import { happyHoursErrors, happyHoursField, happyHoursForm, hasHappyHoursErrors, toHappyHours } from "./happy-hours.ts";
+import { HappyHoursSection } from "./HappyHoursSection.tsx";
 import { programsMessages } from "./messages.ts";
 import { referralErrors, referralField, referralForm, toReferral, type ReferralField } from "./referral.ts";
 import { ReferralSection } from "./ReferralSection.tsx";
@@ -74,6 +78,8 @@ function ProgramEditor({ program, locations }: EditorData) {
   const [reminders, setReminders] = useState(() => remindersForm(program?.reminders));
   const [referral, setReferral] = useState(() => referralForm(program?.referral, program ?? m.toProgramConfig(m.defaultConfig)));
   const [tiers, setTiers] = useState(() => tiersForm(program?.tiers));
+  const [happyHours, setHappyHours] = useState(() => happyHoursForm(program?.happyHours));
+  const [birthday, setBirthday] = useState(() => birthdayForm(program?.birthday, Object.keys((program ?? m.toProgramConfig(m.defaultConfig)).counters)));
   const { business } = useSignedIn();
   const [images, setImages] = useState<AssetImages>(() => assetImagesOf(program?.attrs));
   const [current, setCurrent] = useState(program);
@@ -83,7 +89,7 @@ function ProgramEditor({ program, locations }: EditorData) {
   const [tried, setTried] = useState(false);
 
   // A VALIDATION_FAILED field of the last save, shown until that part of the form changes.
-  const [serverField, setServerField] = useState<{ config?: string; locations?: true; reminder?: ReminderKind; referral?: ReferralField; tier?: string } | null>(null);
+  const [serverField, setServerField] = useState<{ config?: string; locations?: true; reminder?: ReminderKind; referral?: ReferralField; tier?: string; happyHours?: string; birthday?: string } | null>(null);
   const editConfig = (next: typeof config) => {
     setConfig(next);
     if (serverField?.config) setServerField(null);
@@ -105,12 +111,23 @@ function ProgramEditor({ program, locations }: EditorData) {
     if (serverField?.tier) setServerField(null);
   };
 
+  const editHappyHours = (next: typeof happyHours) => {
+    setHappyHours(next);
+    if (serverField?.happyHours) setServerField(null);
+  };
+  const editBirthday = (next: typeof birthday) => {
+    setBirthday(next);
+    if (serverField?.birthday) setServerField(null);
+  };
+
   const errors = m.validateConfig(config);
   const shownErrors: ConfigErrors = serverField?.config && !errors[serverField.config] ? { ...errors, [serverField.config]: "error.server" } : errors;
   // Without the plan feature the rules are shown read-only and never sent.
   const remindersLocked = !hasFeature(business, remindersFeature);
   const referralsLocked = !hasFeature(business, referralsFeature);
   const tiersLocked = !hasFeature(business, tiersFeature);
+  const happyHoursLocked = !hasFeature(business, happyHoursFeature);
+  const birthdayLocked = !hasFeature(business, birthdayFeature);
   const preview = m.toProgramConfig(config);
   const previewCounter = mainCounter(preview) ?? "stamps";
   // The mechanic's rules; "Expiring soon" only while some counter expires.
@@ -123,7 +140,9 @@ function ProgramEditor({ program, locations }: EditorData) {
     (scope !== undefined && scope.length === 0) ||
     (!remindersLocked && Object.keys(reminderErrors(reminders, kinds)).length > 0) ||
     (!referralsLocked && Object.keys(referralErrors(referral, preview)).length > 0) ||
-    (!tiersLocked && hasTierErrors(tierErrors(tiers, receiptsAllowed)));
+    (!tiersLocked && hasTierErrors(tierErrors(tiers, receiptsAllowed))) ||
+    (!happyHoursLocked && hasHappyHoursErrors(happyHoursErrors(happyHours))) ||
+    (!birthdayLocked && Object.keys(birthdayErrors(birthday)).length > 0);
 
   /** Which part of the form a VALIDATION_FAILED of `submitted` points at. */
   const refusedField = (cause: unknown, submitted: ProgramLike | undefined) => {
@@ -136,6 +155,10 @@ function ProgramEditor({ program, locations }: EditorData) {
     if (referralPath) return { referral: referralPath };
     const tier = tierField(path);
     if (tier) return { tier };
+    const happy = happyHoursField(path);
+    if (happy) return { happyHours: happy };
+    const gift = birthdayField(path);
+    if (gift) return { birthday: gift };
     const field = submitted ? m.protocolField(path, submitted) : undefined;
     return field ? { config: field } : null;
   };
@@ -167,12 +190,16 @@ function ProgramEditor({ program, locations }: EditorData) {
       const rules = remindersLocked ? {} : toReminders(reminders, kinds);
       const referralBlock = referralsLocked ? null : toReferral(referral, program);
       const tiersBlock = tiersLocked ? null : toTiers(tiers);
+      const happyBlock = happyHoursLocked ? null : toHappyHours(happyHours);
+      const birthdayBlock = birthdayLocked ? null : toBirthday(birthday);
       const attrs = Object.keys(images).length > 0 ? { attrs: { public: { assetImages: images } } } : {};
       const body = {
         ...program,
         ...(Object.keys(rules).length > 0 ? { reminders: rules } : {}),
         ...(referralBlock ? { referral: referralBlock } : {}),
         ...(tiersBlock ? { tiers: tiersBlock } : {}),
+        ...(happyBlock ? { happyHours: happyBlock } : {}),
+        ...(birthdayBlock ? { birthday: birthdayBlock } : {}),
         active,
         ...scopeBody(scope),
         ...attrs,
@@ -192,6 +219,8 @@ function ProgramEditor({ program, locations }: EditorData) {
       // Without the plan feature the settings are read-only and never sent; `null` turns a block off.
       ...(referralsLocked ? {} : { referral: toReferral(referral, program) }),
       ...(tiersLocked ? {} : { tiers: toTiers(tiers) }),
+      ...(happyHoursLocked ? {} : { happyHours: toHappyHours(happyHours) }),
+      ...(birthdayLocked ? {} : { birthday: toBirthday(birthday) }),
       active,
       ...scopePatch(scope, current.locationIds, locations),
     };
@@ -242,6 +271,16 @@ function ProgramEditor({ program, locations }: EditorData) {
             <ReferralSection value={referral} onChange={editReferral} program={preview} refused={serverField?.referral} locked={referralsLocked} />
             {tiersLocked ? <PlanLock>{t("tiers.locked")}</PlanLock> : null}
             <TiersSection value={tiers} onChange={editTiers} receiptsAllowed={receiptsAllowed} refused={serverField?.tier} locked={tiersLocked} />
+            {happyHoursLocked ? <PlanLock>{t("happyHours.locked")}</PlanLock> : null}
+            <HappyHoursSection value={happyHours} onChange={editHappyHours} refused={serverField?.happyHours} locked={happyHoursLocked} />
+            {birthdayLocked ? <PlanLock>{t("birthday.locked")}</PlanLock> : null}
+            <BirthdaySection
+              value={birthday}
+              onChange={editBirthday}
+              counters={Object.keys(preview.counters)}
+              refused={serverField?.birthday}
+              locked={birthdayLocked}
+            />
             <Switch label={t("editor.active")} hint={t("editor.activeHint")} checked={active} onChange={setActive} />
             {tried && invalid ? <Notice tone="warning">{t("editor.invalid")}</Notice> : null}
             {quotaLimit !== undefined ? <Notice tone="warning">

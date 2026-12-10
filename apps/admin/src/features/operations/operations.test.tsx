@@ -115,7 +115,7 @@ describe("OperationsPage", () => {
     await waitFor(() => expect(rows()).toHaveLength(1));
     expect(within(rows()[0]!).getByText("За друга")).toBeTruthy();
     const options = Array.from((screen.getByLabelText("Тип") as HTMLSelectElement).options).map((o) => o.textContent);
-    expect(options).toEqual(expect.arrayContaining(["За друга", "Бонус уровня"]));
+    expect(options).toEqual(expect.arrayContaining(["За друга", "Бонус уровня", "Счастливые часы", "Подарок ко дню рождения"]));
   });
 
   it("stops at 1000 rows and says so", async () => {
