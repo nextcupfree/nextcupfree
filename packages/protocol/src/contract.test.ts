@@ -16,7 +16,8 @@ type Operation = {
   requestBody?: { required?: boolean; content?: Record<string, { schema?: Schema }> };
   tags?: string[];
   parameters?: { $ref?: string; name?: string; in?: string }[];
-  responses?: Record<string, { $ref?: string; content?: Record<string, { schema?: Schema }> }>;
+  responses?: Record<string, { $ref?: string; headers?: Record<string, unknown>; content?: Record<string, { schema?: Schema }> }>;
+  security?: unknown[];
   "x-events"?: Record<string, { $ref?: string }>;
   "x-test-only"?: boolean;
   "x-read-only"?: boolean;
@@ -24,7 +25,11 @@ type Operation = {
 type Spec = {
   info: { version: string };
   paths: Record<string, Record<string, Operation>>;
-  components: { schemas: Record<string, Schema>; responses: Record<string, { content?: Record<string, { schema?: Schema }> }> };
+  components: {
+    schemas: Record<string, Schema>;
+    responses: Record<string, { content?: Record<string, { schema?: Schema }> }>;
+    parameters: Record<string, { $ref?: string; schema?: { enum?: string[] } }>;
+  };
 };
 
 const spec = parse(read("packages/protocol/openapi/openapi.yaml")) as Spec;
@@ -77,6 +82,8 @@ const expected: Record<string, string> = {
   "POST /auth/social/complete": "authSocialComplete",
   "GET /auth/social": "getStaffSocial",
   "DELETE /auth/social/{provider}": "authSocialUnlink",
+  "GET /social/{provider}/return/{app}": "socialReturnGet",
+  "POST /social/{provider}/return/{app}": "socialReturn",
   // Register
   "GET /registers/{registerId}/events": "streamRegisterEvents",
   "GET /registers/{registerId}/scans": "listRegisterScans",
@@ -399,6 +406,20 @@ describe("representative documents", () => {
     const result = componentValidator("GuestSocialResult");
     expect(result({ outcome: "joined", returnTo: "/", cards: [] }), JSON.stringify(result.errors)).toBe(true);
     expect(result({ outcome: "merged", cards: [] })).toBe(false);
+  });
+
+  it("brings the browser back from a form-answering provider with a 303 to the app", () => {
+    const post = operations.find((o) => o.key === "POST /social/{provider}/return/{app}")?.op;
+    expect(post?.["x-read-only"]).toBe(true);
+    expect(post?.security).toEqual([]);
+    expect(post?.requestBody?.content?.["application/x-www-form-urlencoded"]).toBeDefined();
+    expect(deref(post?.responses?.["303"] ?? {}).headers?.["Location"]).toBeDefined();
+    expect(spec.components.parameters["SocialReturnApp"]?.schema?.enum).toEqual(["guest", "staff"]);
+    const get = operations.find((o) => o.key === "GET /social/{provider}/return/{app}")?.op;
+    expect(get?.parameters?.map((p) => p.name ?? p.$ref)).toContain("code");
+    const form = componentValidator("SocialReturnForm");
+    expect(form({ state: "s", code: "c", user: "{}" }), JSON.stringify(form.errors)).toBe(true);
+    expect(form({ code: "c".repeat(4097) })).toBe(false);
   });
 
   it("validates the report definition example against report-definition.schema.json", () => {

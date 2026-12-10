@@ -7,3 +7,5 @@ rules:
   operation-4xx-response: off
   # SSE event payloads are referenced from the `x-events` extension, which the linter does not follow.
   no-unused-components: off
+  # socialReturn answers only 303: it sends the browser back to the app.
+  operation-2xx-response: off
