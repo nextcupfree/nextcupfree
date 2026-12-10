@@ -11,6 +11,13 @@ describe("CardPage", () => {
     expect(screen.getByRole("img", { name: /3.*6/ })).toBeTruthy();
   });
 
+  it("shows the Customer's tier from the program levels", async () => {
+    const tiers = { basis: "visits" as const, periodDays: 90, levels: [{ id: "silver", threshold: 5, bonusPercent: 50, attrs: { public: { title: "Серебро" } } }] };
+    const tiered = card({ programs: [{ ...docsProgram, tiers }], customer: customer({ tiers: { prg_1: { level: null, value: 3, next: { level: "silver", threshold: 5 } } } }) });
+    renderApp({ route: "/cards/bus_1", cards: cardsState([tiered]) });
+    expect(await screen.findByText("2 more visits to “Серебро”")).toBeTruthy();
+  });
+
   it("shows the push hint until the Customer is push-ready", async () => {
     const { unmount } = renderApp({ route: "/cards/bus_1", cards: cardsState([card()]) });
     expect(await screen.findByText("To get a reward, turn on notifications.")).toBeTruthy();

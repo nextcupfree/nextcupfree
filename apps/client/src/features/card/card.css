@@ -73,3 +73,103 @@
   cursor: pointer;
   color: var(--ncf-color-text);
 }
+
+.ncf-invite {
+  padding: var(--ncf-space-3);
+  border: 1px solid var(--ncf-color-border);
+  border-radius: var(--ncf-radius-l);
+}
+
+.ncf-invite__text,
+.ncf-pending-referral {
+  margin: 0;
+}
+
+.ncf-pending-referral {
+  font-weight: 600;
+  color: var(--ncf-color-accent);
+}
+
+.ncf-feedback {
+  padding: var(--ncf-space-3);
+  border: 1px solid var(--ncf-color-border);
+  border-radius: var(--ncf-radius-l);
+  background: var(--ncf-color-surface-alt);
+}
+
+.ncf-feedback__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ncf-space-2);
+}
+
+.ncf-feedback__stars {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ncf-space-1);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.ncf-feedback__stars legend {
+  width: 100%;
+  margin-bottom: var(--ncf-space-1);
+}
+
+.ncf-feedback__star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--ncf-touch-target);
+  min-height: var(--ncf-touch-target);
+  font-size: 1.75rem;
+  color: var(--ncf-color-border);
+  cursor: pointer;
+}
+
+.ncf-feedback__star--on {
+  color: var(--ncf-color-accent);
+}
+
+.ncf-feedback__star input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.ncf-feedback__star:focus-within {
+  outline: 2px solid var(--ncf-color-focus);
+  border-radius: var(--ncf-radius-s);
+}
+
+.ncf-feedback__text {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--ncf-space-2);
+  border: 1px solid var(--ncf-color-border);
+  border-radius: var(--ncf-radius-m);
+  font: inherit;
+  background: var(--ncf-color-surface);
+  color: var(--ncf-color-text);
+}
+
+.ncf-feedback__counter {
+  margin: 0;
+  text-align: end;
+  font-size: var(--ncf-font-size-s);
+}
+
+.ncf-feedback-open {
+  align-self: flex-start;
+  min-height: var(--ncf-touch-target);
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ncf-color-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}

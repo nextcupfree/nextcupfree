@@ -9,6 +9,8 @@ const kinds: readonly string[] = [
   "reminder.almostThere",
   "reminder.rewardWaiting",
   "reminder.winBack",
+  "reminder.expiring",
+  "referral.rewarded",
 ] satisfies NotificationPayload["kind"][];
 
 function isPayload(value: unknown): value is NotificationPayload {
@@ -44,9 +46,9 @@ export function clickUrl(data: unknown, origin: string): string {
     const path = `/redemptions/${encodeURIComponent(data.redemptionId)}`;
     return data.confirmToken ? `${path}?confirmToken=${encodeURIComponent(data.confirmToken)}` : path;
   }
-  // A Reminder, or a Broadcast without a usable link, opens the card of its business.
+  // A Reminder, a referral bonus, or a Broadcast without a usable link, opens the card of its business.
   const fallback = data.businessId ? `/cards/${encodeURIComponent(data.businessId)}` : "/";
-  if (!data.url) return fallback;
+  if (!data.url || data.kind === "referral.rewarded") return fallback;
   try {
     const url = new URL(data.url, origin);
     if (url.origin === origin) return url.pathname + url.search + url.hash;

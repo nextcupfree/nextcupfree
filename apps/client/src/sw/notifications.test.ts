@@ -71,3 +71,18 @@ describe("clickUrl", () => {
     expect(clickUrl(undefined, origin)).toBe("/");
   });
 });
+
+describe("referral and expiring notifications", () => {
+  const rewarded = { kind: "referral.rewarded", title: "Кофейня A", body: "Ваш друг пришёл: +2", url: "/", businessId: "bus_1" };
+
+  it("shows the referral bonus and the expiring reminder with the server text", () => {
+    expect(notificationFor(rewarded)).toMatchObject({ title: "Кофейня A", options: { body: "Ваш друг пришёл: +2", data: rewarded } });
+    const expiring = { kind: "reminder.expiring", title: "Кофейня A", body: "Баллы скоро сгорят", businessId: "bus_1" };
+    expect(notificationFor(expiring)).toMatchObject({ title: "Кофейня A", options: { tag: "reminder-bus_1" } });
+  });
+
+  it("opens the card of the business on a referral bonus", () => {
+    expect(clickUrl(rewarded, origin)).toBe("/cards/bus_1");
+  });
+});
+
