@@ -3,10 +3,18 @@ import type { Operation } from "../../shared/types.ts";
 import { accrualMessages } from "./messages.ts";
 import "./accrual.css";
 
-const labels = { tier: "bonus.tier", happyHour: "bonus.happyHour", birthday: "bonus.birthday", referral: "bonus.referral" } as const;
+const labels = {
+  tier: "bonus.tier",
+  happyHour: "bonus.happyHour",
+  birthday: "bonus.birthday",
+  referral: "bonus.referral",
+  survey: "bonus.survey",
+  partner: "bonus.partner",
+} as const;
 
 /**
- * "+1 бонус уровня", "+1 счастливые часы", "+3 подарок ко дню рождения", "+2 за друга": server bonuses written with an accrual
+ * "+1 бонус уровня", "+1 счастливые часы", "+3 подарок ко дню рождения", "+2 за друга", "+1 за опрос",
+ * "+1 от партнёра": server bonuses written with an accrual
  * (`AccrualResult.bonuses`). Only this Customer's: the referrer's bonus of the same accrual is not shown.
  */
 export function AccrualBonuses({ bonuses, customerId }: { bonuses: readonly Operation[] | undefined; customerId: string }) {

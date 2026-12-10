@@ -5,6 +5,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 const messages = defineMessages({
   ru: { "confirm.cancel": "Отмена" },
   en: { "confirm.cancel": "Cancel" },
+  kk: { "confirm.cancel": "Болдырмау" },
+  uz: { "confirm.cancel": "Bekor qilish" },
+  de: { "confirm.cancel": "Abbrechen" },
 });
 
 export type ConfirmOptions = {

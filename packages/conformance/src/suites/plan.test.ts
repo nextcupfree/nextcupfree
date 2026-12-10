@@ -25,7 +25,7 @@ import {
 
 const day = 86400;
 const trialSeconds = 14 * day;
-const paidFeatures = ["birthday", "branding", "broadcasts", "broadcasts.scheduled", "broadcasts.segments", "export", "happyHours", "referrals", "reminders", "reports.builder", "tiers"];
+const paidFeatures = ["birthday", "branding", "broadcasts", "broadcasts.scheduled", "broadcasts.segments", "export", "happyHours", "referrals", "reminders", "reports.builder", "surveys", "tiers"];
 
 describe("plan and trial", () => {
   let w: World;
@@ -81,6 +81,7 @@ describe("plan and trial", () => {
         expect(b.plan.quotas).not.toHaveProperty("registers.max");
         expect(b.plan.quotas).not.toHaveProperty("programs.max");
         expect(b.plan.quotas["broadcasts.perCustomerPerWeek"]).toBe(2);
+        expect(b.plan.quotas["partners.max"]).toBe(10);
         expect(b.trial.status).toBe("active");
         const endsAt = Date.parse(b.trial.endsAt ?? "");
         expect(endsAt).toBeGreaterThanOrEqual(before + trialSeconds * 1000 - 1000);
@@ -115,7 +116,7 @@ describe("plan and trial", () => {
         await advance(1);
         const ended = await businessOf(w.ownerA);
         expect(ended.plan).toMatchObject({ id: "free", features: [] });
-        expect(ended.plan.quotas).toMatchObject({ "locations.max": 1, "registers.max": 2, "programs.max": 1 });
+        expect(ended.plan.quotas).toMatchObject({ "locations.max": 1, "registers.max": 2, "programs.max": 1, "partners.max": 2 });
         expect(ended.trial).toEqual({ status: "ended", endsAt: b.trial.endsAt });
         expect(await refusal(ctx, () => start())).toMatchObject({ code: "VALIDATION_FAILED", details: { field: "trial", reason: "used" } });
       }));

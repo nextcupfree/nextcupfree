@@ -28,12 +28,13 @@ describe("GET /_dev/emails", () => {
     const signUp = await fetch(`${running.url}/api/v1/auth/sign-up`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: "http://localhost:5174" },
-      body: JSON.stringify({ email: "owner@example.com", businessName: "Кофейня" }),
+      body: JSON.stringify({ email: "owner@example.com", businessName: "Кофейня", locale: "de" }),
     });
     expect(signUp.status).toBe(202);
     const [email] = running.app.store.emails;
     const html = await (await fetch(`${running.url}/_dev/emails`)).text();
     expect(html).toContain("owner@example.com");
+    expect(html).toContain(`<td lang="de">Bestätigen Sie Ihre Registrierung</td><td>de</td>`);
     expect(html).toContain(`href="http://localhost:5174/sign-in?token=${email?.token}"`);
   });
 

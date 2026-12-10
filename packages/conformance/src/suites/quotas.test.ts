@@ -17,7 +17,7 @@ describe("free-plan quotas", () => {
   it("exposes the free plan with its quotas", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       expect((await w.ownerB.client.auth.session()).business.plan).toMatchObject({
-        quotas: { "locations.max": 1, "registers.max": 2, "programs.max": 1 },
+        quotas: { "locations.max": 1, "registers.max": 2, "programs.max": 1, "partners.max": 2 },
       });
     }));
 

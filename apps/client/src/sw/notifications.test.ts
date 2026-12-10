@@ -73,6 +73,21 @@ describe("clickUrl", () => {
   });
 });
 
+describe("survey invitation", () => {
+  const invitation = { kind: "broadcast", title: "Кофейня A", body: "Ответьте на 3 вопроса", businessId: "bus_1", surveyId: "srv_1" };
+
+  it("opens the card with the survey, whatever the link", () => {
+    expect(clickUrl(invitation, origin)).toBe("/cards/bus_1?survey=srv_1");
+    expect(clickUrl({ ...invitation, url: "https://example.com/promo" }, origin)).toBe("/cards/bus_1?survey=srv_1");
+    expect(clickUrl({ ...invitation, businessId: "bus 2", surveyId: "srv/2" }, origin)).toBe("/cards/bus%202?survey=srv%2F2");
+  });
+
+  it("falls back to the usual routing without a business or with a malformed survey id", () => {
+    expect(clickUrl({ ...invitation, businessId: undefined }, origin)).toBe("/");
+    expect(clickUrl({ ...invitation, surveyId: 42 }, origin)).toBe("/cards/bus_1");
+  });
+});
+
 describe("referral and expiring notifications", () => {
   const rewarded = { kind: "referral.rewarded", title: "Кофейня A", body: "Ваш друг пришёл: +2", url: "/", businessId: "bus_1" };
 

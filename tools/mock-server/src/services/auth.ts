@@ -1,11 +1,14 @@
 // Staff sign-in: email links (sign-in, sign-up, invite) and invites.
 import type { App } from "../app.ts";
+import { emailLink as linkOf, emailTexts } from "../models/email.ts";
+import { isLocale, type Locale } from "../models/locale.ts";
 import { freePlan } from "../models/plan.ts";
 import { invalid, notFound, unauthenticated } from "../platform/errors.ts";
 import { newId } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
 import type { EmailKind, S, StaffRec, TokenKind } from "../store/store.ts";
 import type { StaffCaller } from "./access.ts";
+import { chosenLocale, type LocaleSource } from "./locales.ts";
 import { linkAfterSignUp } from "./social.ts";
 import { startSession } from "./test-support.ts";
 import { consumeToken, issueToken, peekToken } from "./tokens.ts";
@@ -17,13 +20,26 @@ const inviteTtlMs = 7 * 24 * 3600 * 1000;
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
-/** Records an email the server would send (see `/_test/emails`). */
-export function sendEmail(app: App, to: string, kind: EmailKind, tokenKind: TokenKind, data: Record<string, string | undefined>): void {
+/** The language a stored token value names; `ru` when absent or unknown. */
+export const localeOf = (v: string | undefined): Locale => (isLocale(v) ? v : "ru");
+
+/** Records an email the server would send (see `/_test/emails`), written in `locale`. */
+export function sendEmail(
+  app: App,
+  to: string,
+  kind: EmailKind,
+  tokenKind: TokenKind,
+  data: Record<string, string | undefined>,
+  locale: Locale,
+  source: LocaleSource,
+): void {
   const now = app.clock.now();
   app.limiters.email.hit(to, now);
   const token = issueToken(app, tokenKind, linkTtlMs, data);
-  app.store.emails.unshift({ to, kind, token: token.token, sentAt: now });
-  log.info("email recorded", { kind });
+  chosenLocale(`email.${kind}`, locale, source);
+  const { subject, text } = emailTexts(kind, locale, linkOf({ kind, token: token.token }, app.config));
+  app.store.emails.unshift({ to, kind, token: token.token, sentAt: now, locale, subject, text });
+  log.info("email recorded", { kind, locale });
 }
 
 function staffByEmail(app: App, email: string): StaffRec | undefined {
@@ -35,10 +51,11 @@ export function signUp(app: App, input: S["SignUpInput"]): void {
   const email = normalizeEmail(input.email);
   const existing = staffByEmail(app, email);
   if (existing) {
-    sendEmail(app, email, "sign-in", "sign-in", { staffId: existing.id });
+    sendEmail(app, email, "sign-in", "sign-in", { staffId: existing.id }, existing.locale, "recipient");
     return;
   }
-  sendEmail(app, email, "sign-up", "sign-up", { email, businessName: input.businessName, locale: input.locale });
+  const locale = input.locale ?? "ru";
+  sendEmail(app, email, "sign-up", "sign-up", { email, businessName: input.businessName, locale }, locale, "sign-up");
 }
 
 export function emailLink(app: App, input: S["EmailInput"]): void {
@@ -48,16 +65,19 @@ export function emailLink(app: App, input: S["EmailInput"]): void {
     log.debug("sign-in link for an unknown address skipped");
     return;
   }
-  sendEmail(app, email, "sign-in", "sign-in", { staffId: staff.id });
+  sendEmail(app, email, "sign-in", "sign-in", { staffId: staff.id }, staff.locale, "recipient");
 }
 
 export function acceptInvite(app: App, input: S["InviteAcceptInput"]): void {
-  if (!peekToken(app, input.token, ["invite"])) {
+  const invite = peekToken(app, input.token, ["invite"]);
+  if (!invite) {
     log.warn("invite token rejected");
     return;
   }
   const email = normalizeEmail(input.email);
-  sendEmail(app, email, "invite", "invite-email", { invite: input.token, email, displayName: input.displayName });
+  // The inviting Owner's locale as of now; the one of the invite's creation if they are gone.
+  const locale = app.store.staff.get(invite.data["inviterId"] ?? "")?.locale ?? localeOf(invite.data["locale"]);
+  sendEmail(app, email, "invite", "invite-email", { invite: input.token, email, displayName: input.displayName, locale }, locale, "inviter");
 }
 
 function session(app: App, staff: StaffRec): S["Session"] {
@@ -81,9 +101,10 @@ export function verifyEmailLink(app: App, token: string, secure: boolean): { ses
     if (!staff) {
       const businessId = newId("biz");
       app.store.businesses.set(businessId, { id: businessId, name: rec.data["businessName"] ?? "", plan: freePlan(), attrs: {}, createdAt: now });
-      staff = { id: newId("stf"), businessId, role: "owner", displayName: email.split("@")[0] ?? email, email, attrs: {}, createdAt: now, passkeys: [] };
+      const locale = localeOf(rec.data["locale"]);
+      staff = { id: newId("stf"), businessId, role: "owner", displayName: email.split("@")[0] ?? email, email, locale, attrs: {}, createdAt: now, passkeys: [] };
       app.store.staff.set(staff.id, staff);
-      log.info("business signed up", { businessId, staffId: staff.id });
+      log.info("business signed up", { businessId, staffId: staff.id, locale });
       linkAfterSignUp(app, staff, rec.data);
     }
   }
@@ -101,12 +122,13 @@ export function verifyEmailLink(app: App, token: string, secure: boolean): { ses
       ...(locationIds ? { locationIds: locationIds.split(",") } : {}),
       displayName: rec.data["displayName"] ?? email,
       email,
+      locale: localeOf(rec.data["locale"]),
       attrs: {},
       createdAt: now,
       passkeys: [],
     };
     app.store.staff.set(staff.id, staff);
-    log.info("invite accepted", { businessId: staff.businessId, staffId: staff.id, role: staff.role });
+    log.info("invite accepted", { businessId: staff.businessId, staffId: staff.id, role: staff.role, locale: staff.locale });
   }
 
   if (!staff) throw unauthenticated("staff member no longer exists");
@@ -130,6 +152,8 @@ export function invite(app: App, caller: StaffCaller, input: S["StaffInviteInput
     businessId: caller.business.id,
     role: input.role,
     locationIds: input.locationIds?.join(","),
+    inviterId: caller.staff.id,
+    locale: caller.staff.locale,
   });
   log.info("invite created", { businessId: caller.business.id, role: input.role });
   return { inviteUrl: `${app.config.adminAppUrl}/invite/${token.token}`, expiresAt: new Date(token.expiresAt).toISOString() };

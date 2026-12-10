@@ -74,6 +74,26 @@ describe("guest recovery", () => {
       });
     }));
 
+  it("accepts a recovery email request in the app's language and with any Accept-Language", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await scanIn(w.a, w.guest);
+      const email = freshEmail("uz-guest");
+      // The email text is in the language of Accept-Language (a server unit concern); here: the request is accepted.
+      expect(await w.guest.with({ locale: "uz" }).client.guest.recovery.requestEmail({ email })).toBeUndefined();
+      const { token } = await lastEmail(email, "guest-recovery");
+      await w.guest.client.guest.recovery.verifyEmail({ token });
+      expect((await w.guest.client.guest.recovery.get()).email).toMatch(/\*\*\*@/);
+
+      // The header never makes the request fail: a malformed one or a list without a supported tag.
+      for (const header of ["uz-Latn-UZ, ru;q=0.8", "fr-FR, *;q=0.5", ";;q=x,@@", ""]) {
+        const other = new Actor("phone", { headers: { "Accept-Language": header } });
+        await scanIn(w.a, other);
+        const address = freshEmail("any-language");
+        expect(await other.client.guest.recovery.requestEmail({ email: address })).toBeUndefined();
+        expect((await lastEmail(address, "guest-recovery")).kind).toBe("guest-recovery");
+      }
+    }));
+
   it("sends nothing for an unknown address without a device", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       const email = freshEmail("nobody");

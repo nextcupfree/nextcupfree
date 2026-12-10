@@ -1,6 +1,6 @@
 {
   "id": "bakery-croissant",
-  "title": { "ru": "Круассаны", "en": "Croissants" },
+  "title": { "ru": "Круассаны", "en": "Croissants", "kk": "Круассандар", "uz": "Kruassanlar", "de": "Croissants" },
   "stamp": { "empty": "croissant-empty.svg", "filled": "croissant-filled.svg" },
   "reward": "croissant-reward.svg",
   "preview": "preview.svg",

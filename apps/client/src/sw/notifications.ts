@@ -47,6 +47,10 @@ export function clickUrl(data: unknown, origin: string): string {
     const path = `/redemptions/${encodeURIComponent(data.redemptionId)}`;
     return data.confirmToken ? `${path}?confirmToken=${encodeURIComponent(data.confirmToken)}` : path;
   }
+  // A Survey invitation opens the card of its business with the survey.
+  if (data.kind === "broadcast" && data.businessId && typeof data.surveyId === "string" && data.surveyId !== "") {
+    return `/cards/${encodeURIComponent(data.businessId)}?survey=${encodeURIComponent(data.surveyId)}`;
+  }
   // A Reminder, a referral bonus, or a Broadcast without a usable link, opens the card of its business.
   const fallback = data.businessId ? `/cards/${encodeURIComponent(data.businessId)}` : "/";
   if (!data.url || data.kind === "referral.rewarded") return fallback;

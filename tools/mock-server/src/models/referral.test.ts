@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cutToRoom, settleReferral, validateReferral } from "./referral.ts";
+import { locales } from "./locale.ts";
+import { cutToRoom, referralRewardedTexts, settleReferral, validateReferral } from "./referral.ts";
 
 const rewards = [{ id: "free-coffee", counter: "stamps", cost: 6 }];
 const referral = { counter: "stamps", referrerBonus: 2, friendBonus: 1, maxPer30Days: 5 };
@@ -51,5 +52,18 @@ describe("cutToRoom", () => {
     expect(cutToRoom(2, 5, 6)).toBe(1);
     expect(cutToRoom(2, 6, 6)).toBe(0);
     expect(cutToRoom(2, 8, 6)).toBe(0);
+  });
+});
+
+describe("referralRewardedTexts", () => {
+  it("writes the push in every locale: the business as the title, the bonus in the body", () => {
+    const ru = referralRewardedTexts("ru", "Кофейня Q", 2);
+    expect(ru).toEqual({ title: "Кофейня Q", body: "Ваш друг пришёл: +2" });
+    for (const locale of locales) {
+      const t = referralRewardedTexts(locale, "Кофейня Q", 2);
+      expect(t.title, locale).toBe("Кофейня Q");
+      expect(t.body, locale).toContain("+2");
+      if (locale !== "ru") expect(t.body, locale).not.toBe(ru.body);
+    }
   });
 });

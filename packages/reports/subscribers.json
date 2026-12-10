@@ -1,7 +1,7 @@
 {
   "id": "subscribers",
-  "title": { "ru": "Подписчики", "en": "Subscribers" },
-  "description": { "ru": "Получат рассылку: дали согласие и включили уведомления", "en": "Will receive Broadcasts: consent given and notifications on" },
+  "title": { "ru": "Подписчики", "en": "Subscribers", "kk": "Жазылушылар", "uz": "Obunachilar", "de": "Abonnenten" },
+  "description": { "ru": "Получат рассылку: дали согласие и включили уведомления", "en": "Will receive Broadcasts: consent given and notifications on", "kk": "Таратылымдарды алады: келісім берген және хабарландыруларды қосқан", "uz": "Xabarnomalarni oladi: rozilik bergan va bildirishnomalarni yoqqan", "de": "Erhalten Rundsendungen: Einwilligung erteilt und Benachrichtigungen an" },
   "query": { "dataset": "customers", "measures": ["count"], "filters": [{ "field": "pushReady", "op": "eq", "value": true }] },
   "view": { "type": "number", "y": "count" }
 }

@@ -6,7 +6,7 @@ const values = (dataset: keyof typeof datasetFields, name: string) => datasetFie
 
 describe("report builder fields", () => {
   it("offers every Operation kind of the protocol", () => {
-    expect(values("operations", "kind")).toEqual(["accrual", "welcome", "redemption", "adjustment", "import", "expiry", "referral", "tier", "happyHour", "birthday"]);
+    expect(values("operations", "kind")).toEqual(["accrual", "welcome", "redemption", "adjustment", "import", "expiry", "referral", "tier", "happyHour", "birthday", "survey", "partner"]);
   });
 
   it("offers every notification kind of the protocol", () => {
@@ -35,6 +35,8 @@ describe("report builder fields", () => {
     expect(reportsMessages.ru["value.referral"]).toBe("За друга");
     expect(reportsMessages.ru["value.expiry"]).toBe("Сгорание");
     expect(reportsMessages.ru["value.happyHour"]).toBe("Счастливые часы");
+    expect(reportsMessages.ru["value.survey"]).toBe("Награда за опрос");
+    expect(reportsMessages.en["value.partner"]).toBe("Partner bonus");
     expect(reportsMessages.ru["value.birthday"]).toBe("Подарок ко дню рождения");
     expect(reportsMessages.ru["value.reminder.birthday"]).toBe("Поздравление с днём рождения");
   });

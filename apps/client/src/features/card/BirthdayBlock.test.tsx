@@ -72,7 +72,7 @@ describe("BirthdayBlock", () => {
     expect(call?.body).toEqual({ month: 3, day: 16, consent: { textVersion: "birthday-v1" } });
     expect(call?.headers.get("idempotency-key")).toBeTruthy();
     expect(await screen.findByText("Ваш день рождения: 16 марта")).toBeTruthy();
-    expect(screen.getByText("Подарок в дни с 9 по 23 марта при покупке")).toBeTruthy();
+    expect(screen.getByText("Подарок при покупке в дни 9–23 марта")).toBeTruthy();
   });
 
   it("the days follow the month", async () => {
@@ -133,6 +133,6 @@ describe("BirthdayBlock", () => {
   it("English strings", async () => {
     renderApp({ route: "/cards/bus_1", cards: cardsState([withBirthday(percent, { birthday: stored })]) });
     expect(await screen.findByText("Your birthday: March 16")).toBeTruthy();
-    expect(screen.getByText("Gift from March 9 to March 23 with a purchase")).toBeTruthy();
+    expect(screen.getByText("Gift from March 9 – 23 with a purchase")).toBeTruthy();
   });
 });

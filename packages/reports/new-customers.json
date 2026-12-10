@@ -1,7 +1,7 @@
 {
   "id": "new-customers",
-  "title": { "ru": "Новые клиенты", "en": "New customers" },
-  "description": { "ru": "По неделям за 12 недель", "en": "Weekly, last 12 weeks" },
+  "title": { "ru": "Новые клиенты", "en": "New customers", "kk": "Жаңа клиенттер", "uz": "Yangi mijozlar", "de": "Neue Kunden" },
+  "description": { "ru": "По неделям за 12 недель", "en": "Weekly, last 12 weeks", "kk": "Апта бойынша, соңғы 12 апта", "uz": "Haftalar boʻyicha, oxirgi 12 hafta", "de": "Wöchentlich, letzte 12 Wochen" },
   "query": {
     "dataset": "customers",
     "measures": ["count"],

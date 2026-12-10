@@ -47,4 +47,32 @@ describe("cardsReducer", () => {
     expect(cardsReducer(after, { type: "accrued", customerId: "cus_1", at: 2000 }).accruals).toEqual({ cus_1: 2000 });
     expect(cardsReducer(after, { type: "removed" }).accruals).toEqual({});
   });
+
+  it("keeps the Survey and its pending reward through a scan", () => {
+    const survey = { id: "srv_1", title: "Опрос", showAfterAccrual: true, questions: [{ id: "q", kind: "rating" as const, text: "Оценка", required: true }] };
+    const surveyReward = { programId: "prg_1", counter: "stamps", amount: 1 };
+    const after = cardsReducer(cardsState([card({ survey, surveyReward })]), {
+      type: "scanned",
+      result: { scan: {} as never, business, customer: customer(), programs: [docsProgram] },
+    });
+    expect(after.cards["bus_1"]?.survey).toEqual(survey);
+    expect(after.cards["bus_1"]?.surveyReward).toEqual(surveyReward);
+  });
+
+  it("keeps the Partner offers of the card on a scan", () => {
+    const partnerOffers = [{ partnerId: "ptn_1", business: { id: "bus_2", name: "Пекарня B", branding: false }, text: "Круассаны", hasCard: false }];
+    const after = cardsReducer(cardsState([card({ partnerOffers })]), {
+      type: "scanned",
+      result: { scan: {} as never, business, customer: customer(), programs: [docsProgram] },
+    });
+    expect(after.cards["bus_1"]?.partnerOffers).toEqual(partnerOffers);
+  });
+
+  it("drops the pending Survey reward once it is given in its program", () => {
+    const surveyReward = { programId: "prg_1", counter: "stamps", amount: 1 };
+    const before = cardsState([card({ surveyReward })]);
+    expect(cardsReducer(before, { type: "surveyRewarded", customerId: "cus_1", programId: "prg_2" }).cards["bus_1"]?.surveyReward).toEqual(surveyReward);
+    expect(cardsReducer(before, { type: "surveyRewarded", customerId: "cus_x", programId: "prg_1" })).toBe(before);
+    expect(cardsReducer(before, { type: "surveyRewarded", customerId: "cus_1", programId: "prg_1" }).cards["bus_1"]?.surveyReward).toBeUndefined();
+  });
 });

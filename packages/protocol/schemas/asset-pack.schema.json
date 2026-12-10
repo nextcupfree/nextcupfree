@@ -27,9 +27,16 @@
     "file": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*\\.(svg|png|webp)$" },
     "localized": {
       "type": "object",
+      "description": "A text per Locale (docs/protocol.md «Языки»). `ru` and `en` are required; `kk`, `uz` (Latin script) and `de` are optional, and an app shows `en` for a missing one. No other keys.",
       "required": ["ru", "en"],
       "additionalProperties": false,
-      "properties": { "ru": { "type": "string", "minLength": 1 }, "en": { "type": "string", "minLength": 1 } }
+      "properties": {
+        "ru": { "type": "string", "minLength": 1 },
+        "en": { "type": "string", "minLength": 1 },
+        "kk": { "type": "string", "minLength": 1 },
+        "uz": { "type": "string", "minLength": 1 },
+        "de": { "type": "string", "minLength": 1 }
+      }
     }
   }
 }

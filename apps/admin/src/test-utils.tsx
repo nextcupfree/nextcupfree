@@ -18,12 +18,15 @@ import type {
   Location,
   Meta,
   Operation,
+  Partner,
   ProgramEntity,
   Redemption,
   Register,
   Segment,
   Session,
   StaffMember,
+  Survey,
+  SurveyResponse,
 } from "./shared/types.ts";
 
 export type ServerCall = { method: string; path: string; search: string; body: unknown; headers: Headers };
@@ -127,6 +130,40 @@ export function segment(overrides: Partial<Segment> = {}): Segment {
 
 export function broadcast(overrides: Partial<Broadcast> = {}): Broadcast {
   return { id: "brc_1", segmentId: "seg_1", title: "Новое меню", body: "Попробуйте какао", status: "draft", createdAt, ...overrides };
+}
+
+/** The survey example of docs/protocol.md, a draft without the reward. */
+export function survey(overrides: Partial<Survey> = {}): Survey {
+  return {
+    id: "srv_1",
+    title: "Как вам у нас?",
+    questions: [
+      { id: "taste", kind: "rating", text: "Оцените вкус кофе", required: true },
+      { id: "drink", kind: "single", text: "Что берёте чаще?", options: ["Капучино", "Латте", "Американо"], required: true },
+      { id: "more", kind: "text", text: "Что добавить в меню?", required: false },
+    ],
+    status: "draft",
+    showAfterAccrual: true,
+    responses: 0,
+    createdAt,
+    ...overrides,
+  };
+}
+
+export function surveyResponse(overrides: Partial<SurveyResponse> = {}): SurveyResponse {
+  return { id: "srs_1", surveyId: "srv_1", customerId: "cus_1", answers: [{ questionId: "taste", rating: 5 }], createdAt, ...overrides };
+}
+
+/** A partnership seen from my side: «Пекарня B» with a logo, no offers, zero counters. */
+export function partner(overrides: Partial<Partner> = {}): Partner {
+  return {
+    id: "prt_1",
+    business: { id: "bus_2", name: "Пекарня B", branding: true, logoImageId: "img_logo" },
+    stats: { joined: 0, firstPurchases: 0 },
+    sent: 0,
+    createdAt,
+    ...overrides,
+  };
 }
 
 export function location(overrides: Partial<Location> = {}): Location {

@@ -57,7 +57,7 @@ describe("PaymentSection", () => {
   it("offers every Plan offer with its period and price", async () => {
     await open(ownerSession());
     expect(await screen.findByRole("button", { name: label("Pay for a month — 990 ₽") })).toBeTruthy();
-    expect(screen.getByRole("button", { name: label("Pay for a year — 9 900 ₽") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: label("Pay for a year — 9,900 ₽") })).toBeTruthy();
     expect(screen.getByRole("button", { name: label("Pay for 7 days — 250 ₽") })).toBeTruthy();
   });
 

@@ -2,6 +2,7 @@
 // change limit, the birthday window, the bonus status and the bonus of an accrual.
 import { Failure, invalid as invalidField } from "../platform/errors.ts";
 import type { S } from "../store/store.ts";
+import type { Locale } from "./locale.ts";
 import { localMidnight, localParts } from "./zoned-time.ts";
 
 const dayMs = 86_400_000;
@@ -96,10 +97,16 @@ export function earliestGreeting<P extends { birthday?: S["BirthdayConfig"] | un
   return best;
 }
 
-/** Title and body of the birthday greeting: the bonus as `+N` units or `+N %` of the purchase. */
-export function greetingTexts(locale: "ru" | "en", business: string, config: S["BirthdayConfig"]): { title: string; body: string } {
+const greetings: Record<Locale, (business: string, gift: string, percent: boolean) => { title: string; body: string }> = {
+  ru: (b, g, p) => ({ title: `${b}: с днём рождения!`, body: `Приходите за подарком: ${g}${p ? " к покупке" : ""}.` }),
+  en: (b, g, p) => ({ title: `${b}: happy birthday!`, body: `Drop by for your gift: ${g}${p ? " on your purchase" : ""}.` }),
+  kk: (b, g, p) => ({ title: `${b}: туған күніңізбен!`, body: `Сыйлығыңызға келіңіз: ${g}${p ? " сатып алуға" : ""}.` }),
+  uz: (b, g, p) => ({ title: `${b}: tugʻilgan kuningiz bilan!`, body: `Sovgʻangiz uchun keling: ${g}${p ? " xaridingizga" : ""}.` }),
+  de: (b, g, p) => ({ title: `${b}: alles Gute zum Geburtstag!`, body: `Kommen Sie vorbei und holen Sie Ihr Geschenk ab: ${g}${p ? " auf Ihren Einkauf" : ""}.` }),
+};
+
+/** Title and body of the birthday greeting in the Owner's language: the bonus as `+N` units or `+N %` of the purchase. */
+export function greetingTexts(locale: Locale, business: string, config: S["BirthdayConfig"]): { title: string; body: string } {
   const gift = config.amount !== undefined ? `+${config.amount}` : `+${config.percent ?? 0} %`;
-  return locale === "ru"
-    ? { title: `${business}: с днём рождения!`, body: `Приходите за подарком: ${gift}${config.percent !== undefined ? " к покупке" : ""}.` }
-    : { title: `${business}: happy birthday!`, body: `Drop by for your gift: ${gift}${config.percent !== undefined ? " on your purchase" : ""}.` };
+  return greetings[locale](business, gift, config.percent !== undefined);
 }

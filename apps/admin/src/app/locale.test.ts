@@ -14,7 +14,7 @@ describe("locale", () => {
 
   it("falls back to the browser languages for a missing or invalid choice", () => {
     expect(initialLocale(memoryStorage(), ["ru-RU"])).toBe("ru");
-    expect(initialLocale(memoryStorage({ [localeStorageKey]: "de" }), ["de", "en"])).toBe("en");
+    expect(initialLocale(memoryStorage({ [localeStorageKey]: "fr" }), ["fr", "en"])).toBe("en");
   });
 
   it("survives storage errors", () => {

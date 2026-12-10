@@ -10,7 +10,9 @@ export function eventActions(event: GuestEvent): CardsAction[] {
     case "accrual.created": {
       const actions: CardsAction[] = [{ type: "customer", customer: event.data.customer }];
       // Only a Stamp given at the register asks for a review, not welcome Stamps or adjustments.
-      if (event.data.operation?.kind === "accrual") actions.push({ type: "accrued", customerId: event.data.customer.id, at: Date.now() });
+      const operation = event.data.operation;
+      if (operation?.kind === "accrual") actions.push({ type: "accrued", customerId: event.data.customer.id, at: Date.now() });
+      if (operation?.kind === "survey") actions.push({ type: "surveyRewarded", customerId: event.data.customer.id, programId: operation.programId });
       return actions;
     }
     case "customer.pushReady":

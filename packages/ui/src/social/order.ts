@@ -5,11 +5,17 @@ export const socialProviders = ["telegram", "yandex", "vk", "google", "apple"] a
 
 export type SocialProvider = (typeof socialProviders)[number];
 
+// Russian, Kazakh and Uzbek speakers mostly have Yandex ID and VK ID; elsewhere
+// Google and Apple accounts are the common ones, then Telegram.
+const yandexFirst: readonly SocialProvider[] = ["yandex", "vk", "telegram", "google", "apple"];
+const googleFirst: readonly SocialProvider[] = ["google", "apple", "telegram", "yandex", "vk"];
+
 const orderByLocale: Record<Locale, readonly SocialProvider[]> = {
-  // Russian speakers mostly have Yandex ID and VK ID; elsewhere Google and Apple
-  // accounts are the common ones, then Telegram.
-  ru: ["yandex", "vk", "telegram", "google", "apple"],
-  en: ["google", "apple", "telegram", "yandex", "vk"],
+  ru: yandexFirst,
+  kk: yandexFirst,
+  uz: yandexFirst,
+  en: googleFirst,
+  de: googleFirst,
 };
 
 export function isSocialProvider(value: string): value is SocialProvider {

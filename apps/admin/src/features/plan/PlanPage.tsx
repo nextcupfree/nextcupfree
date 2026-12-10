@@ -26,6 +26,7 @@ const quotas: { key: QuotaKey; kind: string; counts?: (item: { active?: boolean 
   { key: "registers.max", kind: "register" },
   { key: "programs.max", kind: "program", counts: (p) => p.active === true },
   { key: "images.max", kind: "image" },
+  { key: "partners.max", kind: "partner" },
 ];
 
 type Usage = Record<QuotaKey, number>;

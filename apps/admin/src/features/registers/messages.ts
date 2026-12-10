@@ -17,4 +17,28 @@ export const registersMessages = defineMessages({
     "registers.emptyCashier": "No registers are available to you — ask the owner.",
     "registers.noLocation": "No location",
   },
+  kk: {
+    "registers.title": "Кассаны таңдаңыз",
+    "registers.hint": "Құрылғы кассаны есте сақтап, кіргеннен кейін бірден оның бетін ашады.",
+    "registers.emptyOwner": "Әзірге бірде-бір касса жоқ.",
+    "registers.emptyOwnerLink": "Нүкте мен касса жасаңыз",
+    "registers.emptyCashier": "Қолжетімді касса жоқ — иесіне хабарласыңыз.",
+    "registers.noLocation": "Нүктесіз",
+  },
+  uz: {
+    "registers.title": "Kassani tanlang",
+    "registers.hint": "Qurilma kassani eslab qoladi va kirgandan keyin darhol uning sahifasini ochadi.",
+    "registers.emptyOwner": "Hozircha birorta ham kassa yoʻq.",
+    "registers.emptyOwnerLink": "Filial va kassa yarating",
+    "registers.emptyCashier": "Mavjud kassalar yoʻq — egasiga murojaat qiling.",
+    "registers.noLocation": "Filialsiz",
+  },
+  de: {
+    "registers.title": "Kasse auswählen",
+    "registers.hint": "Dieses Gerät merkt sich die Kasse und öffnet nach der Anmeldung direkt ihre Seite.",
+    "registers.emptyOwner": "Noch keine Kassen vorhanden.",
+    "registers.emptyOwnerLink": "Standort und Kasse anlegen",
+    "registers.emptyCashier": "Keine Kassen verfügbar — wenden Sie sich an den Inhaber.",
+    "registers.noLocation": "Ohne Standort",
+  },
 });

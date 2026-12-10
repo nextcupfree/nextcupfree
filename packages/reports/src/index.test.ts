@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { allDefinitions, layout, reportDefinitions } from "./index.ts";
+import { allDefinitions, layout, reportDefinitions, textFor, type LocalizedText } from "./index.ts";
 
 describe("report definitions", () => {
   it("loads the definitions next to package.json", () => {
     expect(allDefinitions.map((d) => d.id)).toContain("customers");
     expect(allDefinitions.every((d) => d.title.ru && d.title.en)).toBe(true);
+  });
+
+  it.each(["ru", "en", "kk", "uz", "de"] as const)("titles and describes every built-in report in %s", (locale) => {
+    for (const d of allDefinitions) {
+      expect(d.title[locale]?.trim(), d.id).toBeTruthy();
+      if (d.description) expect(d.description[locale]?.trim(), d.id).toBeTruthy();
+    }
   });
 
   it("has unique ids", () => {
@@ -72,5 +79,26 @@ describe("report definitions", () => {
       dimensions: ["locationId"],
     });
     expect(allDefinitions.find((x) => x.id === "stamps-by-cashier")?.query).toMatchObject({ dataset: "operations", measures: ["sum:amount"], dimensions: ["staffId"] });
+  });
+});
+
+describe("textFor", () => {
+  const full: LocalizedText = { ru: "Клиенты", en: "Customers", kk: "Клиенттер", uz: "Mijozlar", de: "Kunden" };
+  // Third-party reports may have only the two required languages.
+  const twoLanguages: LocalizedText = { ru: "Клиенты", en: "Customers" };
+
+  it("picks the text in the UI language", () => {
+    expect(textFor(full, "ru")).toBe("Клиенты");
+    expect(textFor(full, "kk")).toBe("Клиенттер");
+    expect(textFor(full, "uz")).toBe("Mijozlar");
+    expect(textFor(full, "de")).toBe("Kunden");
+  });
+
+  it("falls back to English when the language is missing", () => {
+    expect(textFor(twoLanguages, "kk")).toBe("Customers");
+    expect(textFor(twoLanguages, "uz")).toBe("Customers");
+    expect(textFor(twoLanguages, "de")).toBe("Customers");
+    expect(textFor({ ...twoLanguages, de: "" }, "de")).toBe("Customers");
+    expect(textFor(twoLanguages, "ru")).toBe("Клиенты");
   });
 });

@@ -58,6 +58,8 @@ const expected: Record<string, string> = {
   "POST /guest/customers/{customerId}/referral-link": "createReferralLink",
   "POST /guest/referrals/accept": "acceptReferral",
   "POST /guest/customers/{customerId}/feedback": "createFeedback",
+  "POST /guest/customers/{customerId}/survey-responses": "createSurveyResponse",
+  "POST /guest/partner-offers/{partnerId}/join": "joinPartner",
   "PUT /guest/customers/{customerId}/birthday": "setBirthday",
   "DELETE /guest/customers/{customerId}/birthday": "deleteBirthday",
   "GET /guest/recovery": "getGuestRecovery",
@@ -101,6 +103,7 @@ const expected: Record<string, string> = {
   "DELETE /entities/{kind}/{id}": "deleteEntity",
   "PATCH /entities/{kind}/{id}/attrs": "patchEntityAttrs",
   "GET /entity-schemas/{kind}": "getEntitySchema",
+  "GET /surveys/{surveyId}/results": "getSurveyResults",
   "PUT /entity-schemas/{kind}": "putEntitySchema",
   "DELETE /entity-schemas/{kind}": "deleteEntitySchema",
   // Commands
@@ -115,6 +118,9 @@ const expected: Record<string, string> = {
   "POST /commands/cardImport.create": "cardImportCreate",
   "POST /commands/cardImport.link": "cardImportLink",
   "POST /commands/planPayment.create": "createPlanPayment",
+  "POST /commands/partnerInvite.create": "createPartnerInvite",
+  "POST /commands/partnerInvite.accept": "acceptPartnerInvite",
+  "GET /partner-invites/{token}": "getPartnerInvite",
   // Reports
   "POST /query": "runQuery",
   "POST /export": "runExport",
@@ -327,6 +333,114 @@ describe("representative documents", () => {
     expect(Object.keys(set?.op.responses ?? {})).toEqual(expect.arrayContaining(["200", "403", "404", "422"]));
     const del = operations.find((o) => o.key === "DELETE /guest/customers/{customerId}/birthday");
     expect(Object.keys(del?.op.responses ?? {})).toContain("204");
+  });
+
+  it("validates the survey example of docs/protocol.md and keeps Surveys for the Owner", () => {
+    const pattern = new RegExp(String(spec.components.schemas["EntityKind"]?.["pattern"]));
+    expect(pattern.test("survey")).toBe(true);
+    expect(pattern.test("survey-response")).toBe(true);
+    const input = componentValidator("SurveyInput");
+    const example = jsonBlockAfter("### Пример опроса") as Record<string, unknown>;
+    expect(input(example), JSON.stringify(input.errors)).toBe(true);
+    const question = { id: "taste", kind: "rating", text: "Как вкус?" };
+    expect(input({ title: "Опрос", questions: [] })).toBe(false);
+    expect(input({ title: "Опрос", questions: Array.from({ length: 6 }, (_, i) => ({ ...question, id: `q${i}` })) })).toBe(false);
+    expect(input({ title: "Опрос", questions: [{ ...question, id: "Taste" }] })).toBe(false);
+    expect(input({ title: "Опрос", questions: [{ ...question, kind: "scale" }] })).toBe(false);
+    expect(input({ title: "Опрос", questions: [question], reward: { programId: "prg_1", counter: "stamps", amount: 1001 } })).toBe(false);
+    const patch = componentValidator("SurveyPatch");
+    expect(patch({ status: "active" }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ reward: null, showAfterAccrual: false }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ status: "draft" })).toBe(false);
+    const survey = componentValidator("Survey");
+    const row = { id: "srv_1", title: "Опрос", questions: [{ ...question, required: true }], status: "active", showAfterAccrual: true, responses: 0, createdAt: "2026-12-10T10:00:00Z" };
+    expect(survey(row), JSON.stringify(survey.errors)).toBe(true);
+    const answer = componentValidator("SurveyResponseInput");
+    expect(answer({ surveyId: "srv_1", answers: [{ questionId: "taste", rating: 5 }, { questionId: "drink", choice: 0 }, { questionId: "more", text: "Сырники" }] }), JSON.stringify(answer.errors)).toBe(true);
+    expect(answer({ surveyId: "srv_1", answers: [{ questionId: "taste", rating: 6 }] })).toBe(false);
+    const response = componentValidator("SurveyResponse");
+    expect(response({ id: "srs_1", surveyId: "srv_1", customerId: "cus_1", answers: [{ questionId: "taste", rating: 4 }], rewardStatus: "pending", createdAt: "2026-12-10T10:00:00Z" }), JSON.stringify(response.errors)).toBe(true);
+    const results = componentValidator("SurveyResults");
+    expect(results({ surveyId: "srv_1", responses: 1, questions: [{ questionId: "taste", kind: "rating", answered: 1, average: 4, counts: [0, 0, 0, 1, 0] }] }), JSON.stringify(results.errors)).toBe(true);
+    const card = componentValidator("GuestCard");
+    const business = { id: "biz_1", name: "Кофейня", branding: false };
+    const reward = { programId: "prg_1", counter: "stamps", amount: 1 };
+    const guestSurvey = { id: "srv_1", title: "Опрос", questions: row.questions, showAfterAccrual: true, reward };
+    expect(card({ business, customer: { id: "cus_1", marker: "🦊 47", pushReady: false, balances: {} }, programs: [], marketingConsent: false, survey: guestSurvey, surveyReward: reward }), JSON.stringify(card.errors)).toBe(true);
+    const kinds = (spec.components.schemas["Operation"]?.["properties"] as Record<string, Schema>)["kind"]?.["enum"];
+    expect(kinds).toEqual(expect.arrayContaining(["survey", "partner"]));
+    const broadcast = componentValidator("BroadcastInput");
+    expect(broadcast({ title: "Опрос", body: "Ответьте на 3 вопроса", segmentId: "seg_1", surveyId: "srv_1" }), JSON.stringify(broadcast.errors)).toBe(true);
+    const payload = deref(spec.components.schemas["NotificationPayload"] as Schema & { $ref?: string });
+    expect(Object.keys(payload["properties"] as Record<string, Schema>)).toContain("surveyId");
+    const created = operations.find((o) => o.key === "POST /guest/customers/{customerId}/survey-responses");
+    expect(Object.keys(created?.op.responses ?? {})).toEqual(expect.arrayContaining(["201", "400", "403", "404", "429"]));
+  });
+
+  it("validates the partner offer example of docs/protocol.md and keeps Partners for the Owner", () => {
+    const pattern = new RegExp(String(spec.components.schemas["EntityKind"]?.["pattern"]));
+    expect(pattern.test("partner")).toBe(true);
+    const list = operations.find((o) => o.key === "GET /entities/{kind}")?.op as Operation & { description?: string };
+    expect(list.description).toMatch(/`survey-response` and `partner` are Owner-only/);
+    expect(String(spec.components.schemas["Partner"]?.["description"])).toMatch(/Owner only/);
+    const create = operations.find((o) => o.key === "POST /entities/{kind}")?.op as Operation & { description?: string };
+    expect(create.description).not.toMatch(/Creatable kinds:[^.]*`partner`/);
+    const offer = componentValidator("PartnerOffer");
+    const example = jsonBlockAfter("### Пример предложения партнёра") as Record<string, unknown>;
+    expect(offer(example), JSON.stringify(offer.errors)).toBe(true);
+    expect(offer({ text: "" })).toBe(false);
+    expect(offer({ text: "x".repeat(141) })).toBe(false);
+    expect(offer({ text: "Кофе", address: "x".repeat(121) })).toBe(false);
+    expect(offer({ text: "Кофе", bonus: { programId: "prg_1", counter: "stamps", amount: 1001 } })).toBe(false);
+    const patch = componentValidator("PartnerPatch");
+    expect(patch({ myOffer: example }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ myOffer: null }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ myOffer: { text: "Кофе", bonus: null } }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({})).toBe(false);
+    expect(patch({ myOffer: { text: "Кофе" }, theirOffer: { text: "Чай" } })).toBe(false);
+    const business = { id: "biz_2", name: "Пекарня", branding: false };
+    const partner = componentValidator("Partner");
+    const row = { id: "prt_1", business, myOffer: example, theirOffer: { text: "Круассан в подарок", bonus: { amount: 2, counter: "stamps" } }, stats: { joined: 3, firstPurchases: 1 }, sent: 5, createdAt: "2026-12-10T10:00:00Z" };
+    expect(partner(row), JSON.stringify(partner.errors)).toBe(true);
+    expect(partner({ id: "prt_1", business, stats: { joined: 0, firstPurchases: 0 }, sent: 0, createdAt: "2026-12-10T10:00:00Z" }), JSON.stringify(partner.errors)).toBe(true);
+    const theirOffer = deref((spec.components.schemas["PublicPartnerOffer"]?.["properties"] as Record<string, Schema>)["bonus"] as Schema);
+    expect(Object.keys(theirOffer["properties"] as Record<string, Schema>)).not.toContain("programId");
+    const invite = componentValidator("PartnerInvite");
+    expect(invite({ url: "https://admin.nextcupfree.com/partners/accept?token=abcdefghijklmnop", token: "abcdefghijklmnop", expiresAt: "2026-12-17T10:00:00Z" }), JSON.stringify(invite.errors)).toBe(true);
+    const preview = componentValidator("PartnerInvitePreview");
+    expect(preview({ business, expiresAt: "2026-12-17T10:00:00Z" }), JSON.stringify(preview.errors)).toBe(true);
+    const accept = componentValidator("PartnerInviteAcceptInput");
+    expect(accept({ token: "abcdefghijklmnop" }), JSON.stringify(accept.errors)).toBe(true);
+    expect(accept({ token: "short" })).toBe(false);
+    const card = componentValidator("GuestCard");
+    const guestOffer = { partnerId: "prt_1", business, text: "Круассан в подарок", address: "ул. Ленина, 5", bonus: { amount: 2, counter: "stamps" }, hasCard: false };
+    expect(card({ business: { id: "biz_1", name: "Кофейня", branding: false }, customer: { id: "cus_1", marker: "🦊 47", pushReady: false, balances: {} }, programs: [], marketingConsent: false, partnerOffers: [guestOffer] }), JSON.stringify(card.errors)).toBe(true);
+    const guestBonus = deref((spec.components.schemas["GuestPartnerOffer"]?.["properties"] as Record<string, Schema>)["bonus"] as Schema);
+    expect(Object.keys(guestBonus["properties"] as Record<string, Schema>)).not.toContain("programId");
+    const join = componentValidator("PartnerJoinInput");
+    expect(join({ customerId: "cus_1" }), JSON.stringify(join.errors)).toBe(true);
+    expect(join({})).toBe(false);
+    const joined = componentValidator("PartnerJoined");
+    expect(joined({ businessId: "biz_2", cards: [] }), JSON.stringify(joined.errors)).toBe(true);
+    const joinOp = operations.find((o) => o.key === "POST /guest/partner-offers/{partnerId}/join")?.op;
+    expect(Object.keys(joinOp?.responses ?? {})).toEqual(expect.arrayContaining(["200", "400", "404", "429"]));
+    const acceptOp = operations.find((o) => o.key === "POST /commands/partnerInvite.accept")?.op;
+    expect(Object.keys(acceptOp?.responses ?? {})).toEqual(expect.arrayContaining(["400", "403", "422"]));
+    const kinds = (spec.components.schemas["Operation"]?.["properties"] as Record<string, Schema>)["kind"]?.["enum"];
+    expect(kinds).toContain("partner");
+    expect(String((spec.components.schemas["Plan"]?.["properties"] as Record<string, Schema>)["quotas"]?.["description"])).toContain("partners.max");
+    expect(protocolDoc).toContain("/partners/accept?token=<token>");
+  });
+
+  it("keeps the survey average a double and spells out the partner clarifications", () => {
+    const result = spec.components.schemas["SurveyQuestionResult"]?.["properties"] as Record<string, Schema>;
+    expect(result["average"]).toMatchObject({ type: "number", format: "double" });
+    const join = operations.find((o) => o.key === "POST /guest/partner-offers/{partnerId}/join")?.op as Operation & { description?: string };
+    const text = String(join.description);
+    expect(text.indexOf("RATE_LIMITED")).toBeGreaterThan(-1);
+    expect(text.indexOf("RATE_LIMITED")).toBeLessThan(text.indexOf("NOT_FOUND"));
+    expect(text).toMatch(/older one/);
+    expect(String(spec.components.schemas["PublicPartnerOffer"]?.["description"])).toMatch(/no longer an active program/);
   });
 
   it("rejects unknown counter options", () => {
@@ -567,6 +681,80 @@ describe("representative documents", () => {
     for (const q of [definition.query, definition.denominator].filter((v) => v !== undefined)) {
       expect(query(q), JSON.stringify(query.errors)).toBe(true);
     }
+  });
+});
+
+describe("languages", () => {
+  const locales = ["ru", "en", "kk", "uz", "de"];
+
+  it("lists five locales in the spec and in docs/protocol.md «Языки»", () => {
+    expect(spec.components.schemas["Locale"]?.["enum"]).toEqual(locales);
+    const section = protocolDoc.slice(protocolDoc.indexOf("## Языки"), protocolDoc.indexOf("## Тестовое расширение"));
+    expect(section.length).toBeGreaterThan(100);
+    const rows = [...section.matchAll(/^\| `([a-z]{2})` \|/gm)].map((m) => m[1]);
+    expect(rows).toEqual(locales);
+    for (const source of ["StaffMember.locale", "Accept-Language", "LocalizedText", "язык владельца бизнеса"]) expect(section).toContain(source);
+  });
+
+  it("takes a locale at sign-up and refuses unknown ones", () => {
+    const signUp = componentValidator("SignUpInput");
+    for (const locale of locales) expect(signUp({ email: "owner@example.com", businessName: "Кофейня", locale }), JSON.stringify(signUp.errors)).toBe(true);
+    expect(signUp({ email: "owner@example.com", businessName: "Кофейня", locale: "fr" })).toBe(false);
+    expect(signUp({ email: "owner@example.com", businessName: "Кофейня", locale: "uz-Latn" })).toBe(false);
+    const social = componentValidator("SocialStaffStartInput");
+    expect(social({ intent: "signUp", businessName: "Кофейня", locale: "kk" }), JSON.stringify(social.errors)).toBe(true);
+  });
+
+  it("shows the staff locale and lets a staff member patch their own", () => {
+    const member = componentValidator("StaffMember");
+    const row = { id: "stf_1", role: "cashier", displayName: "Аня", createdAt: "2026-12-10T10:00:00Z" };
+    expect(member({ ...row, locale: "uz" }), JSON.stringify(member.errors)).toBe(true);
+    expect(member(row), JSON.stringify(member.errors)).toBe(true);
+    expect(member({ ...row, locale: "fr" })).toBe(false);
+    const patch = componentValidator("StaffPatch");
+    expect(patch({ locale: "de" }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ displayName: "Аня", locale: "kk" }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ locale: "fr" })).toBe(false);
+    expect(patch({ locale: null })).toBe(false);
+    const entityPatch = componentValidator("EntityPatch");
+    expect(entityPatch({ locale: "kk" }), JSON.stringify(entityPatch.errors)).toBe(true);
+    const rules = String(spec.components.schemas["StaffPatch"]?.["description"]);
+    expect(rules).toMatch(/only by the staff member themselves/);
+    expect(rules).toMatch(/another staff member, also from the Owner → `FORBIDDEN`/);
+    expect(rules).toMatch(/`VALIDATION_FAILED` \(`details.field:\s+"locale"`\)/);
+    const update = operations.find((o) => o.key === "PATCH /entities/{kind}/{id}")?.op as Operation & { description?: string };
+    expect(update.description).toMatch(/their own `locale`/);
+  });
+
+  it("documents Accept-Language on the guest operations that send email", () => {
+    const param = spec.components.parameters["AcceptLanguage"] as { name?: string; in?: string; required?: boolean; description?: string };
+    expect(param).toMatchObject({ name: "Accept-Language", in: "header", required: false });
+    expect(param.description).toMatch(/`uz-Latn`, `uz-UZ`/);
+    expect(param.description).toMatch(/→\s+`ru`/);
+    const sendsEmail = ["POST /guest/recovery/email"];
+    for (const key of sendsEmail) {
+      const op = operations.find((o) => o.key === key)?.op;
+      expect(op?.parameters?.some((p) => p.$ref === "#/components/parameters/AcceptLanguage"), key).toBe(true);
+    }
+    // Every other email kind goes to a staff member, in their own locale.
+    const emails = spec.components.schemas["TestEmails"] as { properties: { items: { items: { properties: { kind: { enum: string[] } } } } } };
+    expect(emails.properties.items.items.properties.kind.enum.filter((kind) => kind.startsWith("guest-"))).toEqual(["guest-recovery"]);
+  });
+
+  it.each(["asset-pack.schema.json", "report-definition.schema.json"])("keeps kk, uz and de optional in the localized texts of %s", (file) => {
+    const localized = (JSON.parse(read(`packages/protocol/schemas/${file}`)) as { $defs: Record<string, Schema> }).$defs["localized"];
+    expect(localized?.["required"]).toEqual(["ru", "en"]);
+    expect(Object.keys(localized?.["properties"] as Record<string, Schema>)).toEqual(locales);
+    const validate = schemaValidator(file);
+    const base = file === "asset-pack.schema.json"
+      ? (JSON.parse(read("packages/assets/packs/coffee-classic/pack.json")) as Record<string, unknown>)
+      : (JSON.parse(read("packages/reports/customers.json")) as Record<string, unknown>);
+    const withTitle = (title: Record<string, string>) => ({ ...base, title });
+    expect(validate(withTitle({ ru: "Кофе", en: "Coffee" })), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate(withTitle({ ru: "Кофе", en: "Coffee", kk: "Кофе", uz: "Qahva", de: "Kaffee" })), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate(withTitle({ ru: "Кофе", de: "Kaffee" }))).toBe(false);
+    expect(validate(withTitle({ ru: "Кофе", en: "Coffee", de: "" }))).toBe(false);
+    expect(validate(withTitle({ ru: "Кофе", en: "Coffee", fr: "Café" }))).toBe(false);
   });
 });
 

@@ -7,7 +7,7 @@ See [docs/protocol.md](../../docs/protocol.md) («Язык отчётов») and
 ## Adding a report
 
 1. Create `<id>.json` (the id equals the file name), valid against [`report-definition.schema.json`](../protocol/schemas/report-definition.schema.json):
-   - `title` and `description` in Russian and English;
+   - `title` and `description` (`LocalizedText`): `ru` and `en` are required, `kk`, `uz` and `de` are optional (the apps show `en` where a language is missing); the built-in reports have all five;
    - `query` — a `POST /query` body without `timeZone` (the admin adds the time zone of the business);
    - `view.type` — `number` (first measure of the single row), `line` or `bar` (`x` — a time dimension, `y` — a measure; `fold: "weekday"` folds day buckets into days of the week), `table`, or `ratio` (first measure of `query` divided by the first measure of `denominator`, shown as a percentage);
    - `requiresFeature` — a plan feature; without it the card is shown locked and the query is not run. The paid breakdowns (`visits-by-location`, `guests-by-location`, `stamps-by-cashier`, `redemptions-by-cashier`) use `reports.builder`.
@@ -18,10 +18,11 @@ See [docs/protocol.md](../../docs/protocol.md) («Язык отчётов») and
 ## API
 
 ```ts
-import { reportDefinitions, layout, allDefinitions } from "@nextcupfree/reports";
+import { reportDefinitions, layout, allDefinitions, textFor } from "@nextcupfree/reports";
 ```
 
 - `reportDefinitions` — definitions in `layout` order.
 - `allDefinitions` — every file found, by id.
+- `textFor(text, locale)` — a `title` or `description` in the UI language, `en` when that language is missing.
 
 The loader uses Vite's `import.meta.glob`, so it works in Vite and Vitest.

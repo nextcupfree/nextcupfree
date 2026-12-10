@@ -1,12 +1,12 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assetPacks, defaultAssetPackId, getAssetPack, resolveAssetPack } from "./index.ts";
+import { assetPacks, defaultAssetPackId, getAssetPack, resolveAssetPack, textFor, type LocalizedText } from "./index.ts";
 
 const packsDir = join(import.meta.dirname, "..", "packs");
 const folders = readdirSync(packsDir).filter((name) => statSync(join(packsDir, name)).isDirectory()).sort();
 
-type Manifest = { id: string; stamp: { empty: string; filled: string }; reward: string; preview: string };
+type Manifest = { id: string; title: Record<string, string>; stamp: { empty: string; filled: string }; reward: string; preview: string };
 const manifest = (id: string) => JSON.parse(readFileSync(join(packsDir, id, "pack.json"), "utf8")) as Manifest;
 
 afterEach(() => {
@@ -25,6 +25,11 @@ describe("asset packs", () => {
 
     it("has id equal to the folder name", () => {
       expect(pack.id).toBe(folder);
+    });
+
+    it.each(["ru", "en", "kk", "uz", "de"] as const)("has a title in %s, also after loading", (locale) => {
+      expect(pack.title[locale]?.trim()).toBeTruthy();
+      expect(getAssetPack(folder)?.title[locale]).toBe(pack.title[locale]);
     });
 
     it("references existing files", () => {
@@ -65,5 +70,25 @@ describe("resolveAssetPack", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(resolveAssetPack("nope").id).toBe(defaultAssetPackId);
     expect(warn).toHaveBeenCalledWith("[assets] unknown asset pack", { id: "nope" });
+  });
+});
+
+describe("textFor", () => {
+  // Third-party packs may have only the two required languages.
+  const twoLanguages: LocalizedText = { ru: "Чашки", en: "Cups" };
+
+  it("picks the title in the UI language", () => {
+    const title: LocalizedText = { ...twoLanguages, kk: "Кеселер", uz: "Piyolalar", de: "Tassen" };
+    expect(textFor(title, "ru")).toBe("Чашки");
+    expect(textFor(title, "en")).toBe("Cups");
+    expect(textFor(title, "kk")).toBe("Кеселер");
+    expect(textFor(title, "uz")).toBe("Piyolalar");
+    expect(textFor(title, "de")).toBe("Tassen");
+  });
+
+  it("falls back to English when the language is missing", () => {
+    expect(textFor(twoLanguages, "kk")).toBe("Cups");
+    expect(textFor(twoLanguages, "uz")).toBe("Cups");
+    expect(textFor(twoLanguages, "de")).toBe("Cups");
   });
 });

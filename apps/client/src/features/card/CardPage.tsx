@@ -15,12 +15,14 @@ import { brandingOf, customImageSlot, type Branding, type ImageSlot } from "./br
 import { BirthdayBlock } from "./BirthdayBlock.tsx";
 import { FeedbackPrompt } from "./FeedbackPrompt.tsx";
 import { InviteFriend } from "./InviteFriend.tsx";
+import { PartnerOffers } from "./PartnerOffers.tsx";
 import { PendingReferral } from "./PendingReferral.tsx";
 import { localDate, promoOf, reviewLinkOf, reviewSnoozed, snoozeReview } from "./promo.ts";
 import { PromoBanner } from "./PromoBanner.tsx";
 import { ReviewPrompt } from "./ReviewPrompt.tsx";
 import { cardMessages } from "./messages.ts";
 import { ServiceMark } from "./ServiceMark.tsx";
+import { PendingSurveyReward, SurveyBlock } from "./SurveyBlock.tsx";
 import { useBrandedHead } from "./useBrandedHead.ts";
 import "./card.css";
 
@@ -87,6 +89,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
 
         <PendingReferral card={card} />
 
+        <PendingSurveyReward card={card} />
+
         {programs
           .filter((program) => program.active)
           .map((program) => (
@@ -102,11 +106,15 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
 
         <BirthdayBlock card={card} />
 
+        <SurveyBlock card={card} />
+
         {customer.pushReady ? null : <Notice tone="info">{t("card.pushHint")}</Notice>}
 
         <PushPanel card={card} installPanel={<InstallPanel businessId={business.id} />} />
 
         <InviteFriend card={card} />
+
+        <PartnerOffers key={business.id} card={card} />
 
         <GuestCodeButton />
 

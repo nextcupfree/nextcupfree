@@ -1,0 +1,36 @@
+.ncf-partner-logo {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: var(--ncf-radius-m);
+  object-fit: contain;
+  background: var(--ncf-color-surface-alt);
+}
+
+.ncf-partner__stats p,
+.ncf-partner__offer-text p {
+  margin: 0;
+}
+
+.ncf-partner__offer {
+  padding-top: var(--ncf-space-2);
+  border-top: 1px solid var(--ncf-color-border);
+}
+
+.ncf-partner__offer-text {
+  display: grid;
+  gap: var(--ncf-space-1);
+  overflow-wrap: anywhere;
+}
+
+.ncf-partner-offer-form {
+  max-width: 40rem;
+}
+
+.ncf-partner-invite__link {
+  flex: 1 1 20rem;
+}
+
+.ncf-partner-accept {
+  max-width: 36rem;
+}

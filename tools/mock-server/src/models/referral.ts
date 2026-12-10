@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { invalid as invalidField } from "../platform/errors.ts";
 import type { S } from "../store/store.ts";
+import type { Locale } from "./locale.ts";
 import { cheapestReward } from "./program.ts";
 
 type Config = { counters: Record<string, S["CounterConfig"]>; rewards: S["Reward"][]; referral?: S["ReferralConfig"] | undefined };
@@ -53,4 +54,17 @@ export function settleReferral(i: SettlementInput): Settlement {
 export function cutToRoom(bonus: number, balance: number, cap: number | undefined): number {
   if (cap === undefined) return bonus;
   return Math.max(0, Math.min(bonus, cap - balance));
+}
+
+const rewardedBody: Record<Locale, (amount: number) => string> = {
+  ru: (n) => `Ваш друг пришёл: +${n}`,
+  en: (n) => `Your friend came: +${n}`,
+  kk: (n) => `Досыңыз келді: +${n}`,
+  uz: (n) => `Doʻstingiz keldi: +${n}`,
+  de: (n) => `Ihr Freund war da: +${n}`,
+};
+
+/** The Service notification `referral.rewarded` in the Owner's language: the business name (as written) and the bonus. */
+export function referralRewardedTexts(locale: Locale, business: string, amount: number): { title: string; body: string } {
+  return { title: business, body: rewardedBody[locale](amount) };
 }

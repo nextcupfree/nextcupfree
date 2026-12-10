@@ -7,8 +7,10 @@ import {
   checkBirthdayDate,
   earliestGreeting,
   occurrence,
+  greetingTexts,
   validateBirthday,
 } from "./birthday.ts";
+import { locales } from "./locale.ts";
 
 const day = 86_400_000;
 const msk = "Europe/Moscow";
@@ -126,5 +128,24 @@ describe("earliestGreeting", () => {
     ];
     expect(earliestGreeting(programs)?.id).toBe("p2");
     expect(earliestGreeting([programs[2]!, programs[3]!])).toBeUndefined();
+  });
+});
+
+describe("greetingTexts", () => {
+  it.each([
+    ["a fixed amount", { windowDays: 3, counter: "stamps", amount: 2 }, "+2"],
+    ["a percent", { windowDays: 3, percent: 10 }, "10"],
+  ] as const)("greets with %s in every locale", (_name, config, gift) => {
+    const ru = greetingTexts("ru", "Кофейня Q", config);
+    for (const locale of locales) {
+      const t = greetingTexts(locale, "Кофейня Q", config);
+      expect(t.title, locale).toContain("Кофейня Q");
+      expect(t.body.trim(), locale).not.toBe("");
+      expect(t.body, locale).toContain(gift);
+      if (locale !== "ru") {
+        expect(t.title, locale).not.toBe(ru.title);
+        expect(t.body, locale).not.toBe(ru.body);
+      }
+    }
   });
 });

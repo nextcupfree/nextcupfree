@@ -10,6 +10,7 @@ import { type GuestCaller, registerFor, type StaffCaller } from "./access.ts";
 import { patchScope } from "./attrs.ts";
 import { forgetClaims } from "./card-imports.ts";
 import { deleteFeedbackOf } from "./feedback.ts";
+import { deleteResponsesOf } from "./surveys.ts";
 import { forgetReferrals } from "./referrals.ts";
 import { createCustomer, publishToGuest, publishToRegisters, recentRegisters } from "./customers.ts";
 import { issueToken, peekToken } from "./tokens.ts";
@@ -102,6 +103,7 @@ export function deleteGuest(app: App, caller: GuestCaller): void {
   forgetClaims(app, ids);
   forgetReferrals(app, ids);
   deleteFeedbackOf(app, ids);
+  deleteResponsesOf(app, ids);
   for (const c of customers) dropCustomer(app, c);
   for (const d of app.store.devicesOfGuest(guestId)) app.store.devices.delete(d.token);
   app.store.guests.delete(guestId);

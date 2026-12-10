@@ -3,7 +3,7 @@
 // after a second check of the consent.
 import type { App } from "../app.ts";
 import { defaultTimeZone, deliveryTime, weekMs, yearMs } from "../models/broadcast.ts";
-import { broadcastsFeature, effectivePlan, hasFeature, quotaOf } from "../models/plan.ts";
+import { broadcastsFeature, effectivePlan, hasFeature, quotaOf, surveysFeature } from "../models/plan.ts";
 import { featureNotInPlan, invalid, notFound, quotaExceeded } from "../platform/errors.ts";
 import { logger } from "../platform/log.ts";
 import { recordNotification } from "../push/outbox.ts";
@@ -11,6 +11,7 @@ import type { BroadcastRec, BroadcastRecipientRec, CustomerRec, S } from "../sto
 import type { StaffCaller } from "./access.ts";
 import { applyFilters } from "./filter.ts";
 import { broadcastsSince, weeklyNotifications } from "./notification-quota.ts";
+import { activeSurveyAllowed, hasAnswered } from "./surveys.ts";
 import { broadcast as view, isPushReady, staffCustomer } from "./views.ts";
 
 const log = logger("broadcasts");
@@ -67,9 +68,14 @@ export function send(app: App, caller: StaffCaller, broadcastId: string): S["Bro
   const now = app.clock.now();
   const start = b.scheduledAt === undefined ? now : Date.parse(b.scheduledAt);
   if (start < now) throw invalid("scheduledAt", "scheduledAt is in the past");
+  if (b.surveyId !== undefined) {
+    if (!hasFeature(plan, surveysFeature)) throw featureNotInPlan(surveysFeature);
+    if (app.store.surveys.get(b.surveyId)?.status !== "active") throw invalid("surveyId", "the survey is not active", { reason: "notActive" });
+  }
 
-  const ready = candidates(app, caller, filters);
-  log.debug("candidates", { broadcastId, filters: filters.length, pushReady: ready.length });
+  const surveyId = b.surveyId;
+  const ready = candidates(app, caller, filters).filter((c) => surveyId === undefined || !hasAnswered(app, surveyId, c.id));
+  log.debug("candidates", { broadcastId, filters: filters.length, pushReady: ready.length, survey: surveyId !== undefined });
   if (ready.length === 0) throw invalid("segmentId", "the segment has no Push-ready Customers");
   let firstExhausted: { quota: string; limit: number } | undefined;
   const chosen: CustomerRec[] = [];
@@ -131,6 +137,11 @@ function dispatch(app: App, b: BroadcastRec | undefined, r: BroadcastRecipientRe
     log.debug("recipient skipped", { broadcastId: b.id, reason: "plan" });
     return;
   }
+  if (b.surveyId !== undefined && (!activeSurveyAllowed(app, b.surveyId) || hasAnswered(app, b.surveyId, r.customerId))) {
+    r.state = "skipped";
+    log.debug("recipient skipped", { broadcastId: b.id, reason: "survey" });
+    return;
+  }
   const customer = app.store.customers.get(r.customerId);
   if (!customer || !isPushReady(app, customer)) {
     r.state = "skipped";
@@ -144,6 +155,7 @@ function dispatch(app: App, b: BroadcastRec | undefined, r: BroadcastRecipientRe
     businessId: b.businessId,
     ...(b.url !== undefined ? { url: b.url } : {}),
     ...(b.imageUrl !== undefined ? { imageUrl: b.imageUrl } : {}),
+    ...(b.surveyId !== undefined ? { surveyId: b.surveyId } : {}),
   }, { businessId: b.businessId, broadcastId: b.id });
   r.state = "dispatched";
   b.delivered = (b.delivered ?? 0) + 1;

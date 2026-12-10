@@ -1,7 +1,7 @@
 {
   "id": "redemptions",
-  "title": { "ru": "Выданные награды", "en": "Rewards redeemed" },
-  "description": { "ru": "Подтверждённые списания по неделям за 12 недель", "en": "Confirmed redemptions per week, last 12 weeks" },
+  "title": { "ru": "Выданные награды", "en": "Rewards redeemed", "kk": "Берілген сыйлықтар", "uz": "Berilgan sovgʻalar", "de": "Eingelöste Prämien" },
+  "description": { "ru": "Подтверждённые списания по неделям за 12 недель", "en": "Confirmed redemptions per week, last 12 weeks", "kk": "Апта бойынша расталған есептен шығарулар, соңғы 12 апта", "uz": "Haftalar boʻyicha tasdiqlangan yechib olishlar, oxirgi 12 hafta", "de": "Bestätigte Einlösungen pro Woche, letzte 12 Wochen" },
   "query": {
     "dataset": "redemptions",
     "measures": ["count"],

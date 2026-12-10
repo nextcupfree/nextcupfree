@@ -14,13 +14,19 @@ function isText(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
 
+const optionalLocales = ["kk", "uz", "de"] as const;
+
+/** `ru` and `en` are required; `kk`, `uz` and `de` may be left out but not empty. */
+function isTitle(title: Record<string, unknown>): boolean {
+  return isText(title["ru"]) && isText(title["en"]) && optionalLocales.every((locale) => title[locale] === undefined || isText(title[locale]));
+}
+
 function isManifest(value: unknown): value is Manifest {
   if (!isRecord(value) || !isRecord(value["title"]) || !isRecord(value["stamp"])) return false;
   const { title, stamp } = value;
   return (
     isText(value["id"]) &&
-    isText(title["ru"]) &&
-    isText(title["en"]) &&
+    isTitle(title) &&
     isText(stamp["empty"]) &&
     isText(stamp["filled"]) &&
     isText(value["reward"]) &&
@@ -28,6 +34,16 @@ function isManifest(value: unknown): value is Manifest {
     isText(value["license"]) &&
     isText(value["author"])
   );
+}
+
+/** The known languages of a manifest title, without unknown keys. */
+function titleOf(title: LocalizedText): LocalizedText {
+  const result: LocalizedText = { ru: title.ru, en: title.en };
+  for (const locale of optionalLocales) {
+    const text = title[locale];
+    if (text !== undefined) result[locale] = text;
+  }
+  return result;
 }
 
 function warn(message: string, details: Record<string, string>): void {
@@ -59,7 +75,7 @@ function loadPack(path: string, manifest: unknown): AssetPack | null {
   }
   return {
     id: manifest.id,
-    title: { ru: manifest.title.ru, en: manifest.title.en },
+    title: titleOf(manifest.title),
     stamp: { empty: resolved.empty as string, filled: resolved.filled as string },
     reward: resolved.reward as string,
     preview: resolved.preview as string,

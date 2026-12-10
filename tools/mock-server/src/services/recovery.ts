@@ -9,11 +9,14 @@ import { type GuestCaller } from "./access.ts";
 import { moveClaims } from "./card-imports.ts";
 import { mergeBirthday } from "./birthday.ts";
 import { moveFeedback } from "./feedback.ts";
+import { moveResponses } from "./surveys.ts";
+import { mergePartner } from "./partners.ts";
 import { mergeReferrals } from "./referrals.ts";
 import { normalizeEmail, sendEmail } from "./auth.ts";
 import { consumeToken, issueToken, peekToken } from "./tokens.ts";
 import { cards, imageUrl } from "./views.ts";
 import { guestIdentities, moveGuestLinks } from "./social.ts";
+import { preferredLocale } from "../models/locale.ts";
 import { brandingFeature, effectivePlan, hasFeature } from "../models/plan.ts";
 
 const log = logger("recovery");
@@ -43,7 +46,9 @@ export function mergeGuests(app: App, sourceId: string, targetId: string): void 
     for (const n of app.store.notifications) if (n.customerId === c.id) n.customerId = t.id;
     moveClaims(app, c.id, t.id);
     moveFeedback(app, c.id, t.id);
+    moveResponses(app, c.id, t.id);
     mergeReferrals(app, c.id, t.id);
+    mergePartner(c, t);
     if (t.referralCode === undefined && c.referralCode !== undefined) t.referralCode = c.referralCode;
     mergeBirthday(c, t);
     for (const r of app.store.redemptions.values()) {
@@ -160,16 +165,20 @@ export function recoveryInfo(guest: GuestRec): S["GuestRecovery"] {
   };
 }
 
-/** Sends a recovery link to the owner of the address, or a link-this-address email to a guest without one. */
-export function requestRecoveryEmail(app: App, caller: GuestCaller | undefined, input: S["EmailInput"]): void {
+/**
+ * Sends a recovery link to the owner of the address, or a link-this-address email to a guest without one,
+ * in the language of the request's `Accept-Language`.
+ */
+export function requestRecoveryEmail(app: App, caller: GuestCaller | undefined, input: S["EmailInput"], acceptLanguage: string | undefined): void {
   const email = normalizeEmail(input.email);
   const owner = [...app.store.guests.values()].find((g) => g.email === email);
+  const locale = preferredLocale(acceptLanguage);
   if (owner) {
-    sendEmail(app, email, "guest-recovery", "guest-recovery", { mode: "recover", guestId: owner.id });
+    sendEmail(app, email, "guest-recovery", "guest-recovery", { mode: "recover", guestId: owner.id }, locale, "accept-language");
     return;
   }
   if (caller && caller.guest.email === undefined) {
-    sendEmail(app, email, "guest-recovery", "guest-recovery", { mode: "link", guestId: caller.guest.id, email });
+    sendEmail(app, email, "guest-recovery", "guest-recovery", { mode: "link", guestId: caller.guest.id, email }, locale, "accept-language");
     return;
   }
   log.debug("recovery email skipped");

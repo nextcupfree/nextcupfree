@@ -1,5 +1,8 @@
-/** Title in every UI language. */
-export type LocalizedText = { ru: string; en: string };
+/**
+ * A title in the UI languages (docs/protocol.md «Языки»): `ru` and `en` are required,
+ * `kk`, `uz` and `de` are optional; `textFor` falls back to `en`.
+ */
+export type LocalizedText = { ru: string; en: string; kk?: string; uz?: string; de?: string };
 
 /**
  * A loaded Asset pack (`packs/<id>/pack.json`, format in

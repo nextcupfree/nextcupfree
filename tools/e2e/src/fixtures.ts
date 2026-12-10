@@ -59,7 +59,13 @@ async function guestContext(browser: Browser): Promise<BrowserContext> {
 
 async function staffContext(browser: Browser): Promise<BrowserContext> {
   const { defaultBrowserType: _ignored, ...desktop } = devices["Desktop Chrome"];
-  return browser.newContext({ ...desktop, locale: "en-US", baseURL: adminUrl });
+  const context = await browser.newContext({ ...desktop, locale: "en-US", baseURL: adminUrl });
+  // The admin adopts the Staff member's saved locale (`ru` for test sessions) unless the device has a choice:
+  // the specs read English texts, so the device chooses English (the languages spec opens its own context).
+  await context.addInitScript(() => {
+    if (!localStorage.getItem("ncf.admin.locale")) localStorage.setItem("ncf.admin.locale", "en");
+  });
+  return context;
 }
 
 export const test = base.extend<Fixtures>({

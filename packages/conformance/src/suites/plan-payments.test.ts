@@ -161,6 +161,7 @@ describe("plan payments", () => {
         expect(b.plan.id).toBe("paid");
         expect(b.plan.features).toEqual(expect.arrayContaining(paidFeatures));
         expect(b.plan.quotas).not.toHaveProperty("locations.max");
+        expect(b.plan.quotas["partners.max"]).toBe(10);
         expect(b.paidPeriod).toEqual({ status: "active", endsAt: paid.paidUntil });
         expect(b.trial).toEqual({ status: "unavailable" });
         expect(await refusal(ctx, () => w.ownerA.client.commands.startTrial())).toMatchObject({

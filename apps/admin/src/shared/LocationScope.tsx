@@ -6,6 +6,9 @@ import type { Location } from "./types.ts";
 const messages = defineMessages({
   ru: { "scope.all": "Все точки", "scope.chosen": "Выбранные точки", "scope.none": "Выберите хотя бы одну точку." },
   en: { "scope.all": "All locations", "scope.chosen": "Chosen locations", "scope.none": "Choose at least one location." },
+  kk: { "scope.all": "Барлық нүктелер", "scope.chosen": "Таңдалған нүктелер", "scope.none": "Кемінде бір нүктені таңдаңыз." },
+  uz: { "scope.all": "Barcha filiallar", "scope.chosen": "Tanlangan filiallar", "scope.none": "Kamida bitta filialni tanlang." },
+  de: { "scope.all": "Alle Standorte", "scope.chosen": "Ausgewählte Standorte", "scope.none": "Wählen Sie mindestens einen Standort." },
 });
 
 export type LocationScopeProps = {

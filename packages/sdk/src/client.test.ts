@@ -41,4 +41,34 @@ describe("createClient", () => {
     await c.entities.delete("x-report", "ent_1", { idempotencyKey: "k4" });
     expect(f.calls.map((x) => header(x, "Idempotency-Key"))).toEqual(["k1", "k2", "k3", "k4"]);
   });
+
+  it("sends Accept-Language from a fixed locale on every request", async () => {
+    const f = fakeFetch([json(200, {}), new Response(null, { status: 202 }), sse(["id: 1\nevent: scan.created\ndata: {}\n\n"])]);
+    const c = createClient({ baseUrl: "http://s/api/v1", fetch: f.fetch, locale: "kk" });
+    await c.meta();
+    await c.guest.recovery.requestEmail({ email: "a@b.example" });
+    for await (const ev of c.registers.events("reg_1")) {
+      expect(ev.type).toBe("scan.created");
+      break;
+    }
+    expect(f.calls.map((x) => header(x, "Accept-Language"))).toEqual(["kk", "kk", "kk"]);
+  });
+
+  it("reads the locale getter on each request, so the app changes language without a new client", async () => {
+    const f = fakeFetch([json(200, {}), json(200, {}), json(200, {})]);
+    let locale: "ru" | "uz" | undefined = "uz";
+    const c = createClient({ baseUrl: "http://s/api/v1", fetch: f.fetch, locale: () => locale });
+    await c.meta();
+    locale = "ru";
+    await c.meta();
+    locale = undefined;
+    await c.meta();
+    expect(f.calls.map((x) => header(x, "Accept-Language"))).toEqual(["uz", "ru", null]);
+  });
+
+  it("sends no Accept-Language without a locale", async () => {
+    const f = fakeFetch([json(200, {})]);
+    await createClient({ baseUrl: "http://s/api/v1", fetch: f.fetch }).meta();
+    expect(header(f.calls[0], "Accept-Language")).toBeNull();
+  });
 });

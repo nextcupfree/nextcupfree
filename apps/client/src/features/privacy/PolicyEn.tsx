@@ -23,7 +23,15 @@ export function PolicyEn({ operator }: { operator: OperatorDetails }) {
           only a 🎂 mark on the gift days. You can delete the date on the card at any time and change it once a year.
         </li>
         <li>Feedback to the owner, if you sent any: the rating, the text and the time. Only the business owner reads it; the text is deleted with your data.</li>
+        <li>Your answers to a business's surveys, if you took one: the chosen options, ratings, text and the time. Only the business owner sees them; the answers are deleted with your data.</li>
       </ul>
+      <h2 id="partners">Partners of businesses</h2>
+      <p>
+        A business may show offers from its partners, other businesses, on your card. You get a card at a partner only yourself, by tapping “Get the card”. The partner learns nothing
+        about you: not your guest number, your stamps or your purchases at the first business. Your card at the partner is a separate card, not linked to your card at the first
+        business. The businesses learn only that one more guest came through the partnership: a number, with no data about you. You can hide the offers on the card and bring them back
+        in settings; this choice is kept only on your device.
+      </p>
       <h2>What we do not ask</h2>
       <p>We do not ask for your name, phone number or year of birth, and we do not use geolocation. Your birthday (day and month) only if you enter it yourself for a gift. The email is used only to restore cards, and only if you enter it yourself.</p>
       <h2>Why</h2>

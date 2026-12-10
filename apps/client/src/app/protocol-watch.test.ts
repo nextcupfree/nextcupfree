@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { errorBody } from "../test-utils.tsx";
-import { protocolUnsupportedEvent, watchProtocol } from "./protocol-watch.ts";
+import { createAppClient, documentLocale, protocolUnsupportedEvent, watchProtocol } from "./protocol-watch.ts";
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -32,5 +32,28 @@ describe("watchProtocol", () => {
     const { result, fired } = await run(response());
     expect(fired).toBe(0);
     expect(result.bodyUsed).toBe(false);
+  });
+});
+
+describe("app language", () => {
+  it("reads a supported <html lang> and ignores anything else", () => {
+    const doc = (lang: string) => ({ documentElement: { lang } }) as unknown as Document;
+    expect(documentLocale(doc("uz"))).toBe("uz");
+    expect(documentLocale(doc("fr"))).toBeUndefined();
+    expect(documentLocale(doc(""))).toBeUndefined();
+  });
+
+  it("sends the current language as Accept-Language", async () => {
+    const seen: (string | null)[] = [];
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      seen.push(new Headers(init?.headers ?? (input as Request).headers).get("Accept-Language"));
+      return json(200, { cards: [] });
+    };
+    const client = createAppClient({ baseUrl: "http://s/api/v1", fetch });
+    document.documentElement.lang = "de";
+    await client.guest.cards();
+    document.documentElement.lang = "kk";
+    await client.guest.cards();
+    expect(seen).toEqual(["de", "kk"]);
   });
 });

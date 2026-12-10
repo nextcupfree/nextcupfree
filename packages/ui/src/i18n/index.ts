@@ -1,3 +1,4 @@
+export { checkBundles } from "./consistency.ts";
 export { detectLocale, locales, type Locale } from "./locale.ts";
 export {
   defineMessages,

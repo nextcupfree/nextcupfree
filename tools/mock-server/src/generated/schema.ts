@@ -150,11 +150,23 @@ export interface paths {
          *       and the referrer gets the Service notification `referral.rewarded`.
          *       Otherwise the referral ends without bonuses. Only the first staff
          *       accrual counts.
+         *     - Partner bonus (ADR-0015): the Customer came through a Partnership
+         *       (`joinPartner`) with a pending Partner bonus and this accrual is in
+         *       its `programId` → an Operation of kind `partner` with `amount` on
+         *       its `counter`, with the Staff member and register of this accrual.
+         *       The bonus is then given (once).
+         *     - First purchase of a partner guest: the first staff accrual (in any
+         *       program) of a Customer created by `joinPartner` counts a first
+         *       purchase of its Partnership (`stats.firstPurchases`), if the
+         *       Partnership still exists, with or without a Partner bonus.
+         *     - Survey reward (ADR-0014): a pending Survey reward of the Customer
+         *       in this program and the plan has `surveys` → an Operation of kind
+         *       `survey`.
          *     The local time of happy hours and the birthday is taken in the time zone of the register's Location;
          *     without a register, of the Location of the Customer's latest Scan;
          *     without a time zone, `Europe/Moscow`.
          *     Bonuses are written in this order: tier, happy hour, birthday,
-         *     referral. Bonuses never count toward `maxPerOperation`, `cooldownMinutes`,
+         *     referral, partner, survey. Bonuses never count toward `maxPerOperation`, `cooldownMinutes`,
          *     `maxPerDay` or the tier value. With `carryOver: false` a bonus is cut
          *     to the room left under the largest reward cost (no Operation when no
          *     room is left); a bonus never refuses the accrual. Each bonus emits its
@@ -301,28 +313,40 @@ export interface paths {
          * @description Staff only, own business. Read rights follow the role: Cashier sees
          *     registers and customers of their locations, programs, locations;
          *     Owner sees everything (`segment`, `broadcast`, `image`,
-         *     `card-import`, `plan-payment` and `feedback` are Owner-only).
+         *     `card-import`, `plan-payment`, `feedback`, `survey`,
+         *     `survey-response` and `partner` are Owner-only).
          *     `operation`, `redemption`, `image`, `card-import` and `plan-payment`
          *     are read-only kinds (images are created with `POST /images`, Card
          *     imports with `cardImport.create`, Plan payments with
          *     `planPayment.create`); `feedback` is created only by a guest
-         *     (`createFeedback`) and changed only with `{ "read": true }`. Filter
+         *     (`createFeedback`) and changed only with `{ "read": true }`;
+         *     `survey-response` is created only by a guest
+         *     (`createSurveyResponse`) and never changed; `partner` is the
+         *     Partnership seen from the caller's business, created only by
+         *     `partnerInvite.accept`. Filter
          *     fields of `card-import`: `status`, `programId`, `label` (`contains`),
          *     `createdAt`; of `plan-payment`: `status`, `createdAt`; of `feedback`:
          *     `readAt` (`exists`), `rating`, `locationId`, `customerId`,
-         *     `createdAt`. Attrs are returned only in scopes the caller may read.
-         *     Pages are oldest first, except `feedback`, which is newest first.
+         *     `createdAt`; of `survey`: `status`, `createdAt`; of
+         *     `survey-response`: `surveyId`, `customerId`, `createdAt`; of
+         *     `partner`: `createdAt`. Attrs are returned only in scopes the caller
+         *     may read (`survey`, `survey-response` and `partner` have no attrs).
+         *     Pages are oldest first, except
+         *     `feedback`, `survey` and `survey-response`, which are newest first.
          */
         get: operations["listEntities"];
         put?: never;
         /**
          * Create an entity
          * @description Owner only. Creatable kinds: `location`, `register`, `program`,
-         *     `segment`, `broadcast` (as `draft`) and custom `x-*` kinds. Business,
+         *     `segment`, `broadcast` (as `draft`), `survey` (as `draft`; needs the
+         *     plan feature `surveys`, `FEATURE_NOT_IN_PLAN` checked first) and
+         *     custom `x-*` kinds. Business,
          *     staff, customers, operations, redemptions, Card imports, Plan
-         *     payments and Feedback are created by sign-up, invites, scans
-         *     (customers also by a Guest code lookup, a Card import claim or a
-         *     Referral link), commands and guest requests. Quotas (`locations.max`, `registers.max`,
+         *     payments, Feedback, Survey responses and Partnerships (`partner`) are
+         *     created by sign-up, invites, scans (customers also by a Guest code
+         *     lookup, a Card import claim, a Referral link or a Partner offer),
+         *     commands (`partnerInvite.accept` for partners) and guest requests. Quotas (`locations.max`, `registers.max`,
          *     `programs.max`, `attrs.maxBytes`) are checked; a registered entity
          *     schema validates attrs.
          */
@@ -352,19 +376,25 @@ export interface paths {
          *     `draft`, `staff` (a Cashier; the Owner cannot delete themselves) and
          *     `x-*`, `image` (a logo that uses it is cleared), `card-import` in any
          *     status (a waiting Claim link stops working; the Operation of a claimed
-         *     one stays), `feedback`. Customers are deleted only by the guest
-         *     (`DELETE /guest`).
+         *     one stays), `feedback`, `survey` in `draft` or `closed` (its Survey
+         *     responses are deleted with it; an `active` one → `VALIDATION_FAILED`,
+         *     `details.field: "status"`), `survey-response`, `partner` (ends the
+         *     Partnership for both businesses: both offers leave the guests' cards;
+         *     pending Partner bonuses stay with their Customers). Customers are
+         *     deleted only by the guest (`DELETE /guest`).
          */
         delete: operations["deleteEntity"];
         options?: never;
         head?: never;
         /**
          * Change core fields of an entity
-         * @description Core fields only, by role (Owner; Cashier may not change anything).
-         *     Counters, operations, redemptions, confirmations and the plan are
-         *     never changed through CRUD, only by core commands. `feedback` accepts
-         *     only `{ "read": true }`, which sets `readAt` once (a repeat keeps the
-         *     first time). Attrs are changed
+         * @description Core fields only, by role (Owner; Cashier may not change anything
+         *     but their own `locale`, see `StaffPatch`). Counters, operations,
+         *     redemptions, confirmations and the plan are never changed through
+         *     CRUD, only by core commands. `feedback` accepts only
+         *     `{ "read": true }`, which sets `readAt` once (a repeat keeps the
+         *     first time). `survey`: see `SurveyPatch`. `partner`: see
+         *     `PartnerPatch`. Attrs are changed
          *     with `PATCH .../attrs`.
          */
         patch: operations["updateEntity"];
@@ -450,7 +480,9 @@ export interface paths {
         put?: never;
         /**
          * Send a sign-in email link to a staff member
-         * @description Always answers 202 so the email's existence is not revealed. The link is valid for 15 minutes and once.
+         * @description Always answers 202 so the email's existence is not revealed. The
+         *     link is valid for 15 minutes and once. The email is in the staff
+         *     member's `locale`.
          */
         post: operations["authEmailLink"];
         delete?: never;
@@ -563,6 +595,8 @@ export interface paths {
          * @description The invite token comes from the link of `staff.invite`. The server
          *     sends an email link to the given address; verifying it creates the
          *     staff member with a personal account and signs them in. Always 202.
+         *     The email is in the locale of the Owner who created the invite, and
+         *     the new staff member starts with that `locale`.
          */
         post: operations["authInviteAccept"];
         delete?: never;
@@ -978,13 +1012,17 @@ export interface paths {
          *     segment has at least one filter and `broadcasts.scheduled` when
          *     `scheduledAt` is set (`FEATURE_NOT_IN_PLAN`, `details.feature`);
          *     `scheduledAt` is not in the past (`VALIDATION_FAILED`,
-         *     `details.field: scheduledAt`).
+         *     `details.field: scheduledAt`); with `surveyId`: plan feature
+         *     `surveys` (`FEATURE_NOT_IN_PLAN`), then a survey of the business in
+         *     status `active` (`VALIDATION_FAILED`, `details.field: surveyId`,
+         *     `details.reason: notActive`).
          *
          *     Recipients are the alive Customers of the segment that are Push-ready
          *     (Marketing consent of this business and a Push subscription), minus
          *     those over `broadcasts.perCustomerPerYear` (rolling 365 days) or the
          *     hard limit `broadcasts.perCustomerPerWeek` (rolling 7 days, all
-         *     plans). Quotas count recipients of non-cancelled broadcasts at queue
+         *     plans), minus, with `surveyId`, those who already answered the
+         *     survey. Quotas count recipients of non-cancelled broadcasts at queue
          *     time; the weekly limit also counts Reminders queued in those 7 days
          *     (see `Reminders`). No Push-ready Customer in the segment → `VALIDATION_FAILED`
          *     (`details.field: segmentId`); all of them over a quota →
@@ -998,8 +1036,10 @@ export interface paths {
          *     recipient again (broadcast not cancelled, Customer alive, consent
          *     and a subscription still present, the effective plan of the business
          *     still has `broadcasts` and, for a scheduled broadcast,
-         *     `broadcasts.scheduled`) and only then sends the notification;
-         *     otherwise the recipient is skipped.
+         *     `broadcasts.scheduled`; with `surveyId`: the plan still has
+         *     `surveys`, the survey is still `active` and the Customer has not
+         *     answered it) and only then sends the notification (with `surveyId`
+         *     in the payload); otherwise the recipient is skipped.
          */
         post: operations["broadcastSend"];
         delete?: never;
@@ -1074,6 +1114,93 @@ export interface paths {
          *     and `expiresAt` with a new token; the earlier one stops working.
          */
         post: operations["cardImportLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commands/partnerInvite.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a Partner invite link
+         * @description Owner only (a Cashier gets `FORBIDDEN`), on every plan
+         *     (docs/protocol.md «Партнёры», ADR-0015). Returns a one-time link
+         *     `<admin app>/partners/accept?token=<token>` that the Owner passes to
+         *     the Owner of another business. The link is valid for 7 days and
+         *     once. A business has at most one open invite: a new one replaces the
+         *     previous one, which then counts as unknown. The `partners.max` quota
+         *     is not checked here but on `partnerInvite.accept`.
+         */
+        post: operations["createPartnerInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commands/partnerInvite.accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a Partner invite
+         * @description Owner only (a Cashier gets `FORBIDDEN`). Starts a Partnership
+         *     between the business of the invite and the caller's business. Refusals
+         *     in this order: an unknown, expired, used or replaced token →
+         *     `VALIDATION_FAILED` (`details.field: "token"`, `details.reason:
+         *     "unknown"`); the invite is of the caller's own business →
+         *     `details.reason: "own"`; the two businesses are already partners →
+         *     `details.reason: "exists"`; the caller's business has reached
+         *     `partners.max` → `QUOTA_EXCEEDED` (`details.quota: "partners.max"`,
+         *     `details.limit`); the inviting business has reached its
+         *     `partners.max` → `QUOTA_EXCEEDED` (`details.quota: "partners.max"`,
+         *     `details.side: "partner"`, no `limit`). A refusal leaves the invite
+         *     open. The server locks both businesses in id order, so two accepts
+         *     at once cannot exceed a quota or pair twice.
+         *
+         *     On success the invite is used and the response is the Partnership
+         *     seen from the caller's business; the inviting business sees the same
+         *     `id` from its side. A replay with the same `Idempotency-Key` returns
+         *     the same body.
+         */
+        post: operations["acceptPartnerInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner-invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview a Partner invite
+         * @description Any signed-in Owner (a Cashier gets `FORBIDDEN`), also of the
+         *     inviting business. Names the inviting business so the Owner sees
+         *     whom they partner with before `partnerInvite.accept`. An unknown,
+         *     expired, used or replaced token → `NOT_FOUND`. Reading the preview
+         *     does not use the invite.
+         */
+        get: operations["getPartnerInvite"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1392,6 +1519,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guest/partner-offers/{partnerId}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a card at a partner of the business
+         * @description The guest taps "Получить карту" on a Partner offer shown on the card
+         *     of business A (`GuestCard.partnerOffers`, docs/protocol.md
+         *     «Партнёры», ADR-0015). `partnerId` is the Partnership, `customerId`
+         *     is the guest's Customer at A. Refusals in this order: over the
+         *     per-IP rate limit (like `acceptReferral`) → `RATE_LIMITED`, before
+         *     any check of the Customer or the Partnership (a request counts even
+         *     when a later check refuses it); a foreign, unknown or retired
+         *     `customerId` → `NOT_FOUND`; an unknown or ended Partnership, a Partnership that A
+         *     is not a side of, or a partner (B) without an offer →
+         *     `VALIDATION_FAILED` (`details.field: "partnerId"`,
+         *     `details.reason: "unknown"`).
+         *
+         *     When the guest has no Customer at B, one is created (a new Guest
+         *     marker, no register) with Welcome Stamps by the rule of a first scan
+         *     (ADR-0009), in every active program of B. When B's offer has a
+         *     `bonus`, the new Customer gets a pending Partner bonus (a copy of the
+         *     bonus, no link to the Customer at A): the first staff accrual of that
+         *     Customer in `bonus.programId` writes an Operation `partner`
+         *     (`accrualCreate`). The Partnership counts the join (`stats.joined` of
+         *     B's view, `sent` of A's view). When the guest already has a Customer
+         *     at B, nothing is created and no counter changes. Either way the
+         *     response names B and lists the cards of the guest. A replay with the
+         *     same `Idempotency-Key` returns the same body.
+         *
+         *     A recovery merge of two Customers at B keeps only the partner state
+         *     of the older one (by `createdAt`): its pending Partner bonus and its
+         *     mark of having come through a Partnership (which counts its first
+         *     purchase), whichever Customer survives the merge. A pending Partner
+         *     bonus of the newer Customer ends without an Operation.
+         */
+        post: operations["joinPartner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guest/customers/{customerId}/feedback": {
         parameters: {
             query?: never;
@@ -1414,6 +1589,46 @@ export interface paths {
          *     cannot read Feedback back.
          */
         post: operations["createFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guest/customers/{customerId}/survey-responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer the active Survey of the business
+         * @description Stores the guest's answers to a Survey (docs/protocol.md «Опросы»,
+         *     ADR-0014). Refusals in this order: a foreign, unknown or retired
+         *     Customer, or a survey that is not of this business → `NOT_FOUND`;
+         *     the effective plan has no `surveys` → `FEATURE_NOT_IN_PLAN`
+         *     (`details.feature: "surveys"`); the survey is not `active` →
+         *     `VALIDATION_FAILED` (`details.field: "surveyId"`, `details.reason:
+         *     "notActive"`); this Customer already answered it →
+         *     `VALIDATION_FAILED` (`details.field: "surveyId"`, `details.reason:
+         *     "answered"`); then each answer → `VALIDATION_FAILED`
+         *     (`details.field: "answers.<i>.<field>"`): an unknown or repeated
+         *     `questionId`, a value that does not fit the question kind, a
+         *     `rating` outside 1–5, a `choice` or `choices` index outside the
+         *     options, repeated `choices`, an empty `choices`, a `text` over 1000
+         *     characters after trimming or with control characters other than line
+         *     breaks. A required question without an answer → `VALIDATION_FAILED`
+         *     (`details.field: "answers"`, `details.reason: "required"`,
+         *     `details.questionId`). Rate limited per Device.
+         *
+         *     When the survey has a `reward`, the answer gets a pending Survey
+         *     reward: the next staff accrual of this Customer in
+         *     `reward.programId` writes an Operation `survey` (ADR-0014).
+         */
+        post: operations["createSurveyResponse"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1565,7 +1780,8 @@ export interface paths {
          * @description Optional for the guest. Sends a one-time link (15 minutes). On a
          *     device whose guest has no email it links the address after
          *     verification; otherwise verifying the link recovers the guest that
-         *     owns the address. Always 202.
+         *     owns the address. Always 202. The email is in the language of
+         *     `Accept-Language`.
          */
         post: operations["guestRecoveryEmailRequest"];
         delete?: never;
@@ -1692,6 +1908,29 @@ export interface paths {
          *     longer exists; another key gets `UNAUTHENTICATED`.
          */
         delete: operations["deleteGuest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/surveys/{surveyId}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Results of a Survey
+         * @description Owner only, on every plan (results of a survey stay readable after a
+         *     downgrade). Counts the stored answers of the survey; the text answers
+         *     are read through `GET /entities/survey-response` with the filter
+         *     `surveyId`. A survey of another business → `NOT_FOUND`.
+         */
+        get: operations["getSurveyResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1939,6 +2178,9 @@ export interface components {
                  *     `allowed` (units still accepted), `retryAfterSeconds` when
                  *     waiting helps. `RATE_LIMITED`:
                  *     `retryAfterSeconds`. `VALIDATION_FAILED`: `field` and, where an operation describes it, `reason`.
+                 *     `QUOTA_EXCEEDED`: `quota`, `limit` and, where the other business
+                 *     is over its quota (`partnerInvite.accept`), `side: "partner"`
+                 *     without `limit`.
                  */
                 details?: {
                     [key: string]: unknown;
@@ -2380,10 +2622,13 @@ export interface components {
              *     `registerId` of that accrual, `referral` has neither. `happyHour`
              *     (happy hour bonus) and `birthday` (birthday bonus) are written the
              *     same way and carry the `staffId` and `registerId` of the accrual
-             *     (ADR-0013).
+             *     (ADR-0013). `survey` (Survey reward, ADR-0014) and `partner`
+             *     (Partner bonus of a guest who came through a Partnership,
+             *     ADR-0015) are written the same way with the next staff accrual
+             *     in their program and carry its `staffId` and `registerId`.
              * @enum {string}
              */
-            kind: "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier" | "happyHour" | "birthday";
+            kind: "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier" | "happyHour" | "birthday" | "partner" | "survey";
             amount: number;
             staffId?: components["schemas"]["Id"];
             registerId?: components["schemas"]["Id"];
@@ -2400,7 +2645,7 @@ export interface components {
             operation: components["schemas"]["Operation"];
             /** @description New value of the counter, bonuses on it included. */
             balance: number;
-            /** @description Tier and referral bonuses written with this accrual (also the referrer's); absent or empty when none. */
+            /** @description Server bonuses written with this accrual (tier, happy hour, birthday, referral — also the referrer's —, partner, survey); absent or empty when none. */
             bonuses?: components["schemas"]["Operation"][];
         };
         /** @description `scan.created` data. Repeated for a deduplicated scan with the same `id` and a new `scannedAt`. */
@@ -2505,7 +2750,8 @@ export interface components {
              *     `referrals` (Referral links and referral bonuses), `tiers` (Tier
              *     bonuses; guests see tiers), `happyHours` (happy hour bonuses;
              *     guests see the schedule), `birthday` (guests set their birthday;
-             *     birthday bonuses and greetings).
+             *     birthday bonuses and greetings), `surveys` (create and run
+             *     Surveys; Survey rewards; Survey invitations).
              * @example [
              *       "broadcasts.segments",
              *       "broadcasts.scheduled"
@@ -2518,7 +2764,9 @@ export interface components {
              *     queued in the rolling 7 days; `broadcasts.perCustomerPerYear` counts
              *     Broadcast recipients only; `images.max` counts stored images;
              *     `cardImports.max` (hard limit on every plan) counts waiting Card
-             *     imports.
+             *     imports; `partners.max` counts the Partnerships of the business
+             *     (free 2, trial and paid 10; over it after a downgrade the
+             *     existing ones keep working, `partnerInvite.accept` is refused).
              * @example {
              *       "locations.max": 1,
              *       "registers.max": 2
@@ -2627,6 +2875,15 @@ export interface components {
         };
         /** @enum {string} */
         StaffRole: "owner" | "cashier";
+        /**
+         * @description `locale` (docs/protocol.md «Языки») is the language of the emails
+         *     to this staff member; the locale of the earliest active Owner of the
+         *     business is also the language of the texts the server writes for the business
+         *     (Reminders, the birthday greeting, `referral.rewarded`,
+         *     `redemption.confirm`). Like `email`, it is shown only to the Owner
+         *     and to the staff member. Only the staff member changes it
+         *     (`StaffPatch.locale`).
+         */
         StaffMember: {
             id: components["schemas"]["Id"];
             role: components["schemas"]["StaffRole"];
@@ -2638,6 +2895,7 @@ export interface components {
              * @description Visible to the Owner and to the staff member only.
              */
             email?: string;
+            locale?: components["schemas"]["Locale"];
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
         };
@@ -2672,6 +2930,8 @@ export interface components {
             /** Format: uri */
             url?: string;
             segmentId: components["schemas"]["Id"];
+            /** @description Survey this broadcast invites to (`Survey invitation`); see `broadcast.send`. */
+            surveyId?: components["schemas"]["Id"];
             scheduledAt?: components["schemas"]["Timestamp"];
             status: components["schemas"]["BroadcastStatus"];
             /** @description Customers selected when the broadcast was queued. */
@@ -2798,6 +3058,314 @@ export interface components {
             id: components["schemas"]["Id"];
             createdAt: components["schemas"]["Timestamp"];
         };
+        /**
+         * @description `draft` → `active` → `closed`; no other move. At most one `active`
+         *     Survey per Business.
+         * @enum {string}
+         */
+        SurveyStatus: "draft" | "active" | "closed";
+        /**
+         * @description `rating`: a whole number 1–5; `single`: one of `options`; `multi`:
+         *     one or more of `options`; `text`: free text up to 1000 characters.
+         * @enum {string}
+         */
+        SurveyQuestionKind: "rating" | "single" | "multi" | "text";
+        /**
+         * @description `options` (2–6, each 1–60 characters) are required for `single` and
+         *     `multi` and forbidden for `rating` and `text`
+         *     (`VALIDATION_FAILED`, `details.field: "questions.<i>.options"`).
+         *     `id` is unique within the survey.
+         */
+        SurveyQuestion: {
+            id: string;
+            kind: components["schemas"]["SurveyQuestionKind"];
+            text: string;
+            options?: string[];
+            required: boolean;
+        };
+        /**
+         * @description Units added to `counter` of `programId` with the next staff accrual
+         *     in that program after the answer (Operation `survey`, ADR-0014).
+         *     The program must be an active program of the business and `counter`
+         *     one of its counters (`VALIDATION_FAILED`, `details.field:
+         *     "reward.programId"` or `"reward.counter"`).
+         */
+        SurveyReward: {
+            programId: components["schemas"]["Id"];
+            counter: string;
+            amount: number;
+        };
+        /**
+         * @description A Survey of the Owner (docs/protocol.md «Опросы»). Owner only; no
+         *     attrs.
+         */
+        Survey: {
+            id: components["schemas"]["Id"];
+            title: string;
+            questions: components["schemas"]["SurveyQuestion"][];
+            status: components["schemas"]["SurveyStatus"];
+            /** @description The guest app offers the survey right after an accrual. */
+            showAfterAccrual: boolean;
+            reward?: components["schemas"]["SurveyReward"];
+            /** @description Number of stored Survey responses. */
+            responses: number;
+            activatedAt?: components["schemas"]["Timestamp"];
+            closedAt?: components["schemas"]["Timestamp"];
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        /** @description Creates a `draft`. `showAfterAccrual` defaults to `true`; `required` of a question defaults to `true`. */
+        SurveyInput: {
+            title: string;
+            questions: components["schemas"]["SurveyQuestionInput"][];
+            showAfterAccrual?: boolean;
+            reward?: components["schemas"]["SurveyReward"];
+        };
+        SurveyQuestionInput: {
+            id: string;
+            kind: components["schemas"]["SurveyQuestionKind"];
+            text: string;
+            options?: string[];
+            required?: boolean;
+        };
+        /**
+         * @description `title`, `questions` and `reward` change only in `draft`
+         *     (`VALIDATION_FAILED`, `details.field`, `details.reason: "notDraft"`);
+         *     `showAfterAccrual` changes in any status. `status` moves `draft` →
+         *     `active` (needs the plan feature `surveys`; another `active` survey
+         *     of the business → `VALIDATION_FAILED`, `details.field: "status"`,
+         *     `details.reason: "anotherActive"`) or `active` → `closed`; any other
+         *     move → `VALIDATION_FAILED` (`details.field: "status"`). Other fields
+         *     in the same patch are applied first. `reward: null` removes the
+         *     reward.
+         */
+        SurveyPatch: {
+            title?: string;
+            questions?: components["schemas"]["SurveyQuestionInput"][];
+            showAfterAccrual?: boolean;
+            /** @description A `SurveyReward`; `null` removes the reward. */
+            reward?: {
+                programId: components["schemas"]["Id"];
+                counter: string;
+                amount: number;
+            } | null;
+            /** @enum {string} */
+            status?: "active" | "closed";
+        };
+        /**
+         * @description Exactly one value that fits the kind of the question: `rating`
+         *     (`rating`), `choice` (`single`, index into `options`), `choices`
+         *     (`multi`, unique indexes), `text` (`text`). A question without an
+         *     answer is left out; an empty `text` after trimming counts as no
+         *     answer.
+         */
+        SurveyAnswer: {
+            questionId: string;
+            rating?: number;
+            choice?: number;
+            choices?: number[];
+            text?: string;
+        };
+        SurveyResponseInput: {
+            surveyId: components["schemas"]["Id"];
+            answers: components["schemas"]["SurveyAnswer"][];
+        };
+        SurveyResponseCreated: {
+            id: components["schemas"]["Id"];
+            reward?: components["schemas"]["SurveyReward"];
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        /**
+         * @description Answers of one Customer to a Survey. Owner only; no attrs.
+         *     `customerId` is the effective Customer after a recovery merge;
+         *     responses of a deleted guest are deleted.
+         */
+        SurveyResponse: {
+            id: components["schemas"]["Id"];
+            surveyId: components["schemas"]["Id"];
+            customerId: components["schemas"]["Id"];
+            answers: components["schemas"]["SurveyAnswer"][];
+            /**
+             * @description Absent when the survey had no reward at answer time.
+             * @enum {string}
+             */
+            rewardStatus?: "pending" | "given";
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        SurveyQuestionResult: {
+            questionId: string;
+            kind: components["schemas"]["SurveyQuestionKind"];
+            /** @description Responses that answered this question. */
+            answered: number;
+            /**
+             * Format: double
+             * @description Only for `rating`: the exact mean of the ratings, not rounded (a
+             *     64-bit float, e.g. `4.333333333333333`); absent when nobody
+             *     answered.
+             */
+            average?: number;
+            /**
+             * @description `rating`: 5 numbers for ratings 1–5; `single` and `multi`: one
+             *     number per option, in option order. Absent for `text`.
+             */
+            counts?: number[];
+        };
+        SurveyResults: {
+            surveyId: components["schemas"]["Id"];
+            responses: number;
+            questions: components["schemas"]["SurveyQuestionResult"][];
+        };
+        /**
+         * @description The active Survey of the business for this guest. Present only while
+         *     the effective plan has `surveys` and this Customer has not answered
+         *     it.
+         */
+        GuestSurvey: {
+            id: components["schemas"]["Id"];
+            title: string;
+            questions: components["schemas"]["SurveyQuestion"][];
+            showAfterAccrual: boolean;
+            reward?: components["schemas"]["SurveyReward"];
+        };
+        /**
+         * @description Partner bonus of an offer: units added to `counter` of `programId`
+         *     with the first staff accrual in that program of a guest who came
+         *     through the Partnership (Operation `partner`, ADR-0015). The program
+         *     must be an active program of the business and `counter` one of its
+         *     counters (`VALIDATION_FAILED`, `details.field:
+         *     "myOffer.bonus.programId"` or `"myOffer.bonus.counter"`). Like the
+         *     friend bonus (ADR-0012), `welcome + amount` of that counter must be
+         *     less than its cheapest reward cost (`VALIDATION_FAILED`,
+         *     `details.field: "myOffer.bonus.amount"`, `details.reason:
+         *     "tooLarge"`).
+         */
+        PartnerOfferBonus: {
+            programId: components["schemas"]["Id"];
+            counter: string;
+            amount: number;
+        };
+        /**
+         * @description What a business offers to the guests of its partner, written by its
+         *     Owner (docs/protocol.md «Партнёры»). The server trims `text` and
+         *     `address`. Any control character (U+0000–U+001F, U+007F), line
+         *     breaks and tabs included, or a value that is empty after trimming →
+         *     `VALIDATION_FAILED` (`details.field: "myOffer.text"` or
+         *     `"myOffer.address"`).
+         */
+        PartnerOffer: {
+            text: string;
+            address?: string;
+            bonus?: components["schemas"]["PartnerOfferBonus"];
+        };
+        /**
+         * @description The partner's offer as the other business sees it: the bonus size
+         *     without the partner's program id. `bonus` is absent when the offer
+         *     has none or its program is no longer an active program of the
+         *     partner, as on the guest's card (the partner's own `myOffer` keeps
+         *     the bonus as stored).
+         */
+        PublicPartnerOffer: {
+            text: string;
+            address?: string;
+            bonus?: {
+                amount: number;
+                counter: string;
+            };
+        };
+        /**
+         * @description A Partnership seen from the caller's business (entity kind
+         *     `partner`, docs/protocol.md «Партнёры», ADR-0015). Owner only; no
+         *     attrs. Both businesses see the same `id`, each with its own
+         *     `myOffer` and the other's as `theirOffer`. Only counts cross
+         *     businesses: no Customer id, Guest id, event or scan of the other
+         *     business is ever shown.
+         */
+        Partner: {
+            id: components["schemas"]["Id"];
+            /** @description The partner business (the other side). */
+            business: components["schemas"]["PublicBusiness"];
+            /**
+             * @description What my business offers to the partner's guests, as stored
+             *     (`bonus` stays even when its program is no longer active); absent
+             *     when none.
+             */
+            myOffer?: components["schemas"]["PartnerOffer"];
+            /** @description What the partner offers to my guests; absent when none. */
+            theirOffer?: components["schemas"]["PublicPartnerOffer"];
+            /** @description Guests who came to my business through this Partnership. */
+            stats: {
+                /** @description Customers created at my business by `joinPartner`. */
+                joined: number;
+                /** @description Of them, those who made a first purchase (a first staff accrual at my business), with or without a Partner bonus. */
+                firstPurchases: number;
+            };
+            /** @description My guests who took a card at the partner through this Partnership (a count only). */
+            sent: number;
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        /**
+         * @description Replaces the offer of my business (a `PartnerOffer`, see its rules);
+         *     `null` removes it, and the partner's guests no longer see it. The
+         *     partner's offer, the counters and the partner business are never
+         *     changed through CRUD.
+         */
+        PartnerPatch: {
+            /** @description A `PartnerOffer`; `null` removes my offer. */
+            myOffer: {
+                text: string;
+                address?: string;
+                /** @description A `PartnerOfferBonus`; absent or `null` means no bonus. */
+                bonus?: {
+                    programId: components["schemas"]["Id"];
+                    counter: string;
+                    amount: number;
+                } | null;
+            } | null;
+        };
+        PartnerInvite: {
+            /**
+             * Format: uri
+             * @description One-time link `<admin app>/partners/accept?token=<token>`.
+             */
+            url: string;
+            token: string;
+            expiresAt: components["schemas"]["Timestamp"];
+        };
+        PartnerInvitePreview: {
+            /** @description The inviting business. */
+            business: components["schemas"]["PublicBusiness"];
+            expiresAt: components["schemas"]["Timestamp"];
+        };
+        PartnerInviteAcceptInput: {
+            token: string;
+        };
+        /**
+         * @description An offer of a partner (B) on the guest's card of business A. Only
+         *     public data of B: its public profile and the offer.
+         */
+        GuestPartnerOffer: {
+            /** @description The Partnership; pass it to `joinPartner`. */
+            partnerId: components["schemas"]["Id"];
+            /** @description The partner business (B). */
+            business: components["schemas"]["PublicBusiness"];
+            text: string;
+            address?: string;
+            /** @description The Partner bonus with the first purchase at B; absent when the offer has none or its program is no longer active. */
+            bonus?: {
+                amount: number;
+                counter: string;
+            };
+            /** @description The guest already has a Customer at B; the app opens that card instead of calling `joinPartner`. */
+            hasCard: boolean;
+        };
+        PartnerJoinInput: {
+            /** @description The guest's Customer at the business whose card shows the offer (A). */
+            customerId: components["schemas"]["Id"];
+        };
+        PartnerJoined: {
+            /** @description The partner business (B); the app opens its card. */
+            businessId: components["schemas"]["Id"];
+            cards: components["schemas"]["GuestCard"][];
+        };
         ReferralLink: {
             /**
              * Format: uri
@@ -2821,7 +3389,7 @@ export interface components {
             updatedAt?: components["schemas"]["Timestamp"];
         };
         /** @description One entity; the shape follows the `kind` of the request path. */
-        Entity: components["schemas"]["Business"] | components["schemas"]["Location"] | components["schemas"]["Register"] | components["schemas"]["StaffMember"] | components["schemas"]["ProgramEntity"] | components["schemas"]["CustomerEntity"] | components["schemas"]["Segment"] | components["schemas"]["Broadcast"] | components["schemas"]["Operation"] | components["schemas"]["Redemption"] | components["schemas"]["Image"] | components["schemas"]["CardImport"] | components["schemas"]["PlanPayment"] | components["schemas"]["Feedback"] | components["schemas"]["CustomEntity"];
+        Entity: components["schemas"]["Business"] | components["schemas"]["Location"] | components["schemas"]["Register"] | components["schemas"]["StaffMember"] | components["schemas"]["ProgramEntity"] | components["schemas"]["CustomerEntity"] | components["schemas"]["Segment"] | components["schemas"]["Broadcast"] | components["schemas"]["Operation"] | components["schemas"]["Redemption"] | components["schemas"]["Image"] | components["schemas"]["CardImport"] | components["schemas"]["PlanPayment"] | components["schemas"]["Feedback"] | components["schemas"]["Survey"] | components["schemas"]["SurveyResponse"] | components["schemas"]["Partner"] | components["schemas"]["CustomEntity"];
         EntityPage: {
             items: components["schemas"]["Entity"][];
             /** @description Absent on the last page. */
@@ -2866,6 +3434,8 @@ export interface components {
             /** Format: uri */
             url?: string;
             segmentId: components["schemas"]["Id"];
+            /** @description A survey of the business; checked by `broadcast.send`. */
+            surveyId?: components["schemas"]["Id"];
             scheduledAt?: components["schemas"]["Timestamp"];
             attrs?: components["schemas"]["Attrs"];
         };
@@ -2873,7 +3443,7 @@ export interface components {
             attrs: components["schemas"]["Attrs"];
         };
         /** @description Body of `POST /entities/{kind}`; the shape follows `kind`. */
-        EntityInput: components["schemas"]["LocationInput"] | components["schemas"]["RegisterInput"] | components["schemas"]["ProgramInput"] | components["schemas"]["SegmentInput"] | components["schemas"]["BroadcastInput"] | components["schemas"]["CustomEntityInput"];
+        EntityInput: components["schemas"]["LocationInput"] | components["schemas"]["RegisterInput"] | components["schemas"]["ProgramInput"] | components["schemas"]["SegmentInput"] | components["schemas"]["BroadcastInput"] | components["schemas"]["SurveyInput"] | components["schemas"]["CustomEntityInput"];
         /**
          * @description `logoImageId`: setting it needs the plan feature `branding`
          *     (`FEATURE_NOT_IN_PLAN`, checked first), then an image of the same
@@ -2896,10 +3466,22 @@ export interface components {
             /** @description Issue a new Register code; the old QR stops working. */
             regenerateCode?: boolean;
         };
+        /**
+         * @description `role`, `locationIds` and `displayName` are changed by the Owner.
+         *     `locale` is changed only by the staff member themselves, Owner or
+         *     Cashier (docs/protocol.md «Языки»). Refusals in this order: a
+         *     Cashier's patch with any field but `locale` → `FORBIDDEN`; a value
+         *     that is not a `Locale` → `VALIDATION_FAILED` (`details.field:
+         *     "locale"`); an unknown staff member → `NOT_FOUND` (a Cashier
+         *     patching another staff member → `FORBIDDEN`); `locale` in a patch of
+         *     another staff member, also from the Owner → `FORBIDDEN`, and nothing
+         *     of that patch is changed.
+         */
         StaffPatch: {
             role?: components["schemas"]["StaffRole"];
             locationIds?: components["schemas"]["Id"][];
             displayName?: string;
+            locale?: components["schemas"]["Locale"];
         };
         /** @description Replaces the given top-level fields. */
         ProgramPatch: {
@@ -2956,13 +3538,15 @@ export interface components {
             /** Format: uri */
             url?: string;
             segmentId?: components["schemas"]["Id"];
+            /** @description `null` removes the survey. */
+            surveyId?: string | null;
             /** Format: date-time */
             scheduledAt?: string | null;
             /** @enum {string} */
             status?: "cancelled";
         };
         /** @description Body of `PATCH /entities/{kind}/{id}`; the shape follows `kind`. */
-        EntityPatch: components["schemas"]["BusinessPatch"] | components["schemas"]["LocationPatch"] | components["schemas"]["RegisterPatch"] | components["schemas"]["StaffPatch"] | components["schemas"]["ProgramPatch"] | components["schemas"]["SegmentPatch"] | components["schemas"]["BroadcastPatch"] | components["schemas"]["FeedbackPatch"];
+        EntityPatch: components["schemas"]["BusinessPatch"] | components["schemas"]["LocationPatch"] | components["schemas"]["RegisterPatch"] | components["schemas"]["StaffPatch"] | components["schemas"]["ProgramPatch"] | components["schemas"]["SegmentPatch"] | components["schemas"]["BroadcastPatch"] | components["schemas"]["FeedbackPatch"] | components["schemas"]["SurveyPatch"] | components["schemas"]["PartnerPatch"];
         /** @enum {string} */
         AttrsScope: "client" | "staff" | "owner" | "public";
         AttrsPatch: {
@@ -2998,8 +3582,21 @@ export interface components {
         EmailInput: {
             email: components["schemas"]["Email"];
         };
-        /** @enum {string} */
-        Locale: "ru" | "en";
+        /**
+         * @description A language of the apps and of the texts the server writes
+         *     (docs/protocol.md «Языки»): `ru` Russian, `en` English, `kk` Kazakh
+         *     (Cyrillic script), `uz` Uzbek (Latin script), `de` German. Any other
+         *     value in a body → `VALIDATION_FAILED`. Owner-written texts
+         *     (broadcasts, offers, surveys, names) are never translated.
+         * @enum {string}
+         */
+        Locale: "ru" | "en" | "kk" | "uz" | "de";
+        /**
+         * @description `locale` is the language of the sign-up email and the new Owner's
+         *     `StaffMember.locale`; absent → `ru`. When the address already
+         *     belongs to a staff member, the sign-in email goes in that staff
+         *     member's locale instead.
+         */
         SignUpInput: {
             email: components["schemas"]["Email"];
             businessName: string;
@@ -3227,6 +3824,18 @@ export interface components {
                 status: "pending";
             };
             birthday?: components["schemas"]["GuestBirthday"];
+            survey?: components["schemas"]["GuestSurvey"];
+            /**
+             * @description Present while a Survey reward of this Customer is pending: the
+             *     next staff accrual in `programId` adds `amount` to `counter`.
+             */
+            surveyReward?: components["schemas"]["SurveyReward"];
+            /**
+             * @description Offers of the partners of this business, in the order the
+             *     Partnerships started; on every plan. Absent or empty when no
+             *     partner has an offer. The guest may hide the block on the device.
+             */
+            partnerOffers?: components["schemas"]["GuestPartnerOffer"][];
         };
         GuestCards: {
             cards: components["schemas"]["GuestCard"][];
@@ -3289,6 +3898,8 @@ export interface components {
             imageUrl?: string;
             businessId?: components["schemas"]["Id"];
             redemptionId?: components["schemas"]["Id"];
+            /** @description Only in a `broadcast` that invites to a Survey; the app opens the card with that survey. */
+            surveyId?: components["schemas"]["Id"];
             /** @description One-time token for `POST /guest/redemptions/{redemptionId}/confirm`; only in `redemption.confirm`. */
             confirmToken?: string;
         };
@@ -3500,6 +4111,18 @@ export interface components {
     parameters: {
         /** @description Client-generated key (8–128 chars); retries reuse it. */
         IdempotencyKey: string;
+        /**
+         * @description Language of the email this request sends (docs/protocol.md
+         *     «Языки»); the SDK sends the app's locale on every request. The
+         *     server takes the supported tag with the highest q-value (list order
+         *     breaks ties; `q=0` and `*` are skipped). A tag matches by its first
+         *     subtag, case-insensitively: `uz`, `uz-Latn`, `uz-UZ`, `uz-Latn-UZ` →
+         *     `uz`; `kk-KZ` → `kk`; `de-AT` → `de`; `en-GB` → `en`. No supported
+         *     tag, a malformed header or no header → `ru`. The header never makes
+         *     the request fail.
+         * @example uz-Latn-UZ, ru;q=0.8
+         */
+        AcceptLanguage: string;
         /** @description Social provider, one of `Meta.socialProviders`. */
         SocialProvider: components["schemas"]["SocialProviderId"];
         /**
@@ -3518,6 +4141,8 @@ export interface components {
         Limit: number;
         BusinessId: components["schemas"]["Id"];
         CustomerId: components["schemas"]["Id"];
+        SurveyId: components["schemas"]["Id"];
+        PartnerId: components["schemas"]["Id"];
         RedemptionId: components["schemas"]["Id"];
         Token: string;
         /** @description Resume after this event id. */
@@ -3848,7 +4473,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of entities, oldest first (`feedback` newest first). */
+            /** @description One page of entities, oldest first (`feedback`, `survey` and `survey-response` newest first). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4910,6 +5535,90 @@ export interface operations {
             501: components["responses"]["NotImplemented"];
         };
     };
+    createPartnerInvite: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Partner invite. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerInvite"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    acceptPartnerInvite: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerInviteAcceptInput"];
+            };
+        };
+        responses: {
+            /** @description The new Partnership, seen from the caller's business. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Partner"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["QuotaExceeded"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getPartnerInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: components["parameters"]["Token"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The inviting business and the end of the invite. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerInvitePreview"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
     listGuestCards: {
         parameters: {
             query?: never;
@@ -5298,6 +6007,40 @@ export interface operations {
             501: components["responses"]["NotImplemented"];
         };
     };
+    joinPartner: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                partnerId: components["parameters"]["PartnerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerJoinInput"];
+            };
+        };
+        responses: {
+            /** @description The partner business and the cards of the guest. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerJoined"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
     createFeedback: {
         parameters: {
             query?: never;
@@ -5329,6 +6072,41 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["LimitExceeded"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    createSurveyResponse: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                customerId: components["parameters"]["CustomerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurveyResponseInput"];
+            };
+        };
+        responses: {
+            /** @description Answer accepted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyResponseCreated"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenOrNotInPlan"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
             501: components["responses"]["NotImplemented"];
         };
     };
@@ -5528,6 +6306,18 @@ export interface operations {
             header?: {
                 /** @description Client-generated key (8–128 chars); retries reuse it. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description Language of the email this request sends (docs/protocol.md
+                 *     «Языки»); the SDK sends the app's locale on every request. The
+                 *     server takes the supported tag with the highest q-value (list order
+                 *     breaks ties; `q=0` and `*` are skipped). A tag matches by its first
+                 *     subtag, case-insensitively: `uz`, `uz-Latn`, `uz-UZ`, `uz-Latn-UZ` →
+                 *     `uz`; `kk-KZ` → `kk`; `de-AT` → `de`; `en-GB` → `en`. No supported
+                 *     tag, a malformed header or no header → `ru`. The header never makes
+                 *     the request fail.
+                 * @example uz-Latn-UZ, ru;q=0.8
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
             };
             path?: never;
             cookie?: never;
@@ -5695,6 +6485,32 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthenticated"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getSurveyResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                surveyId: components["parameters"]["SurveyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Results. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyResults"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             501: components["responses"]["NotImplemented"];
         };
     };

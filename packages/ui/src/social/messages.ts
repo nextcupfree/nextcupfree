@@ -17,6 +17,27 @@ export const socialMessages = defineMessages({
     "provider.google": "Google",
     "provider.apple": "Apple",
   },
+  kk: {
+    "provider.telegram": "Telegram",
+    "provider.yandex": "Яндекс ID",
+    "provider.vk": "VK ID",
+    "provider.google": "Google",
+    "provider.apple": "Apple",
+  },
+  uz: {
+    "provider.telegram": "Telegram",
+    "provider.yandex": "Yandex ID",
+    "provider.vk": "VK ID",
+    "provider.google": "Google",
+    "provider.apple": "Apple",
+  },
+  de: {
+    "provider.telegram": "Telegram",
+    "provider.yandex": "Yandex ID",
+    "provider.vk": "VK ID",
+    "provider.google": "Google",
+    "provider.apple": "Apple",
+  },
 });
 
 /** The provider's name as people know it, for texts like «Кабинет привязан: Яндекс ID». */

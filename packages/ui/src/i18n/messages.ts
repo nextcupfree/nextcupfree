@@ -13,18 +13,17 @@ export type Messages = Readonly<Record<string, Message>>;
 /** Messages of one module in every UI language. */
 export type MessageBundle<M extends Messages> = {
   readonly ru: M;
-  readonly en: { readonly [K in keyof M]: Message };
-};
+} & { readonly [L in Exclude<Locale, "ru">]: { readonly [K in keyof M]: Message } };
 
 /**
  * Declares the messages of one module. The Russian set defines the keys;
- * the English set must have exactly the same keys (a missing or extra key
- * is a type error).
+ * every other language must have exactly the same keys (a missing language,
+ * a missing key or an extra key is a type error). `checkBundles` checks
+ * the placeholders.
  */
-export function defineMessages<M extends Messages>(bundle: {
-  ru: M;
-  en: NoInfer<{ [K in keyof M]: Message }>;
-}): MessageBundle<M> {
+export function defineMessages<M extends Messages>(
+  bundle: { ru: M } & { [L in Exclude<Locale, "ru">]: NoInfer<{ [K in keyof M]: Message }> },
+): MessageBundle<M> {
   return bundle;
 }
 
@@ -82,7 +81,9 @@ export function translate<M extends Messages>(
   key: keyof M & string,
   params?: MessageParams,
 ): string {
-  const message: Message | undefined = bundle[locale][key];
+  // A bundle from plain JS may lack a language; English is the fallback, as for LocalizedText.
+  const messages: Readonly<Record<string, Message>> | undefined = bundle[locale] ?? bundle.en;
+  const message: Message | undefined = messages[key];
   if (message === undefined) {
     if (import.meta.env.DEV) console.warn("[ui/i18n] missing message", { key, locale });
     return key;

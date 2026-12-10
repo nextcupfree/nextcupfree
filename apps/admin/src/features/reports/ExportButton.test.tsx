@@ -1,3 +1,4 @@
+import type { Locale } from "@nextcupfree/ui";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +25,7 @@ function server(count = 2, extra: Record<string, Handler> = {}) {
   });
 }
 
-function renderButton(s = server(), { session = paid, locale = "en" as "en" | "ru" } = {}) {
+function renderButton(s = server(), { session = paid, locale = "en" as Locale } = {}) {
   return renderWithProviders(<ExportButton dataset="scans" filters={filters} timeZone="Europe/Moscow" />, { server: s, session, locale });
 }
 
@@ -68,6 +69,21 @@ describe("ExportButton", () => {
     await userEvent.click(screen.getByRole("button", { name: "Выгрузить строки (CSV)" }));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(s.find("POST /export")[0]?.body).toMatchObject({ delimiter: ";" });
+  });
+
+  // Spreadsheets split columns on "," only in English locales; elsewhere the comma is the decimal separator.
+  it.each([
+    ["en", ","],
+    ["ru", ";"],
+    ["kk", ";"],
+    ["uz", ";"],
+    ["de", ";"],
+  ] as const)("uses the delimiter of %s spreadsheets: %s", async (locale, delimiter) => {
+    const s = server();
+    renderButton(s, { locale });
+    await userEvent.click(screen.getByRole("button", { name: /CSV/ }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(s.find("POST /export")[0]?.body).toMatchObject({ delimiter });
   });
 
   it("writes the BOM once", async () => {

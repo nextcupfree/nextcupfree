@@ -7,6 +7,8 @@ import { birthdayFeature, brandingFeature, effectivePlan, happyHoursFeature, has
 import { tierOf, tierValue } from "../models/tiers.ts";
 import { customerBirthdayBonus, guestBirthday } from "./birthday.ts";
 import { timeZoneOf } from "./broadcasts.ts";
+import { guestSurvey, pendingSurveyReward } from "./surveys.ts";
+import { guestPartnerOffers } from "./partners.ts";
 import type {
   Attrs,
   BroadcastRec,
@@ -225,7 +227,11 @@ export function staffMember(s: StaffRec, viewer: Viewer, self: boolean): S["Staf
   return withAttrs(
     optional(
       { id: s.id, role: s.role, displayName: s.displayName, createdAt: iso(s.createdAt) },
-      { locationIds: s.locationIds && [...s.locationIds], email: viewer === "owner" || self ? s.email : undefined },
+      {
+        locationIds: s.locationIds && [...s.locationIds],
+        email: viewer === "owner" || self ? s.email : undefined,
+        locale: viewer === "owner" || self ? s.locale : undefined,
+      },
     ),
     s.attrs,
     viewer,
@@ -299,7 +305,7 @@ export function broadcast(b: BroadcastRec, viewer: Viewer): S["Broadcast"] {
   return withAttrs(
     optional(
       { id: b.id, title: b.title, body: b.body, segmentId: b.segmentId, status: b.status, createdAt: iso(b.createdAt) },
-      { imageUrl: b.imageUrl, url: b.url, scheduledAt: b.scheduledAt, recipients: b.recipients, delivered: b.delivered },
+      { imageUrl: b.imageUrl, url: b.url, surveyId: b.surveyId, scheduledAt: b.scheduledAt, recipients: b.recipients, delivered: b.delivered },
     ),
     b.attrs,
     viewer,
@@ -340,6 +346,12 @@ export function card(app: App, c: CustomerRec): S["GuestCard"] {
   const birthday = guestBirthday(c);
   if (birthday) out.birthday = birthday;
   if (pendingReferralOf(app, c.id)) out.referral = { status: "pending" };
+  const survey = guestSurvey(app, b, c);
+  if (survey) out.survey = survey;
+  const surveyReward = pendingSurveyReward(app, c);
+  if (surveyReward) out.surveyReward = surveyReward;
+  const partnerOffers = guestPartnerOffers(app, c);
+  if (partnerOffers.length > 0) out.partnerOffers = partnerOffers;
   return out;
 }
 

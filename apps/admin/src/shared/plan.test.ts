@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { business } from "../test-utils.tsx";
-import { broadcastScheduled, broadcastSegments, broadcastsFeature, formatPrice, hasFeature, offerPeriod, paidDaysLeft, remindersFeature, trialDaysLeft } from "./plan.ts";
+import { broadcastScheduled, broadcastSegments, broadcastsFeature, formatPrice, hasFeature, offerPeriod, paidDaysLeft, remindersFeature, surveysFeature, trialDaysLeft } from "./plan.ts";
 
 describe("hasFeature", () => {
   it("is false on the free plan", () => {
@@ -17,6 +17,7 @@ describe("hasFeature", () => {
   it("names the paid Broadcasts and Reminders", () => {
     expect(broadcastsFeature).toBe("broadcasts");
     expect(remindersFeature).toBe("reminders");
+    expect(surveysFeature).toBe("surveys");
   });
 });
 
@@ -55,9 +56,20 @@ describe("paidDaysLeft", () => {
 });
 
 describe("formatPrice", () => {
+  const plain = (s: string) => s.replace(/\s/g, " ");
+
   it("shows whole rubles from kopecks", () => {
-    expect(formatPrice({ amount: 99000, currency: "RUB" }).replace(/\s/g, " ")).toBe("990 ₽");
-    expect(formatPrice({ amount: 990000, currency: "RUB" }).replace(/\s/g, " ")).toBe("9 900 ₽");
+    expect(plain(formatPrice({ amount: 99000, currency: "RUB" }, "ru"))).toBe("990 ₽");
+    expect(plain(formatPrice({ amount: 990000, currency: "RUB" }, "ru"))).toBe("9 900 ₽");
+  });
+
+  it.each([
+    ["en", "9,900 ₽"],
+    ["kk", "9 900 ₽"],
+    ["uz", "9 900 ₽"],
+    ["de", "9.900 ₽"],
+  ] as const)("formats the price for %s: %s", (locale, text) => {
+    expect(plain(formatPrice({ amount: 990000, currency: "RUB" }, locale))).toBe(text);
   });
 });
 

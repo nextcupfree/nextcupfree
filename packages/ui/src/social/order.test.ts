@@ -26,4 +26,14 @@ describe("orderProviders", () => {
     expect(orderProviders(all, "en")).toEqual(["google", "apple", "telegram", "yandex", "vk"]);
     expect(orderProviders(["apple", "vk"], "en")).toEqual(["apple", "vk"]);
   });
+
+  it.each([
+    ["ru", ["yandex", "vk", "telegram", "google", "apple"]],
+    ["kk", ["yandex", "vk", "telegram", "google", "apple"]],
+    ["uz", ["yandex", "vk", "telegram", "google", "apple"]],
+    ["en", ["google", "apple", "telegram", "yandex", "vk"]],
+    ["de", ["google", "apple", "telegram", "yandex", "vk"]],
+  ] as const)("orders every provider for %s", (locale, expected) => {
+    expect(orderProviders(["telegram", "yandex", "vk", "google", "apple"], locale)).toEqual(expected);
+  });
 });

@@ -1,4 +1,4 @@
-import { Button, Notice, Stack, useT } from "@nextcupfree/ui";
+import { Button, Notice, Stack, useLocale, useT } from "@nextcupfree/ui";
 import { useState } from "react";
 import { useMeta } from "../../app/meta-context.tsx";
 import { useSdk } from "../../app/sdk-context.tsx";
@@ -28,6 +28,7 @@ function operatorPlan(business: Business): boolean {
 /** Plan offers (`/meta.planOffers`) as payment buttons; the payment itself happens on the provider's page. */
 export function PaymentSection({ business }: { business: Business }) {
   const t = useT(planMessages);
+  const { locale } = useLocale();
   const sdk = useSdk();
   const { meta } = useMeta();
   const keys = useIdempotencyKeys();
@@ -71,7 +72,7 @@ export function PaymentSection({ business }: { business: Business }) {
         <Stack direction="row" gap={2} wrap>
           {offers.map((offer) => (
             <Button key={offer.id} loading={busy === offer.id} disabled={busy !== null && busy !== offer.id} onClick={() => void pay(offer)}>
-              {t(label, { period: periodName(offer, t), price: formatPrice(offer.price) })}
+              {t(label, { period: periodName(offer, t), price: formatPrice(offer.price, locale) })}
             </Button>
           ))}
         </Stack>

@@ -1,6 +1,7 @@
 // Report definitions of the Statistics page: one JSON file per report next to package.json.
 import type { ReportDefinition } from "./types.ts";
 
+export { textFor, type TextLocale } from "./localized.ts";
 export type { LocalizedText, ReportDefinition, ReportView } from "./types.ts";
 
 const files = import.meta.glob<ReportDefinition>(["../*.json", "!../package.json", "!../tsconfig.json"], { eager: true, import: "default" });
