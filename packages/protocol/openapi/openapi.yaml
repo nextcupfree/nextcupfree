@@ -4275,8 +4275,8 @@ components:
           type: object
           maxProperties: 20
           description: |
-            Every other parameter of the app callback URL (query, and for
-            Telegram `tgAuthResult` from the fragment), as strings.
+            Every other query parameter of the app callback URL (the
+            provider's code and the like), as strings.
           additionalProperties:
             type: string
             maxLength: 4096

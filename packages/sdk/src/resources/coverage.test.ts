@@ -80,8 +80,8 @@ const rows: Row[] = [
     method: "POST", path: "/guest/recovery/social/telegram/start", body: { returnTo: "/c/biz_1" },
   },
   {
-    operationId: "guestSocialComplete", call: (c) => c.guest.recovery.social.complete({ state: "s".repeat(43), params: { tgAuthResult: "e30" } }),
-    method: "POST", path: "/guest/recovery/social/complete", body: { state: "s".repeat(43), params: { tgAuthResult: "e30" } },
+    operationId: "guestSocialComplete", call: (c) => c.guest.recovery.social.complete({ state: "s".repeat(43), params: { code: "c2" } }),
+    method: "POST", path: "/guest/recovery/social/complete", body: { state: "s".repeat(43), params: { code: "c2" } },
   },
   {
     operationId: "guestSocialUnlink", call: (c) => c.guest.recovery.social.unlink("telegram"),

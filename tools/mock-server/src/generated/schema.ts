@@ -2584,8 +2584,8 @@ export interface components {
             /** @description The `state` parameter of the app callback URL. */
             state: string;
             /**
-             * @description Every other parameter of the app callback URL (query, and for
-             *     Telegram `tgAuthResult` from the fragment), as strings.
+             * @description Every other query parameter of the app callback URL (the
+             *     provider's code and the like), as strings.
              */
             params: {
                 [key: string]: string;
