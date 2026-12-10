@@ -14,5 +14,6 @@ describe("tapUrl", () => {
   it("opens the card of the business for a broadcast without a link, like the service worker", () => {
     expect(tapUrl("http://localhost:5173", { kind: "broadcast", businessId: "biz_1" })).toBe("http://localhost:5173/cards/biz_1");
     expect(tapUrl("http://localhost:5173", { kind: "broadcast", businessId: "biz_1", url: "/privacy" })).toBe("http://localhost:5173/privacy");
+    expect(tapUrl("http://localhost:5173", { kind: "broadcast", businessId: "biz_1", surveyId: "srv_1", url: "/privacy" })).toBe("http://localhost:5173/cards/biz_1?survey=srv_1");
   });
 });

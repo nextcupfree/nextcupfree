@@ -10,9 +10,13 @@ const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 
 /**
  * Link a notification tap would open: the payload URL with the confirmation token for the guest app;
- * a broadcast without a link opens the card of its business (as the guest app's service worker does).
+ * a broadcast without a link opens the card of its business, a Survey invitation the card with the survey (as the guest
+ * app's service worker does).
  */
-export function tapUrl(guestAppUrl: string, payload: { kind?: string; url?: string; confirmToken?: string; businessId?: string }): string {
+export function tapUrl(guestAppUrl: string, payload: { kind?: string; url?: string; confirmToken?: string; businessId?: string; surveyId?: string }): string {
+  if (payload.kind === "broadcast" && payload.businessId && payload.surveyId) {
+    return `${guestAppUrl}/cards/${encodeURIComponent(payload.businessId)}?survey=${encodeURIComponent(payload.surveyId)}`;
+  }
   // A Broadcast without a link and a Reminder open the card of their business, like the service worker.
   const toCard = payload.kind === "broadcast" || payload.kind?.startsWith("reminder.") === true;
   const fallback = toCard && payload.businessId ? `/cards/${encodeURIComponent(payload.businessId)}` : "/";
