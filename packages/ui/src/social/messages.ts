@@ -7,11 +7,15 @@ export const socialMessages = defineMessages({
     "provider.telegram": "Telegram",
     "provider.yandex": "Яндекс ID",
     "provider.vk": "VK ID",
+    "provider.google": "Google",
+    "provider.apple": "Apple",
   },
   en: {
     "provider.telegram": "Telegram",
     "provider.yandex": "Yandex ID",
     "provider.vk": "VK ID",
+    "provider.google": "Google",
+    "provider.apple": "Apple",
   },
 });
 

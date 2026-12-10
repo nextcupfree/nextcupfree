@@ -27,6 +27,39 @@ describe("sign-in through a provider", () => {
   });
 });
 
+const five = { ...meta, socialProviders: ["telegram", "yandex", "vk", "google", "apple"] };
+
+describe("Google and Apple", () => {
+  it("come first in English and last in Russian", async () => {
+    const server = fakeServer({ "GET /meta": () => ({ body: five }) });
+    const view = renderApp({ route: "/sign-in", server });
+    const group = await screen.findByRole("group", { name: "Sign in with" });
+    expect([...group.querySelectorAll(".ncf-social__name")].map((n) => n.textContent)).toEqual(["Google", "Apple", "Telegram", "Yandex ID", "VK ID"]);
+    view.unmount();
+    renderApp({ route: "/sign-in", server, locale: "ru" });
+    const ru = await screen.findByRole("group", { name: "Войти через" });
+    expect([...ru.querySelectorAll(".ncf-social__name")].map((n) => n.textContent)).toEqual(["Яндекс ID", "VK ID", "Telegram", "Google", "Apple"]);
+  });
+
+  it("sign up without a typed email", async () => {
+    const server = fakeServer({
+      "GET /meta": () => ({ body: five }),
+      "POST /auth/social/apple/start": started("https://appleid.apple.com/auth/authorize?a"),
+      "POST /auth/social/google/start": started("https://accounts.google.com/o/oauth2/v2/auth?g"),
+    });
+    // The page stays busy after leaving for the provider, so each one gets its own.
+    for (const [provider, name] of [["apple", "Apple"], ["google", "Google"]] as const) {
+      const view = renderApp({ route: "/sign-up", server, session: null });
+      await userEvent.type(await screen.findByLabelText("Business name"), "Кофейня B");
+      await userEvent.click(screen.getByRole("button", { name }));
+      await waitFor(() => expect(server.find(`POST /auth/social/${provider}/start`)).toHaveLength(1));
+      expect(server.find(`POST /auth/social/${provider}/start`)[0]?.body).toEqual({ intent: "signUp", businessName: "Кофейня B", locale: "en" });
+      view.unmount();
+    }
+    expect(vi.mocked(leaveTo).mock.calls).toEqual([["https://appleid.apple.com/auth/authorize?a"], ["https://accounts.google.com/o/oauth2/v2/auth?g"]]);
+  });
+});
+
 describe("sign-up through a provider", () => {
   it("needs the Business name", async () => {
     const server = fakeServer({ "GET /meta": () => ({ body: providers }) });

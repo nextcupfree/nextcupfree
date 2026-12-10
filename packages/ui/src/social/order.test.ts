@@ -17,6 +17,13 @@ describe("orderProviders", () => {
   });
 
   it("drops providers the app does not know and duplicates", () => {
-    expect(orderProviders(["google", "vk", "vk"], "ru")).toEqual(["vk"]);
+    expect(orderProviders(["myspace", "vk", "vk"], "ru")).toEqual(["vk"]);
+  });
+
+  it("puts Google and Apple last in Russian and first in English", () => {
+    const all = ["telegram", "yandex", "vk", "google", "apple"];
+    expect(orderProviders(all, "ru")).toEqual(["yandex", "vk", "telegram", "google", "apple"]);
+    expect(orderProviders(all, "en")).toEqual(["google", "apple", "telegram", "yandex", "vk"]);
+    expect(orderProviders(["apple", "vk"], "en")).toEqual(["apple", "vk"]);
   });
 });

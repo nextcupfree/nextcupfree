@@ -1,14 +1,15 @@
 import type { Locale } from "../i18n/locale.ts";
 
 /** Social providers the apps know how to show. */
-export const socialProviders = ["telegram", "yandex", "vk"] as const;
+export const socialProviders = ["telegram", "yandex", "vk", "google", "apple"] as const;
 
 export type SocialProvider = (typeof socialProviders)[number];
 
 const orderByLocale: Record<Locale, readonly SocialProvider[]> = {
-  // Russian speakers mostly have Yandex ID and VK ID; elsewhere Telegram is more common.
-  ru: ["yandex", "vk", "telegram"],
-  en: ["telegram", "yandex", "vk"],
+  // Russian speakers mostly have Yandex ID and VK ID; elsewhere Google and Apple
+  // accounts are the common ones, then Telegram.
+  ru: ["yandex", "vk", "telegram", "google", "apple"],
+  en: ["google", "apple", "telegram", "yandex", "vk"],
 };
 
 export function isSocialProvider(value: string): value is SocialProvider {
