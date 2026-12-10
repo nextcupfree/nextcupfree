@@ -7,7 +7,10 @@ import { logger } from "../platform/log.ts";
 import type { S } from "../store/store.ts";
 import { customerFor, programFor, registerFor, type StaffCaller } from "./access.ts";
 import { applyOperation, balanceOf, publishToGuest, publishToRegisters } from "./customers.ts";
+import type { Bonus } from "./bonuses.ts";
 import { expireBalanceIfDue } from "./expiry.ts";
+import { settleOnAccrual } from "./referrals.ts";
+import { tierBonusOf } from "./tiers.ts";
 import { operation, staffCustomer, guestCustomer } from "./views.ts";
 
 const log = logger("accrual");
@@ -51,8 +54,19 @@ export function accrue(app: App, caller: StaffCaller, input: S["AccrualCreateInp
     ...(register ? { registerId: register.id } : {}),
     ...(input.receiptAmount !== undefined ? { receiptAmount: input.receiptAmount } : {}),
   });
-  const result = { operation: operation(applied.op), balance: applied.balance };
-  if (register) publishToRegisters(app, [register.id], "accrual.created", { ...result, customer: staffCustomer(app, customer) });
-  publishToGuest(app, customer.guestId, "accrual.created", { ...result, customer: guestCustomer(app, customer) });
+  // Server bonuses (ADR-0012): the Tier bonus of this accrual, then a pending referral of this Customer.
+  const bonuses: Bonus[] = [];
+  const tier = tierBonusOf(app, caller.business, program, customer, applied.op);
+  if (tier) bonuses.push(tier);
+  bonuses.push(...settleOnAccrual(app, caller.business, program, customer));
+
+  const result: S["AccrualResult"] = { operation: operation(applied.op), balance: balanceOf(customer, program.id, input.counter) };
+  if (bonuses.length > 0) result.bonuses = bonuses.map((b) => operation(b.op));
+  // Each Operation emits its own event with the balance it left; the register hears only this Customer.
+  for (const { op, balance, customer: c } of [{ ...applied, customer }, ...bonuses]) {
+    const event = { operation: operation(op), balance };
+    if (register && c.id === customer.id) publishToRegisters(app, [register.id], "accrual.created", { ...event, customer: staffCustomer(app, c) });
+    publishToGuest(app, c.guestId, "accrual.created", { ...event, customer: guestCustomer(app, c) });
+  }
   return result;
 }

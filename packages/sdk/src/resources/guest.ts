@@ -39,6 +39,15 @@ export function guest(ctx: Context) {
     /** JSON Merge Patch of the `client` attrs scope of one Customer. */
     patchAttrs: (customerId: string, input: Body<"patchGuestCustomerAttrs">): Promise<Ok<"patchGuestCustomerAttrs">> =>
       t.request("PATCH", `/guest/customers/${enc(customerId)}/attrs`, { body: input }),
+    /** Stable Referral link of one Customer (`<guest app>/invite?code=<code>`); needs the plan feature `referrals`. */
+    referralLink: (customerId: string): Promise<Ok<"createReferralLink">> =>
+      t.request("POST", `/guest/customers/${enc(customerId)}/referral-link`),
+    /** Accept a Referral link: creates the guest's card in its business; reuse the key to retry. */
+    acceptReferral: (input: Body<"acceptReferral">, o: CommandOptions = {}): Promise<Ok<"acceptReferral">> =>
+      t.request("POST", "/guest/referrals/accept", { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
+    /** Private Feedback to the Owner (rating 1–5, optional text); one per Customer in 24 hours. */
+    sendFeedback: (customerId: string, input: Body<"createFeedback">, o: CommandOptions = {}): Promise<Ok<"createFeedback">> =>
+      t.request("POST", `/guest/customers/${enc(customerId)}/feedback`, { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
     /** Delete the guest and every Customer, consent and subscription. */
     deleteData: (): Promise<void> => t.request("DELETE", "/guest"),
 

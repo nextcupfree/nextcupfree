@@ -60,6 +60,15 @@ const rows: Row[] = [
     operationId: "patchGuestCustomerAttrs", call: (c) => c.guest.patchAttrs("cus_1", { patch: { nickname: "Аня" } }),
     method: "PATCH", path: "/guest/customers/cus_1/attrs", body: { patch: { nickname: "Аня" } },
   },
+  { operationId: "createReferralLink", call: (c) => c.guest.referralLink("cus_1"), method: "POST", path: "/guest/customers/cus_1/referral-link" },
+  {
+    operationId: "acceptReferral", call: (c) => c.guest.acceptReferral({ code: "ABCD2345EFGH" }),
+    method: "POST", path: "/guest/referrals/accept", body: { code: "ABCD2345EFGH" },
+  },
+  {
+    operationId: "createFeedback", call: (c) => c.guest.sendFeedback("cus_1", { rating: 4, text: "Вкусно" }),
+    method: "POST", path: "/guest/customers/cus_1/feedback", body: { rating: 4, text: "Вкусно" }, response: () => json(201, { id: "fbk_1", createdAt: "2026-12-10T10:00:00Z" }),
+  },
   { operationId: "getGuestRecovery", call: (c) => c.guest.recovery.get(), method: "GET", path: "/guest/recovery" },
   { operationId: "guestPasskeyRegisterOptions", call: (c) => c.guest.recovery.passkeyRegisterOptions(), method: "POST", path: "/guest/recovery/passkey/register/options" },
   {

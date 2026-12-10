@@ -3641,7 +3641,7 @@ components:
           $ref: "#/components/schemas/Operation"
         balance:
           type: integer
-          description: New value of the counter.
+          description: New value of the counter, bonuses on it included.
         bonuses:
           type: array
           description: Tier and referral bonuses written with this accrual (also the referrer's); absent or empty when none.

@@ -83,6 +83,34 @@ export function pointsProgram(counter: Partial<ProgramConfig["counters"][string]
   };
 }
 
+/** The program example with referrals: 2 to the referrer, 1 to the friend, at most `maxPer30Days` per referrer. */
+export function referralProgram(referral: Partial<NonNullable<ProgramConfig["referral"]>> = {}, counter: Partial<ProgramConfig["counters"][string]> = {}): ProgramConfig {
+  return { ...exampleProgram(counter), referral: { counter: "stamps", referrerBonus: 2, friendBonus: 1, maxPer30Days: 5, ...referral } };
+}
+
+/** The program example (with carry-over) and loyalty tiers by visits: silver from 2 visits (+100 %), gold from 4 (+200 %). */
+export function tiersProgram(tiers: Partial<NonNullable<ProgramConfig["tiers"]>> = {}, counter: Partial<ProgramConfig["counters"][string]> = {}): ProgramConfig {
+  return {
+    ...exampleProgram({ carryOver: true, ...counter }),
+    tiers: {
+      basis: "visits",
+      periodDays: 30,
+      levels: [
+        { id: "silver", threshold: 2, bonusPercent: 100, attrs: { public: { title: "Серебро" } } },
+        { id: "gold", threshold: 4, bonusPercent: 200, attrs: { public: { title: "Золото" } } },
+      ],
+      ...tiers,
+    },
+  };
+}
+
+/** The code of a Referral link (`<guest app>/invite?code=<code>`). */
+export function referralCode(url: string): string {
+  const code = new URL(url).searchParams.get("code");
+  if (!code) throw new Error(`no code in ${url}`);
+  return code;
+}
+
 /** A balance of a Customer as the Owner reads it. */
 export async function balanceOf(owner: Actor, customerId: string, programId: string, counter: string): Promise<number | undefined> {
   const c = (await owner.client.entities.get("customer", customerId)) as { balances: Record<string, Record<string, number>> };
