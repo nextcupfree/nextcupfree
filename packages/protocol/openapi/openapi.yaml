@@ -1752,6 +1752,11 @@ paths:
         once. A business has at most one open invite: a new one replaces the
         previous one, which then counts as unknown. The `partners.max` quota
         is not checked here but on `partnerInvite.accept`.
+        A replay with the same `Idempotency-Key` returns the same invite with
+        the same `expiresAt`; its token (and `url`) may be new, because the
+        server keeps only token hashes, and then the previous token stops
+        working. If the invite was accepted, has expired or was replaced, the
+        replay issues a new 7-day invite.
       security:
         - staffSession: []
       parameters:

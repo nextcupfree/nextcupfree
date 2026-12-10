@@ -3,10 +3,10 @@
 import { describe, expect, it } from "vitest";
 import { App } from "../app.ts";
 import { loadConfig } from "../platform/config.ts";
-import type { CustomerRec } from "../store/store.ts";
+import type { CustomerRec, S } from "../store/store.ts";
 import type { GuestCaller, StaffCaller } from "./access.ts";
 import { accrue } from "./accrual.ts";
-import { acceptInvite, createInvite, joinPartner, updatePartner } from "./partners.ts";
+import { acceptInvite, createInvite, joinPartner, previewInvite, updatePartner } from "./partners.ts";
 import { mergeGuests } from "./recovery.ts";
 import { createStaffSession, createTestBusiness } from "./test-support.ts";
 
@@ -33,11 +33,39 @@ function setup() {
     app.store.customers.set(c.id, c);
     return c;
   };
-  const partner = acceptInvite(app, ownerB, createInvite(app, ownerA).token);
+  const partner = acceptInvite(app, ownerB, inviteOf(createInvite(app, ownerA)).token);
   updatePartner(app, ownerB, partner.id, { myOffer: { text: "Пекарня", bonus: { programId: b.programId, counter: "stamps", amount: 2 } } });
   const accrueB = (customerId: string) => accrue(app, ownerB, { customerId, programId: b.programId, counter: "stamps", amount: 1 });
-  return { app, a, b, partner, guest, customer, accrueB };
+  return { app, a, b, ownerA, ownerB, partner, guest, customer, accrueB };
 }
+
+const inviteOf = (reply: { body?: unknown }) => reply.body as S["PartnerInvite"];
+
+describe("partner invite replay", () => {
+  it("keeps the invite and its expiry and rotates the token while it is open", () => {
+    const { app, ownerA, ownerB } = setup();
+    const reply = createInvite(app, ownerA);
+    const first = inviteOf(reply);
+    app.clock.setOffset(60);
+    const again = inviteOf(reply.replay!());
+    expect(again.expiresAt).toBe(first.expiresAt);
+    expect(again.token).not.toBe(first.token);
+    expect(() => previewInvite(app, ownerB, first.token)).toThrow();
+    expect(previewInvite(app, ownerB, again.token).expiresAt).toBe(first.expiresAt);
+  });
+
+  it("issues a new invite once the recorded one was replaced", () => {
+    const { app, ownerA, ownerB } = setup();
+    const reply = createInvite(app, ownerA);
+    const first = inviteOf(reply);
+    const other = inviteOf(createInvite(app, ownerA));
+    app.clock.setOffset(60);
+    const again = inviteOf(reply.replay!());
+    expect([first.token, other.token]).not.toContain(again.token);
+    expect(Date.parse(again.expiresAt)).toBeGreaterThan(Date.parse(first.expiresAt));
+    expect(() => previewInvite(app, ownerB, other.token)).toThrow();
+  });
+});
 
 describe("a recovery merge at the partner", () => {
   it("ends the pending bonus of a joined card merged into an older card, without an Operation", () => {

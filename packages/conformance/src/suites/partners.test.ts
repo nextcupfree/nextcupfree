@@ -145,6 +145,44 @@ describe("partners", () => {
       expect(await list(w.ownerA)).toHaveLength(1);
     });
 
+    it("keeps one live invite with the same expiry when a create is replayed", async (ctx) => {
+      const key = `partner-invite-${crypto.randomUUID()}`;
+      const first = await skipIfNotImplemented(ctx, () => w.ownerA.client.partners.createInvite({ idempotencyKey: key }));
+      await advance(60);
+      const replay = await w.ownerA.client.partners.createInvite({ idempotencyKey: key });
+      expect(replay.expiresAt).toBe(first.expiresAt);
+      expect(partnerInviteToken(replay.url)).toBe(replay.token);
+
+      // A server that keeps only token hashes rotates the token; the old one must stop working.
+      if (replay.token !== first.token) {
+        expect(await refusal(ctx, () => w.ownerB.client.partners.previewInvite(first.token))).toMatchObject({ code: "NOT_FOUND" });
+      }
+      expect((await w.ownerB.client.partners.previewInvite(replay.token)).expiresAt).toBe(first.expiresAt);
+      expect((await w.ownerB.client.partners.acceptInvite(replay.token)).business.id).toBe(w.a.businessId);
+    });
+
+    it("issues a new invite when a create is replayed after the invite was accepted", async (ctx) => {
+      const key = `partner-invite-${crypto.randomUUID()}`;
+      const first = await skipIfNotImplemented(ctx, () => w.ownerA.client.partners.createInvite({ idempotencyKey: key }));
+      await w.ownerB.client.partners.acceptInvite(first.token);
+      await advance(60);
+      const replay = await w.ownerA.client.partners.createInvite({ idempotencyKey: key });
+      expect(replay.token).not.toBe(first.token);
+      expect(Date.parse(replay.expiresAt)).toBeGreaterThan(Date.parse(first.expiresAt));
+      const c = await otherBusiness("Пекарня C");
+      expect((await c.owner.client.partners.acceptInvite(replay.token)).business.id).toBe(w.a.businessId);
+    });
+
+    it("issues a new invite when a create is replayed after the invite was replaced", async (ctx) => {
+      const key = `partner-invite-${crypto.randomUUID()}`;
+      const first = await skipIfNotImplemented(ctx, () => w.ownerA.client.partners.createInvite({ idempotencyKey: key }));
+      const other = await w.ownerA.client.partners.createInvite();
+      const replay = await w.ownerA.client.partners.createInvite({ idempotencyKey: key });
+      expect([first.token, other.token]).not.toContain(replay.token);
+      expect(await refusal(ctx, () => w.ownerB.client.partners.previewInvite(other.token))).toMatchObject({ code: "NOT_FOUND" });
+      expect((await w.ownerB.client.partners.acceptInvite(replay.token)).business.id).toBe(w.a.businessId);
+    });
+
     it("replays an accept with the same Idempotency-Key", async (ctx) => {
       const invite = await skipIfNotImplemented(ctx, () => w.ownerA.client.partners.createInvite());
       const key = `partner-accept-${crypto.randomUUID()}`;

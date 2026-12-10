@@ -20,9 +20,10 @@ import {
 } from "../models/partner.ts";
 import { effectivePlan, quotaOf } from "../models/plan.ts";
 import { Failure, invalid, notFound } from "../platform/errors.ts";
+import type { Reply } from "../platform/http.ts";
 import { newId, newToken } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
-import type { BusinessRec, CustomerRec, OperationRec, PartnerOfferRec, PartnershipRec, ProgramRec, S } from "../store/store.ts";
+import type { BusinessRec, CustomerRec, OperationRec, PartnerInviteRec, PartnerOfferRec, PartnershipRec, ProgramRec, S } from "../store/store.ts";
 import type { GuestCaller, StaffCaller } from "./access.ts";
 import { type Bonus, writeBonus } from "./bonuses.ts";
 import { createPartnerCustomer } from "./customers.ts";
@@ -76,14 +77,36 @@ export function partnerView(app: App, p: PartnershipRec, businessId: string): S[
   return out;
 }
 
-/** `partnerInvite.create`: a new invite replaces the open one of the business. */
-export function createInvite(app: App, caller: StaffCaller): S["PartnerInvite"] {
+/** Issues a token for `rec` (only its hash is stored) and answers with the invite. */
+function inviteAnswer(app: App, rec: PartnerInviteRec): S["PartnerInvite"] {
   const token = newToken(24);
-  const expiresAt = inviteExpiresAt(app.clock.now());
-  const replaced = app.store.partnerInvites.has(caller.business.id);
-  app.store.partnerInvites.set(caller.business.id, { businessId: caller.business.id, tokenHash: hashOf(token), expiresAt });
-  log.debug("invite created", { businessId: caller.business.id, replaced });
-  return { url: `${app.config.adminAppUrl}/partners/accept?token=${token}`, token, expiresAt: iso(expiresAt) };
+  rec.tokenHash = hashOf(token);
+  return { url: `${app.config.adminAppUrl}/partners/accept?token=${token}`, token, expiresAt: iso(rec.expiresAt) };
+}
+
+/**
+ * `partnerInvite.create`: a new invite replaces the open one of the business. A replay with the same
+ * Idempotency-Key keeps the invite and its `expiresAt` and rotates the token (only hashes are kept); if the
+ * invite was accepted, has expired or was replaced, the replay issues a new invite.
+ */
+export function createInvite(app: App, caller: StaffCaller): Reply {
+  const businessId = caller.business.id;
+  const issue = (): PartnerInviteRec => {
+    const replaced = app.store.partnerInvites.has(businessId);
+    const rec: PartnerInviteRec = { businessId, tokenHash: "", expiresAt: inviteExpiresAt(app.clock.now()) };
+    app.store.partnerInvites.set(businessId, rec);
+    log.debug("invite created", { businessId, replaced });
+    return rec;
+  };
+  let rec = issue();
+  const answer = (): Reply => ({ status: 200, body: inviteAnswer(app, rec), replay });
+  const replay = (): Reply => {
+    const live = app.store.partnerInvites.get(businessId) === rec && inviteOpen(rec, app.clock.now());
+    log.debug("invite replay", { businessId, branch: live ? "rotated" : "reissued" });
+    if (!live) rec = issue();
+    return answer();
+  };
+  return answer();
 }
 
 /** The open invite of a token, if any. */
