@@ -38,6 +38,17 @@ export function PolicyUz({ operator }: { operator: OperatorDetails }) {
         bilan hech qanday bogʻlanmagan alohida karta. Muassasalar faqat hamkorlik orqali yana bir mehmon kelganini bilishadi: bu siz haqingizda maʼlumotsiz oddiy son. Takliflar blokini
         kartada yashirish va sozlamalarda qaytarish mumkin; bu faqat qurilmangizda saqlanadi.
       </p>
+      <h2 id="wallet">Wallet’dagi kartalar</h2>
+      <p>
+        Muassasa kartasini Apple Wallet yoki Google Wallet’ga faqat oʻzingiz, kartadagi tugmani bosib qoʻshishingiz mumkin. Wallet’dagi kartada muassasa nomi, balans, kassir uchun
+        karta kodi va muassasa nuqtalarining manzillari bor; unda ism, telefon va xaridlar tarixi yoʻq. Wallet orqali biz faqat karta yangilanishlarini yuboramiz, reklamasiz. Kartani
+        Wallet’ning oʻzida oʻchirish mumkin.
+      </p>
+      <p>
+        Apple Wallet kartani qurilmangizda saqlaydi. Uni yangilash uchun karta Wallet’da turgan paytda qurilmaning xizmat raqami va yangilanish manzilini saqlaymiz. Google Wallet kartani
+        Google hisobingizda saqlaydi va uni Rossiyadan tashqarida saqlaydi: Google karta mazmunini siz uni qoʻshganingizda va balans har safar oʻzgarganda oladi.
+      </p>
+      <p>Maʼlumotlaringizni oʻchirganingizda Wallet’dagi kartalar bekor qilinadi: karta kodi ishlamay qoladi, Wallet’dagi karta esa yaroqsizligini koʻrsatadi.</p>
       <h2>Biz nimani soʻramaymiz</h2>
       <p>
         Biz ismingiz, telefoningiz va tugʻilgan yilingizni soʻramaymiz va geolokatsiyadan foydalanmaymiz. Tugʻilgan kun va oy — faqat sovgʻa uchun oʻzingiz kiritsangiz. Email faqat
@@ -53,6 +64,7 @@ export function PolicyUz({ operator }: { operator: OperatorDetails }) {
         Maʼlumotlar Rossiyadagi serverlarda saqlanadi. Bildirishnomalarni brauzeringizning bildirishnoma xizmati (masalan, Apple, Google yoki Mozilla) yetkazadi: unga faqat
         bildirishnomaning shifrlangan mazmuni uzatiladi.
       </p>
+      <p>Google Wallet’dagi kartalarni Google saqlaydi, «Wallet’dagi kartalar» boʻlimiga qarang.</p>
       <h2>Qancha vaqt saqlaymiz</h2>
       <p>
         Kartalardan foydalanayotganingizcha yoki maʼlumotlar oʻchirilgunga qadar. Tugʻilgan kun — uni oʻchirmaguningizcha. Oʻchirilgandan keyin muassasalar hisobotlaridagi operatsiyalar

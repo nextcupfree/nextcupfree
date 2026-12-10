@@ -157,6 +157,20 @@ describe("PolicyPage", () => {
     expect(screen.getByText(separate)).toBeTruthy();
   });
 
+  it.each([
+    ["ru", "Карты в Wallet", /хранит её за пределами России/, /аннулируются/],
+    ["en", "Wallet cards", /stores it outside Russia/, /are voided/],
+    ["kk", "Wallet-тағы карталар", /Ресейден тыс сақтайды/, /жарамсыз болады/],
+    ["uz", "Wallet’dagi kartalar", /Rossiyadan tashqarida saqlaydi/, /bekor qilinadi/],
+    ["de", "Karten in Wallet", /außerhalb Russlands/, /werden Ihre Karten in Wallet ungültig/],
+  ] as const)("the %s policy explains Wallet cards", async (locale, heading, abroad, voided) => {
+    renderApp({ route: "/p", locale, routes: [{ path: "/p", element: <PolicyPage details={filled} /> }] });
+    const title = await screen.findByRole("heading", { name: heading });
+    expect(title.id).toBe("wallet");
+    expect(screen.getByText(abroad)).toBeTruthy();
+    expect(screen.getByText(voided)).toBeTruthy();
+  });
+
   it("scrolls to the section named in the address", async () => {
     const scrolled: string[] = [];
     const original = Element.prototype.scrollIntoView;

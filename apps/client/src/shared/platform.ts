@@ -37,6 +37,15 @@ export function isIos(env: Pick<PlatformEnv, "userAgent" | "maxTouchPoints">): b
   return /Macintosh/.test(env.userAgent) && env.maxTouchPoints > 1;
 }
 
+export function isAndroid(env: Pick<PlatformEnv, "userAgent">): boolean {
+  return /Android/.test(env.userAgent);
+}
+
+/** Devices where Apple Wallet opens a `.pkpass`: iPhone, iPad and Mac. */
+export function isAppleWalletPlatform(env: Pick<PlatformEnv, "userAgent" | "maxTouchPoints">): boolean {
+  return isIos(env) || /Macintosh/.test(env.userAgent);
+}
+
 export type PushSupport =
   /** Web Push works here. */
   | "supported"

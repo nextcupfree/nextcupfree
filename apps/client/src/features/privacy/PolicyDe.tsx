@@ -39,6 +39,17 @@ export function PolicyDe({ operator }: { operator: OperatorDetails }) {
         die mit Ihrer Karte beim ersten Betrieb in keiner Weise verbunden ist. Die Betriebe erfahren nur, dass über die Partnerschaft ein weiterer Gast gekommen ist: eine Zahl, ohne
         Daten über Sie. Sie können die Angebote auf der Karte ausblenden und in den Einstellungen wieder einblenden; diese Wahl wird nur auf Ihrem Gerät gespeichert.
       </p>
+      <h2 id="wallet">Karten in Wallet</h2>
+      <p>
+        Sie können die Karte eines Betriebs zu Apple Wallet oder Google Wallet hinzufügen — nur Sie selbst, mit der Schaltfläche auf der Karte. Die Karte in Wallet enthält den Namen
+        des Betriebs, Ihr Guthaben, den Kartencode für die Kasse und die Adressen der Standorte des Betriebs; Name, Telefonnummer und Kaufverlauf enthält sie nicht. Über Wallet senden wir
+        nur Aktualisierungen der Karte, keine Werbung. Sie können die Karte in Wallet selbst entfernen.
+      </p>
+      <p>
+        Apple Wallet speichert die Karte auf Ihrem Gerät. Um sie zu aktualisieren, speichern wir eine technische Gerätenummer und eine Aktualisierungsadresse, solange die Karte in Wallet
+        ist. Google Wallet speichert die Karte in Ihrem Google-Konto, und zwar außerhalb Russlands: Google erhält den Inhalt der Karte beim Hinzufügen und bei jeder Änderung des Guthabens.
+      </p>
+      <p>Wenn Sie Ihre Daten löschen, werden Ihre Karten in Wallet ungültig: Der Kartencode funktioniert nicht mehr, und die Karte in Wallet zeigt, dass sie nicht mehr gilt.</p>
       <h2>Wonach wir nicht fragen</h2>
       <p>
         Wir fragen nicht nach Ihrem Namen, Ihrer Telefonnummer oder Ihrem Geburtsjahr und verwenden keine Standortdaten. Tag und Monat Ihres Geburtstags nur, wenn Sie sie selbst für
@@ -54,6 +65,7 @@ export function PolicyDe({ operator }: { operator: OperatorDetails }) {
         Die Daten werden auf Servern in Russland gespeichert. Benachrichtigungen stellt der Benachrichtigungsdienst Ihres Browsers zu (zum Beispiel Apple, Google oder Mozilla); er
         erhält nur den verschlüsselten Inhalt der Benachrichtigung.
       </p>
+      <p>Karten in Google Wallet speichert Google, siehe „Karten in Wallet“.</p>
       <h2>Wie lange wir sie speichern</h2>
       <p>
         Solange Sie Ihre Karten nutzen oder bis Sie Ihre Daten löschen. Ihren Geburtstag: bis Sie ihn löschen. Nach dem Löschen bleiben die Vorgänge in den Berichten der Betriebe ohne
