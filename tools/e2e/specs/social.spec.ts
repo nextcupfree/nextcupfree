@@ -1,4 +1,4 @@
-// Social sign-in (roadmap "Sign-in through Telegram, Yandex ID and VK ID", "Google and Apple sign-in") against the mock's simulated providers.
+// Social sign-in (docs/roadmap.md, stages 7 and 8) against the mock's simulated providers.
 import { accrue, openCustomer, openRegister } from "../src/admin.ts";
 import { expect, test, testEmail } from "../src/fixtures.ts";
 import { scan, stamps } from "../src/guest.ts";
