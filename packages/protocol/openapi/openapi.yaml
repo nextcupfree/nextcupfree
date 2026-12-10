@@ -237,11 +237,23 @@ paths:
           and the referrer gets the Service notification `referral.rewarded`.
           Otherwise the referral ends without bonuses. Only the first staff
           accrual counts.
+        - Partner bonus (ADR-0015): the Customer came through a Partnership
+          (`joinPartner`) with a pending Partner bonus and this accrual is in
+          its `programId` → an Operation of kind `partner` with `amount` on
+          its `counter`, with the Staff member and register of this accrual.
+          The bonus is then given (once).
+        - First purchase of a partner guest: the first staff accrual (in any
+          program) of a Customer created by `joinPartner` counts a first
+          purchase of its Partnership (`stats.firstPurchases`), if the
+          Partnership still exists, with or without a Partner bonus.
+        - Survey reward (ADR-0014): a pending Survey reward of the Customer
+          in this program and the plan has `surveys` → an Operation of kind
+          `survey`.
         The local time of happy hours and the birthday is taken in the time zone of the register's Location;
         without a register, of the Location of the Customer's latest Scan;
         without a time zone, `Europe/Moscow`.
         Bonuses are written in this order: tier, happy hour, birthday,
-        referral. Bonuses never count toward `maxPerOperation`, `cooldownMinutes`,
+        referral, partner, survey. Bonuses never count toward `maxPerOperation`, `cooldownMinutes`,
         `maxPerDay` or the tier value. With `carryOver: false` a bonus is cut
         to the room left under the largest reward cost (no Operation when no
         room is left); a bonus never refuses the accrual. Each bonus emits its
@@ -451,22 +463,25 @@ paths:
         Staff only, own business. Read rights follow the role: Cashier sees
         registers and customers of their locations, programs, locations;
         Owner sees everything (`segment`, `broadcast`, `image`,
-        `card-import`, `plan-payment`, `feedback`, `survey` and
-        `survey-response` are Owner-only).
+        `card-import`, `plan-payment`, `feedback`, `survey`,
+        `survey-response` and `partner` are Owner-only).
         `operation`, `redemption`, `image`, `card-import` and `plan-payment`
         are read-only kinds (images are created with `POST /images`, Card
         imports with `cardImport.create`, Plan payments with
         `planPayment.create`); `feedback` is created only by a guest
         (`createFeedback`) and changed only with `{ "read": true }`;
         `survey-response` is created only by a guest
-        (`createSurveyResponse`) and never changed. Filter
+        (`createSurveyResponse`) and never changed; `partner` is the
+        Partnership seen from the caller's business, created only by
+        `partnerInvite.accept`. Filter
         fields of `card-import`: `status`, `programId`, `label` (`contains`),
         `createdAt`; of `plan-payment`: `status`, `createdAt`; of `feedback`:
         `readAt` (`exists`), `rating`, `locationId`, `customerId`,
         `createdAt`; of `survey`: `status`, `createdAt`; of
-        `survey-response`: `surveyId`, `customerId`, `createdAt`. Attrs are
-        returned only in scopes the caller may read (`survey` and
-        `survey-response` have no attrs). Pages are oldest first, except
+        `survey-response`: `surveyId`, `customerId`, `createdAt`; of
+        `partner`: `createdAt`. Attrs are returned only in scopes the caller
+        may read (`survey`, `survey-response` and `partner` have no attrs).
+        Pages are oldest first, except
         `feedback`, `survey` and `survey-response`, which are newest first.
       security:
         - staffSession: []
@@ -500,9 +515,10 @@ paths:
         plan feature `surveys`, `FEATURE_NOT_IN_PLAN` checked first) and
         custom `x-*` kinds. Business,
         staff, customers, operations, redemptions, Card imports, Plan
-        payments, Feedback and Survey responses are created by sign-up, invites, scans
-        (customers also by a Guest code lookup, a Card import claim or a
-        Referral link), commands and guest requests. Quotas (`locations.max`, `registers.max`,
+        payments, Feedback, Survey responses and Partnerships (`partner`) are
+        created by sign-up, invites, scans (customers also by a Guest code
+        lookup, a Card import claim, a Referral link or a Partner offer),
+        commands (`partnerInvite.accept` for partners) and guest requests. Quotas (`locations.max`, `registers.max`,
         `programs.max`, `attrs.maxBytes`) are checked; a registered entity
         schema validates attrs.
       security:
@@ -567,7 +583,8 @@ paths:
         Counters, operations, redemptions, confirmations and the plan are
         never changed through CRUD, only by core commands. `feedback` accepts
         only `{ "read": true }`, which sets `readAt` once (a repeat keeps the
-        first time). `survey`: see `SurveyPatch`. Attrs are changed
+        first time). `survey`: see `SurveyPatch`. `partner`: see
+        `PartnerPatch`. Attrs are changed
         with `PATCH .../attrs`.
       security:
         - staffSession: []
@@ -611,8 +628,10 @@ paths:
         status (a waiting Claim link stops working; the Operation of a claimed
         one stays), `feedback`, `survey` in `draft` or `closed` (its Survey
         responses are deleted with it; an `active` one → `VALIDATION_FAILED`,
-        `details.field: "status"`), `survey-response`. Customers are deleted
-        only by the guest (`DELETE /guest`).
+        `details.field: "status"`), `survey-response`, `partner` (ends the
+        Partnership for both businesses: both offers leave the guests' cards;
+        pending Partner bonuses stay with their Customers). Customers are
+        deleted only by the guest (`DELETE /guest`).
       security:
         - staffSession: []
       parameters:
@@ -1714,6 +1733,117 @@ paths:
           $ref: "#/components/responses/NotFound"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /commands/partnerInvite.create:
+    post:
+      tags: [commands]
+      operationId: createPartnerInvite
+      summary: Create a Partner invite link
+      description: |
+        Owner only (a Cashier gets `FORBIDDEN`), on every plan
+        (docs/protocol.md «Партнёры», ADR-0015). Returns a one-time link
+        `<admin app>/partners/accept?token=<token>` that the Owner passes to
+        the Owner of another business. The link is valid for 7 days and
+        once. A business has at most one open invite: a new one replaces the
+        previous one, which then counts as unknown. The `partners.max` quota
+        is not checked here but on `partnerInvite.accept`.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The Partner invite.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerInvite"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/partnerInvite.accept:
+    post:
+      tags: [commands]
+      operationId: acceptPartnerInvite
+      summary: Accept a Partner invite
+      description: |
+        Owner only (a Cashier gets `FORBIDDEN`). Starts a Partnership
+        between the business of the invite and the caller's business. Refusals
+        in this order: an unknown, expired, used or replaced token →
+        `VALIDATION_FAILED` (`details.field: "token"`, `details.reason:
+        "unknown"`); the invite is of the caller's own business →
+        `details.reason: "own"`; the two businesses are already partners →
+        `details.reason: "exists"`; the caller's business has reached
+        `partners.max` → `QUOTA_EXCEEDED` (`details.quota: "partners.max"`,
+        `details.limit`); the inviting business has reached its
+        `partners.max` → `QUOTA_EXCEEDED` (`details.quota: "partners.max"`,
+        `details.side: "partner"`, no `limit`). A refusal leaves the invite
+        open. The server locks both businesses in id order, so two accepts
+        at once cannot exceed a quota or pair twice.
+
+        On success the invite is used and the response is the Partnership
+        seen from the caller's business; the inviting business sees the same
+        `id` from its side. A replay with the same `Idempotency-Key` returns
+        the same body.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerInviteAcceptInput"
+      responses:
+        "200":
+          description: The new Partnership, seen from the caller's business.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Partner"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/QuotaExceeded"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /partner-invites/{token}:
+    get:
+      tags: [commands]
+      operationId: getPartnerInvite
+      summary: Preview a Partner invite
+      description: |
+        Any signed-in Owner (a Cashier gets `FORBIDDEN`), also of the
+        inviting business. Names the inviting business so the Owner sees
+        whom they partner with before `partnerInvite.accept`. An unknown,
+        expired, used or replaced token → `NOT_FOUND`. Reading the preview
+        does not use the invite.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/Token"
+      responses:
+        "200":
+          description: The inviting business and the end of the invite.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerInvitePreview"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /guest/cards:
     get:
       tags: [guest]
@@ -2158,6 +2288,61 @@ paths:
                 $ref: "#/components/schemas/ReferralAccept"
         "400":
           $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/partner-offers/{partnerId}/join:
+    post:
+      tags: [guest]
+      operationId: joinPartner
+      summary: Take a card at a partner of the business
+      description: |
+        The guest taps "Получить карту" on a Partner offer shown on the card
+        of business A (`GuestCard.partnerOffers`, docs/protocol.md
+        «Партнёры», ADR-0015). `partnerId` is the Partnership, `customerId`
+        is the guest's Customer at A. Refusals in this order: a foreign,
+        unknown or retired `customerId` → `NOT_FOUND`; an unknown or ended
+        Partnership, a Partnership that A is not a side of, or a partner (B)
+        without an offer → `VALIDATION_FAILED` (`details.field:
+        "partnerId"`, `details.reason: "unknown"`). Rate limited per IP
+        address, like `acceptReferral`.
+
+        When the guest has no Customer at B, one is created (a new Guest
+        marker, no register) with Welcome Stamps by the rule of a first scan
+        (ADR-0009), in every active program of B. When B's offer has a
+        `bonus`, the new Customer gets a pending Partner bonus (a copy of the
+        bonus, no link to the Customer at A): the first staff accrual of that
+        Customer in `bonus.programId` writes an Operation `partner`
+        (`accrualCreate`). The Partnership counts the join (`stats.joined` of
+        B's view, `sent` of A's view). When the guest already has a Customer
+        at B, nothing is created and no counter changes. Either way the
+        response names B and lists the cards of the guest. A replay with the
+        same `Idempotency-Key` returns the same body.
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/PartnerId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerJoinInput"
+      responses:
+        "200":
+          description: The partner business and the cards of the guest.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerJoined"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/RateLimited"
         "501":
@@ -3108,6 +3293,12 @@ components:
       required: true
       schema:
         $ref: "#/components/schemas/Id"
+    PartnerId:
+      name: partnerId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
     RedemptionId:
       name: redemptionId
       in: path
@@ -3263,6 +3454,9 @@ components:
                 `allowed` (units still accepted), `retryAfterSeconds` when
                 waiting helps. `RATE_LIMITED`:
                 `retryAfterSeconds`. `VALIDATION_FAILED`: `field` and, where an operation describes it, `reason`.
+                `QUOTA_EXCEEDED`: `quota`, `limit` and, where the other business
+                is over its quota (`partnerInvite.accept`), `side: "partner"`
+                without `limit`.
     Meta:
       type: object
       required: [protocol, supports]
@@ -3945,8 +4139,9 @@ components:
             (happy hour bonus) and `birthday` (birthday bonus) are written the
             same way and carry the `staffId` and `registerId` of the accrual
             (ADR-0013). `survey` (Survey reward, ADR-0014) and `partner`
-            (Partner bonus, ADR-0015) are written the same way with the next
-            staff accrual and carry its `staffId` and `registerId`.
+            (Partner bonus of a guest who came through a Partnership,
+            ADR-0015) are written the same way with the next staff accrual
+            in their program and carry its `staffId` and `registerId`.
 
         amount:
           type: integer
@@ -4089,7 +4284,7 @@ components:
           enum: [succeeded, canceled]
     EntityKind:
       type: string
-      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|card-import|plan-payment|feedback|survey|survey-response|x-[a-z][a-z0-9-]{0,31})$"
+      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|card-import|plan-payment|feedback|survey|survey-response|partner|x-[a-z][a-z0-9-]{0,31})$"
       example: location
     Trial:
       type: object
@@ -4153,7 +4348,9 @@ components:
             queued in the rolling 7 days; `broadcasts.perCustomerPerYear` counts
             Broadcast recipients only; `images.max` counts stored images;
             `cardImports.max` (hard limit on every plan) counts waiting Card
-            imports.
+            imports; `partners.max` counts the Partnerships of the business
+            (free 2, trial and paid 10; over it after a downgrade the
+            existing ones keep working, `partnerInvite.accept` is refused).
           additionalProperties:
             type: integer
           example:
@@ -4945,6 +5142,235 @@ components:
           type: boolean
         reward:
           $ref: "#/components/schemas/SurveyReward"
+    PartnerOfferBonus:
+      type: object
+      required: [programId, counter, amount]
+      additionalProperties: false
+      description: |
+        Partner bonus of an offer: units added to `counter` of `programId`
+        with the first staff accrual in that program of a guest who came
+        through the Partnership (Operation `partner`, ADR-0015). The program
+        must be an active program of the business and `counter` one of its
+        counters (`VALIDATION_FAILED`, `details.field:
+        "myOffer.bonus.programId"` or `"myOffer.bonus.counter"`). Like the
+        friend bonus (ADR-0012), `welcome + amount` of that counter must be
+        less than its cheapest reward cost (`VALIDATION_FAILED`,
+        `details.field: "myOffer.bonus.amount"`, `details.reason:
+        "tooLarge"`).
+      properties:
+        programId:
+          $ref: "#/components/schemas/Id"
+        counter:
+          type: string
+          minLength: 1
+        amount:
+          type: integer
+          minimum: 1
+          maximum: 1000
+    PartnerOffer:
+      type: object
+      required: [text]
+      additionalProperties: false
+      description: |
+        What a business offers to the guests of its partner, written by its
+        Owner (docs/protocol.md «Партнёры»). The server trims `text` and
+        `address`; control characters → `VALIDATION_FAILED`
+        (`details.field: "myOffer.text"` or `"myOffer.address"`).
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 140
+        address:
+          type: string
+          minLength: 1
+          maxLength: 120
+        bonus:
+          $ref: "#/components/schemas/PartnerOfferBonus"
+    PublicPartnerOffer:
+      type: object
+      required: [text]
+      description: |
+        The partner's offer as the other business sees it: the bonus size
+        without the partner's program id.
+      properties:
+        text:
+          type: string
+        address:
+          type: string
+        bonus:
+          type: object
+          required: [amount, counter]
+          properties:
+            amount:
+              type: integer
+            counter:
+              type: string
+    Partner:
+      type: object
+      required: [id, business, stats, sent, createdAt]
+      description: |
+        A Partnership seen from the caller's business (entity kind
+        `partner`, docs/protocol.md «Партнёры», ADR-0015). Owner only; no
+        attrs. Both businesses see the same `id`, each with its own
+        `myOffer` and the other's as `theirOffer`. Only counts cross
+        businesses: no Customer id, Guest id, event or scan of the other
+        business is ever shown.
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        business:
+          allOf:
+            - $ref: "#/components/schemas/PublicBusiness"
+          description: The partner business (the other side).
+        myOffer:
+          allOf:
+            - $ref: "#/components/schemas/PartnerOffer"
+          description: What my business offers to the partner's guests; absent when none.
+        theirOffer:
+          allOf:
+            - $ref: "#/components/schemas/PublicPartnerOffer"
+          description: What the partner offers to my guests; absent when none.
+        stats:
+          type: object
+          required: [joined, firstPurchases]
+          description: Guests who came to my business through this Partnership.
+          properties:
+            joined:
+              type: integer
+              description: Customers created at my business by `joinPartner`.
+            firstPurchases:
+              type: integer
+              description: Of them, those who made a first purchase (a first staff accrual at my business), with or without a Partner bonus.
+        sent:
+          type: integer
+          description: My guests who took a card at the partner through this Partnership (a count only).
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    PartnerPatch:
+      type: object
+      required: [myOffer]
+      additionalProperties: false
+      description: |
+        Replaces the offer of my business (a `PartnerOffer`, see its rules);
+        `null` removes it, and the partner's guests no longer see it. The
+        partner's offer, the counters and the partner business are never
+        changed through CRUD.
+      properties:
+        myOffer:
+          type: object
+          nullable: true
+          required: [text]
+          additionalProperties: false
+          description: A `PartnerOffer`; `null` removes my offer.
+          properties:
+            text:
+              type: string
+              minLength: 1
+              maxLength: 140
+            address:
+              type: string
+              minLength: 1
+              maxLength: 120
+            bonus:
+              type: object
+              nullable: true
+              required: [programId, counter, amount]
+              additionalProperties: false
+              description: A `PartnerOfferBonus`; absent or `null` means no bonus.
+              properties:
+                programId:
+                  $ref: "#/components/schemas/Id"
+                counter:
+                  type: string
+                  minLength: 1
+                amount:
+                  type: integer
+                  minimum: 1
+                  maximum: 1000
+    PartnerInvite:
+      type: object
+      required: [url, token, expiresAt]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: One-time link `<admin app>/partners/accept?token=<token>`.
+        token:
+          type: string
+        expiresAt:
+          $ref: "#/components/schemas/Timestamp"
+    PartnerInvitePreview:
+      type: object
+      required: [business, expiresAt]
+      properties:
+        business:
+          allOf:
+            - $ref: "#/components/schemas/PublicBusiness"
+          description: The inviting business.
+        expiresAt:
+          $ref: "#/components/schemas/Timestamp"
+    PartnerInviteAcceptInput:
+      type: object
+      required: [token]
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 256
+    GuestPartnerOffer:
+      type: object
+      required: [partnerId, business, text, hasCard]
+      description: |
+        An offer of a partner (B) on the guest's card of business A. Only
+        public data of B: its public profile and the offer.
+      properties:
+        partnerId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: The Partnership; pass it to `joinPartner`.
+        business:
+          allOf:
+            - $ref: "#/components/schemas/PublicBusiness"
+          description: The partner business (B).
+        text:
+          type: string
+        address:
+          type: string
+        bonus:
+          type: object
+          required: [amount, counter]
+          description: The Partner bonus with the first purchase at B; absent when the offer has none or its program is no longer active.
+          properties:
+            amount:
+              type: integer
+            counter:
+              type: string
+        hasCard:
+          type: boolean
+          description: The guest already has a Customer at B; the app opens that card instead of calling `joinPartner`.
+    PartnerJoinInput:
+      type: object
+      required: [customerId]
+      additionalProperties: false
+      properties:
+        customerId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: The guest's Customer at the business whose card shows the offer (A).
+    PartnerJoined:
+      type: object
+      required: [businessId, cards]
+      properties:
+        businessId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: The partner business (B); the app opens its card.
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuestCard"
     ReferralLink:
       type: object
       required: [url, code]
@@ -5006,6 +5432,7 @@ components:
         - $ref: "#/components/schemas/Feedback"
         - $ref: "#/components/schemas/Survey"
         - $ref: "#/components/schemas/SurveyResponse"
+        - $ref: "#/components/schemas/Partner"
         - $ref: "#/components/schemas/CustomEntity"
     EntityPage:
       type: object
@@ -5351,6 +5778,7 @@ components:
         - $ref: "#/components/schemas/BroadcastPatch"
         - $ref: "#/components/schemas/FeedbackPatch"
         - $ref: "#/components/schemas/SurveyPatch"
+        - $ref: "#/components/schemas/PartnerPatch"
     AttrsScope:
       type: string
       enum: [client, staff, owner, public]
@@ -5851,6 +6279,14 @@ components:
           description: |
             Present while a Survey reward of this Customer is pending: the
             next staff accrual in `programId` adds `amount` to `counter`.
+        partnerOffers:
+          type: array
+          description: |
+            Offers of the partners of this business, in the order the
+            Partnerships started; on every plan. Absent or empty when no
+            partner has an offer. The guest may hide the block on the device.
+          items:
+            $ref: "#/components/schemas/GuestPartnerOffer"
     GuestCards:
       type: object
       required: [cards]

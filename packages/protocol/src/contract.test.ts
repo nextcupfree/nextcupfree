@@ -59,6 +59,7 @@ const expected: Record<string, string> = {
   "POST /guest/referrals/accept": "acceptReferral",
   "POST /guest/customers/{customerId}/feedback": "createFeedback",
   "POST /guest/customers/{customerId}/survey-responses": "createSurveyResponse",
+  "POST /guest/partner-offers/{partnerId}/join": "joinPartner",
   "PUT /guest/customers/{customerId}/birthday": "setBirthday",
   "DELETE /guest/customers/{customerId}/birthday": "deleteBirthday",
   "GET /guest/recovery": "getGuestRecovery",
@@ -117,6 +118,9 @@ const expected: Record<string, string> = {
   "POST /commands/cardImport.create": "cardImportCreate",
   "POST /commands/cardImport.link": "cardImportLink",
   "POST /commands/planPayment.create": "createPlanPayment",
+  "POST /commands/partnerInvite.create": "createPartnerInvite",
+  "POST /commands/partnerInvite.accept": "acceptPartnerInvite",
+  "GET /partner-invites/{token}": "getPartnerInvite",
   // Reports
   "POST /query": "runQuery",
   "POST /export": "runExport",
@@ -371,6 +375,61 @@ describe("representative documents", () => {
     expect(Object.keys(payload["properties"] as Record<string, Schema>)).toContain("surveyId");
     const created = operations.find((o) => o.key === "POST /guest/customers/{customerId}/survey-responses");
     expect(Object.keys(created?.op.responses ?? {})).toEqual(expect.arrayContaining(["201", "400", "403", "404", "429"]));
+  });
+
+  it("validates the partner offer example of docs/protocol.md and keeps Partners for the Owner", () => {
+    const pattern = new RegExp(String(spec.components.schemas["EntityKind"]?.["pattern"]));
+    expect(pattern.test("partner")).toBe(true);
+    const list = operations.find((o) => o.key === "GET /entities/{kind}")?.op as Operation & { description?: string };
+    expect(list.description).toMatch(/`survey-response` and `partner` are Owner-only/);
+    expect(String(spec.components.schemas["Partner"]?.["description"])).toMatch(/Owner only/);
+    const create = operations.find((o) => o.key === "POST /entities/{kind}")?.op as Operation & { description?: string };
+    expect(create.description).not.toMatch(/Creatable kinds:[^.]*`partner`/);
+    const offer = componentValidator("PartnerOffer");
+    const example = jsonBlockAfter("### Пример предложения партнёра") as Record<string, unknown>;
+    expect(offer(example), JSON.stringify(offer.errors)).toBe(true);
+    expect(offer({ text: "" })).toBe(false);
+    expect(offer({ text: "x".repeat(141) })).toBe(false);
+    expect(offer({ text: "Кофе", address: "x".repeat(121) })).toBe(false);
+    expect(offer({ text: "Кофе", bonus: { programId: "prg_1", counter: "stamps", amount: 1001 } })).toBe(false);
+    const patch = componentValidator("PartnerPatch");
+    expect(patch({ myOffer: example }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ myOffer: null }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ myOffer: { text: "Кофе", bonus: null } }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({})).toBe(false);
+    expect(patch({ myOffer: { text: "Кофе" }, theirOffer: { text: "Чай" } })).toBe(false);
+    const business = { id: "biz_2", name: "Пекарня", branding: false };
+    const partner = componentValidator("Partner");
+    const row = { id: "prt_1", business, myOffer: example, theirOffer: { text: "Круассан в подарок", bonus: { amount: 2, counter: "stamps" } }, stats: { joined: 3, firstPurchases: 1 }, sent: 5, createdAt: "2026-12-10T10:00:00Z" };
+    expect(partner(row), JSON.stringify(partner.errors)).toBe(true);
+    expect(partner({ id: "prt_1", business, stats: { joined: 0, firstPurchases: 0 }, sent: 0, createdAt: "2026-12-10T10:00:00Z" }), JSON.stringify(partner.errors)).toBe(true);
+    const theirOffer = deref((spec.components.schemas["PublicPartnerOffer"]?.["properties"] as Record<string, Schema>)["bonus"] as Schema);
+    expect(Object.keys(theirOffer["properties"] as Record<string, Schema>)).not.toContain("programId");
+    const invite = componentValidator("PartnerInvite");
+    expect(invite({ url: "https://admin.nextcupfree.com/partners/accept?token=abcdefghijklmnop", token: "abcdefghijklmnop", expiresAt: "2026-12-17T10:00:00Z" }), JSON.stringify(invite.errors)).toBe(true);
+    const preview = componentValidator("PartnerInvitePreview");
+    expect(preview({ business, expiresAt: "2026-12-17T10:00:00Z" }), JSON.stringify(preview.errors)).toBe(true);
+    const accept = componentValidator("PartnerInviteAcceptInput");
+    expect(accept({ token: "abcdefghijklmnop" }), JSON.stringify(accept.errors)).toBe(true);
+    expect(accept({ token: "short" })).toBe(false);
+    const card = componentValidator("GuestCard");
+    const guestOffer = { partnerId: "prt_1", business, text: "Круассан в подарок", address: "ул. Ленина, 5", bonus: { amount: 2, counter: "stamps" }, hasCard: false };
+    expect(card({ business: { id: "biz_1", name: "Кофейня", branding: false }, customer: { id: "cus_1", marker: "🦊 47", pushReady: false, balances: {} }, programs: [], marketingConsent: false, partnerOffers: [guestOffer] }), JSON.stringify(card.errors)).toBe(true);
+    const guestBonus = deref((spec.components.schemas["GuestPartnerOffer"]?.["properties"] as Record<string, Schema>)["bonus"] as Schema);
+    expect(Object.keys(guestBonus["properties"] as Record<string, Schema>)).not.toContain("programId");
+    const join = componentValidator("PartnerJoinInput");
+    expect(join({ customerId: "cus_1" }), JSON.stringify(join.errors)).toBe(true);
+    expect(join({})).toBe(false);
+    const joined = componentValidator("PartnerJoined");
+    expect(joined({ businessId: "biz_2", cards: [] }), JSON.stringify(joined.errors)).toBe(true);
+    const joinOp = operations.find((o) => o.key === "POST /guest/partner-offers/{partnerId}/join")?.op;
+    expect(Object.keys(joinOp?.responses ?? {})).toEqual(expect.arrayContaining(["200", "400", "404", "429"]));
+    const acceptOp = operations.find((o) => o.key === "POST /commands/partnerInvite.accept")?.op;
+    expect(Object.keys(acceptOp?.responses ?? {})).toEqual(expect.arrayContaining(["400", "403", "422"]));
+    const kinds = (spec.components.schemas["Operation"]?.["properties"] as Record<string, Schema>)["kind"]?.["enum"];
+    expect(kinds).toContain("partner");
+    expect(String((spec.components.schemas["Plan"]?.["properties"] as Record<string, Schema>)["quotas"]?.["description"])).toContain("partners.max");
+    expect(protocolDoc).toContain("/partners/accept?token=<token>");
   });
 
   it("rejects unknown counter options", () => {
