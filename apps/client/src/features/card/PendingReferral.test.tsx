@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { card, cardsState, docsProgram, renderApp } from "../../test-utils.tsx";
+import { card, cardsState, customer, docsProgram, fakeServer, renderApp, sseResponse } from "../../test-utils.tsx";
 
 const referral = { counter: "stamps", referrerBonus: 2, friendBonus: 1, maxPer30Days: 5 };
 
@@ -29,5 +29,15 @@ describe("PendingReferral", () => {
       expect(screen.queryByText(/After your first purchase/)).toBeNull();
       unmount();
     }
+  });
+
+  it("goes away with the first staff accrual", async () => {
+    const server = fakeServer({
+      "GET /guest/events": () =>
+        sseResponse([{ id: "1", type: "accrual.created", data: { operation: { kind: "accrual" }, balance: 2, customer: customer({ balances: { prg_1: { stamps: 2 } } }) } }]),
+    });
+    renderApp({ route: "/cards/bus_1", server, cards: cardsState([card({ referral: { status: "pending" }, programs: [{ ...docsProgram, referral }] })]) });
+    await screen.findByRole("img", { name: /2.*6/ });
+    expect(screen.queryByText(/After your first purchase/)).toBeNull();
   });
 });

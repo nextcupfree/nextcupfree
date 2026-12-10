@@ -36,6 +36,13 @@ function withCustomer(cards: Record<string, GuestCard>, customer: Customer): Rec
   return { ...cards, [businessId]: { ...card, customer } };
 }
 
+function withoutPendingReferral(cards: Record<string, GuestCard>, customerId: string): Record<string, GuestCard> {
+  const entry = Object.entries(cards).find(([, card]) => card.customer.id === customerId && card.referral !== undefined);
+  if (!entry) return cards;
+  const [businessId, { referral: _settled, ...card }] = entry;
+  return { ...cards, [businessId]: card };
+}
+
 export function cardsReducer(state: CardsState, action: CardsAction): CardsState {
   switch (action.type) {
     case "loading":
@@ -55,7 +62,8 @@ export function cardsReducer(state: CardsState, action: CardsAction): CardsState
     case "redemption":
       return { ...state, redemptions: { ...state.redemptions, [action.redemption.customerId]: action.redemption } };
     case "accrued":
-      return { ...state, accruals: { ...state.accruals, [action.customerId]: action.at } };
+      // A staff accrual settles a pending referral of the friend (the server wrote or skipped the bonus).
+      return { ...state, cards: withoutPendingReferral(state.cards, action.customerId), accruals: { ...state.accruals, [action.customerId]: action.at } };
     case "removed":
       return { ...initialCardsState, status: "ready" };
   }
