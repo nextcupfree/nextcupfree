@@ -1,4 +1,5 @@
-import type { Context } from "./context.ts";
+import type { CommandOptions } from "./commands.ts";
+import { type Context, enc } from "./context.ts";
 import type { Body, Ok } from "./types.ts";
 
 /** Staff sign-in. Email endpoints always answer 202 so addresses cannot be probed. */
@@ -19,5 +20,16 @@ export function auth({ t }: Context) {
     logout: (): Promise<void> => t.request("POST", "/auth/logout"),
     /** Current staff member and business; UNAUTHENTICATED without a session. */
     session: (): Promise<Ok<"getSession">> => t.request("GET", "/auth/session"),
+    /** Social sign-in, sign-up and Linked accounts (providers: `meta().socialProviders`). */
+    social: {
+      /** Returns the provider page to send the browser to; sets the `ncf_social` binding cookie. */
+      start: (provider: string, input: Body<"authSocialStart">): Promise<Ok<"authSocialStart">> =>
+        t.request("POST", `/auth/social/${enc(provider)}/start`, { body: input }),
+      /** `state` and the other callback parameters of `/social/<provider>`; reuse the key to retry. */
+      complete: (input: Body<"authSocialComplete">, o: CommandOptions = {}): Promise<Ok<"authSocialComplete">> =>
+        t.request("POST", "/auth/social/complete", { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
+      list: (): Promise<Ok<"getStaffSocial">> => t.request("GET", "/auth/social"),
+      unlink: (provider: string): Promise<void> => t.request("DELETE", `/auth/social/${enc(provider)}`),
+    },
   };
 }

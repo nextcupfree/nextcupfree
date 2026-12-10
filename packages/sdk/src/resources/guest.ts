@@ -1,4 +1,5 @@
 import { type Context, enc, type EventsOptions, stream } from "./context.ts";
+import type { CommandOptions } from "./commands.ts";
 import type { Body, GuestEvent, Ok } from "./types.ts";
 
 /** Guest API: called from the guest's browser with the device cookie. */
@@ -56,6 +57,16 @@ export function guest(ctx: Context) {
         t.request("POST", "/guest/recovery/email", { body: input }),
       verifyEmail: (input: Body<"guestRecoveryEmailVerify">): Promise<Ok<"guestRecoveryEmailVerify">> =>
         t.request("POST", "/guest/recovery/email/verify", { body: input }),
+      /** «Привязать кабинет»: link a provider account or recover the cards linked to it. */
+      social: {
+        /** Returns the provider page to send the browser to; sets the `ncf_social` binding cookie. */
+        start: (provider: string, input?: Body<"guestSocialStart">): Promise<Ok<"guestSocialStart">> =>
+          t.request("POST", `/guest/recovery/social/${enc(provider)}/start`, input === undefined ? {} : { body: input }),
+        /** `state` and the other callback parameters of `/social/<provider>`; reuse the key to retry. */
+        complete: (input: Body<"guestSocialComplete">, o: CommandOptions = {}): Promise<Ok<"guestSocialComplete">> =>
+          t.request("POST", "/guest/recovery/social/complete", { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
+        unlink: (provider: string): Promise<void> => t.request("DELETE", `/guest/recovery/social/${enc(provider)}`),
+      },
     },
   };
 }

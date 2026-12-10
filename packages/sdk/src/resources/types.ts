@@ -67,6 +67,15 @@ export type CardImportInput = Schemas["CardImportInput"];
 export type CardImportClaim = Schemas["CardImportClaim"];
 export type PublicBusiness = Schemas["PublicBusiness"];
 export type Query = Schemas["Query"];
+export type SocialProviderId = Schemas["SocialProviderId"];
+export type SocialStart = Schemas["SocialStart"];
+export type SocialStaffStartInput = Schemas["SocialStaffStartInput"];
+export type GuestSocialStartInput = Schemas["GuestSocialStartInput"];
+export type SocialCompleteInput = Schemas["SocialCompleteInput"];
+export type SocialIdentity = Schemas["SocialIdentity"];
+export type SocialStaffResult = Schemas["SocialStaffResult"];
+export type GuestSocialResult = Schemas["GuestSocialResult"];
+export type GuestRecovery = Schemas["GuestRecovery"];
 export type QueryResult = Schemas["QueryResult"];
 
 export type ScanCreatedEvent = Schemas["ScanCreatedEvent"];

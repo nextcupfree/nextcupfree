@@ -76,6 +76,18 @@ const rows: Row[] = [
     method: "POST", path: "/guest/recovery/email", body: { email: "a@b.ru" }, response: () => empty(202),
   },
   {
+    operationId: "guestSocialStart", call: (c) => c.guest.recovery.social.start("telegram", { returnTo: "/c/biz_1" }),
+    method: "POST", path: "/guest/recovery/social/telegram/start", body: { returnTo: "/c/biz_1" },
+  },
+  {
+    operationId: "guestSocialComplete", call: (c) => c.guest.recovery.social.complete({ state: "s".repeat(43), params: { tgAuthResult: "e30" } }),
+    method: "POST", path: "/guest/recovery/social/complete", body: { state: "s".repeat(43), params: { tgAuthResult: "e30" } },
+  },
+  {
+    operationId: "guestSocialUnlink", call: (c) => c.guest.recovery.social.unlink("telegram"),
+    method: "DELETE", path: "/guest/recovery/social/telegram", response: () => empty(204),
+  },
+  {
     operationId: "guestRecoveryEmailVerify", call: (c) => c.guest.recovery.verifyEmail({ token: "e".repeat(16) }),
     method: "POST", path: "/guest/recovery/email/verify", body: { token: "e".repeat(16) },
   },
@@ -106,6 +118,16 @@ const rows: Row[] = [
   },
   { operationId: "authLogout", call: (c) => c.auth.logout(), method: "POST", path: "/auth/logout", response: () => empty(204) },
   { operationId: "getSession", call: (c) => c.auth.session(), method: "GET", path: "/auth/session" },
+  {
+    operationId: "authSocialStart", call: (c) => c.auth.social.start("yandex", { intent: "signUp", businessName: "Кофейня", email: "o@b.ru" }),
+    method: "POST", path: "/auth/social/yandex/start", body: { intent: "signUp", businessName: "Кофейня", email: "o@b.ru" },
+  },
+  {
+    operationId: "authSocialComplete", call: (c) => c.auth.social.complete({ state: "s".repeat(43), params: { code: "c1" } }),
+    method: "POST", path: "/auth/social/complete", body: { state: "s".repeat(43), params: { code: "c1" } },
+  },
+  { operationId: "getStaffSocial", call: (c) => c.auth.social.list(), method: "GET", path: "/auth/social" },
+  { operationId: "authSocialUnlink", call: (c) => c.auth.social.unlink("vk"), method: "DELETE", path: "/auth/social/vk", response: () => empty(204) },
   // Register
   { operationId: "listRegisterScans", call: (c) => c.registers.scans("reg_1", { since: "t" }), method: "GET", path: "/registers/reg_1/scans?since=t" },
   { operationId: "lookupCustomer", call: (c) => c.registers.lookup("reg_1", { guestCode: "gc" }), method: "POST", path: "/registers/reg_1/lookup", body: { guestCode: "gc" } },
@@ -177,6 +199,10 @@ const rows: Row[] = [
     method: "POST", path: "/_test/staff-sessions", body: { businessId: "biz_1", role: "owner" },
   },
   { operationId: "testSetClock", call: (c) => c.testSupport.setClock(60), method: "POST", path: "/_test/clock", body: { offsetSeconds: 60 } },
+  {
+    operationId: "testSocialAuthorize", call: (c) => c.testSupport.socialAuthorize({ state: "s".repeat(43), subject: "u1", email: "u1@b.ru" }),
+    method: "POST", path: "/_test/social/authorize", body: { state: "s".repeat(43), subject: "u1", email: "u1@b.ru" },
+  },
   {
     operationId: "testSettlePlanPayment", call: (c) => c.testSupport.settlePlanPayment("pay_1", "canceled"),
     method: "POST", path: "/_test/plan-payments/pay_1/settle", body: { result: "canceled" },

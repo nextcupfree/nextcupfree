@@ -20,6 +20,9 @@ export function testSupport({ t }: Context) {
     /** Report the payment provider outcome of a Plan payment. */
     settlePlanPayment: (id: string, result: Body<"testSettlePlanPayment">["result"]): Promise<Ok<"testSettlePlanPayment">> =>
       t.request("POST", `/_test/plan-payments/${enc(id)}/settle`, { body: { result } }),
+    /** Callback parameters the simulated provider would send for a sign-in state and a provider account. */
+    socialAuthorize: (input: Body<"testSocialAuthorize">): Promise<Ok<"testSocialAuthorize">> =>
+      t.request("POST", "/_test/social/authorize", { body: input }),
     /** Emails the server would have sent. */
     emails: (query: QueryOf<"testListEmails"> = {}): Promise<Ok<"testListEmails">> => t.request("GET", "/_test/emails", { query }),
   };
