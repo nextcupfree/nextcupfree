@@ -28,7 +28,7 @@ type Spec = {
   components: {
     schemas: Record<string, Schema>;
     responses: Record<string, { content?: Record<string, { schema?: Schema }> }>;
-    parameters: Record<string, { $ref?: string; schema?: { enum?: string[] } }>;
+    parameters: Record<string, { $ref?: string; schema?: { enum?: string[]; pattern?: string } }>;
   };
 };
 
@@ -414,7 +414,8 @@ describe("representative documents", () => {
     expect(post?.security).toEqual([]);
     expect(post?.requestBody?.content?.["application/x-www-form-urlencoded"]).toBeDefined();
     expect(deref(post?.responses?.["303"] ?? {}).headers?.["Location"]).toBeDefined();
-    expect(spec.components.parameters["SocialReturnApp"]?.schema?.enum).toEqual(["guest", "staff"]);
+    // Not an enum: another app is an unknown path (NOT_FOUND), not a validation failure.
+    expect(spec.components.parameters["SocialReturnApp"]?.schema?.enum).toBeUndefined();
     const get = operations.find((o) => o.key === "GET /social/{provider}/return/{app}")?.op;
     expect(get?.parameters?.map((p) => p.name ?? p.$ref)).toContain("code");
     const form = componentValidator("SocialReturnForm");

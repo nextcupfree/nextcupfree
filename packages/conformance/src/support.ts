@@ -456,6 +456,53 @@ export async function socialCallback(state: string, account: SocialAccount) {
   return { state, params: (await admin.client.testSupport.socialAuthorize(input)).params };
 }
 
+/** Providers that answer with a form and come back through `socialReturn` (like Sign in with Apple). */
+export const returnsByForm: ReadonlySet<string> = new Set(["apple"]);
+
+/** The answer of `socialReturn`: status, `Location` and the error body when it refused. */
+export type SocialReturned = { status: number; location: URL | null; error?: { code: string; details: Record<string, unknown> } };
+
+/**
+ * Posts (or gets) what a provider's page sends to `socialReturn`, as a cross-site browser would:
+ * the provider's Origin, no cookies, redirects not followed.
+ */
+export async function socialReturn(
+  provider: string,
+  app: string,
+  fields: Record<string, string>,
+  opts: { method?: "POST" | "GET"; origin?: string | null; body?: string } = {},
+): Promise<SocialReturned> {
+  const method = opts.method ?? "POST";
+  const form = new URLSearchParams(fields).toString();
+  const url = `${apiUrl}/social/${encodeURIComponent(provider)}/return/${encodeURIComponent(app)}`;
+  const headers = new Headers();
+  const org = opts.origin === undefined ? "https://appleid.apple.com" : opts.origin;
+  if (org !== null) headers.set("Origin", org);
+  const init: RequestInit = { method, headers, redirect: "manual" };
+  if (method === "POST") {
+    headers.set("Content-Type", "application/x-www-form-urlencoded");
+    init.body = opts.body ?? form;
+  }
+  const res = await fetch(method === "GET" ? `${url}?${form}` : url, init);
+  const loc = res.headers.get("Location");
+  const out: SocialReturned = { status: res.status, location: loc === null ? null : new URL(loc, serverUrl) };
+  if (res.status >= 400) out.error = ((await res.json()) as { error: { code: string; details: Record<string, unknown> } }).error;
+  else await res.body?.cancel();
+  return out;
+}
+
+/**
+ * Sends a provider's answer through `socialReturn` like the provider's page would (with a name field the
+ * server must drop) and reads back what the app gets at `/social/<provider>`.
+ */
+export async function throughReturn(provider: string, app: "guest" | "staff", cb: { state: string; params: Record<string, string> }) {
+  const back = await socialReturn(provider, app, { ...cb.params, state: cb.state, user: JSON.stringify({ name: { firstName: "Иван" } }) });
+  if (back.status !== 303 || !back.location) throw new Error(`socialReturn answered ${back.status}`);
+  const params = Object.fromEntries(back.location.searchParams);
+  const { state = "", ...rest } = params;
+  return { state, params: rest };
+}
+
 /** Starts a staff Social sign-in in the actor's browser; returns the state. */
 export async function startStaffSocial(actor: Actor, provider: string, input: Parameters<Client["auth"]["social"]["start"]>[1]): Promise<string> {
   return stateOf((await actor.client.auth.social.start(provider, input)).authorizeUrl);
@@ -464,7 +511,8 @@ export async function startStaffSocial(actor: Actor, provider: string, input: Pa
 /** A whole staff Social sign-in through the simulated provider. */
 export async function staffSocial(actor: Actor, provider: string, account: SocialAccount, input: Parameters<Client["auth"]["social"]["start"]>[1]) {
   const state = await startStaffSocial(actor, provider, input);
-  return actor.client.auth.social.complete(await socialCallback(state, account));
+  const cb = await socialCallback(state, account);
+  return actor.client.auth.social.complete(returnsByForm.has(provider) ? await throughReturn(provider, "staff", cb) : cb);
 }
 
 /** Starts «Привязать кабинет» in the guest's browser; returns the state. */
@@ -475,7 +523,8 @@ export async function startGuestSocial(guest: Actor, provider: string, returnTo?
 /** A whole «Привязать кабинет» through the simulated provider. */
 export async function guestSocial(guest: Actor, provider: string, account: SocialAccount, returnTo?: string) {
   const state = await startGuestSocial(guest, provider, returnTo);
-  return guest.client.guest.recovery.social.complete(await socialCallback(state, account));
+  const cb = await socialCallback(state, account);
+  return guest.client.guest.recovery.social.complete(returnsByForm.has(provider) ? await throughReturn(provider, "guest", cb) : cb);
 }
 
 /** A fresh provider account id for one test. */

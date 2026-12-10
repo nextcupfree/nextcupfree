@@ -1,4 +1,4 @@
-// Social sign-in (docs/protocol.md, «Вход через Telegram, Яндекс ID и VK ID»): one-time states bound
+// Social sign-in (docs/protocol.md, «Вход через провайдеров»): one-time states bound
 // to the browser by the `ncf_social` cookie, a simulated provider for every enabled provider id,
 // staff sign-in / sign-up / linking and the guest's «Привязать кабинет» (link or recover).
 import type { App } from "../app.ts";
@@ -19,6 +19,14 @@ const stateTtlMs = 10 * 60 * 1000;
 
 /** Providers that report no verified email (a sign-up through them needs a typed email). */
 export const withoutEmail: ReadonlySet<string> = new Set(["telegram", "vk"]);
+
+/** Providers that answer with a form and come back through `socialReturn` (like Sign in with Apple). */
+export const returnsByForm: ReadonlySet<string> = new Set(["apple"]);
+
+/** What `socialReturn` passes on to the app; every other field of the provider's form is dropped. */
+const returnKept = ["state", "code", "error"] as const;
+const maxReturnField = 4096;
+export const maxReturnBody = 16 * 1024;
 
 /** The NOT_FOUND of a provider that is not enabled. */
 function requireEnabled(app: App, provider: string): void {
@@ -41,6 +49,42 @@ function authorizeUrl(app: App, rec: SocialStateRec): string {
 export function callbackUrl(app: App, rec: SocialStateRec): string {
   const base = rec.app === "guest" ? app.config.guestAppUrl : app.config.adminAppUrl;
   return `${base}/social/${encodeURIComponent(rec.provider)}`;
+}
+
+/** Where a form-answering provider posts back: `socialReturn` on the app's own origin (its `/api` reaches the server). */
+export function returnUrl(app: App, rec: SocialStateRec): string {
+  const base = rec.app === "guest" ? app.config.guestAppUrl : app.config.adminAppUrl;
+  return `${base}/api/v1/social/${encodeURIComponent(rec.provider)}/return/${rec.app}`;
+}
+
+/**
+ * `socialReturn`: keeps `state`, `code` and `error` of a form-answering provider's answer and sends the
+ * browser to the app's `/social/<provider>`. Changes nothing (no cookies, the state is not taken).
+ */
+export function returnFromProvider(app: App, provider: string, appName: string, readFields: () => URLSearchParams): Reply {
+  if (!app.config.socialProviders.includes(provider) || !returnsByForm.has(provider)) {
+    log.debug("form return refused", { provider, app: appName, why: "provider does not answer with a form" });
+    throw notFound("social provider");
+  }
+  if (appName !== "guest" && appName !== "staff") {
+    log.debug("form return refused", { provider, app: appName, why: "unknown app" });
+    throw notFound("app");
+  }
+  const fields = readFields();
+  const kept = new URLSearchParams();
+  for (const name of returnKept) {
+    const value = fields.get(name);
+    if (value === null) continue;
+    if (value.length > maxReturnField) throw invalid(name, `${name} is longer than ${maxReturnField} characters`);
+    kept.set(name, value);
+  }
+  const dropped = [...new Set(fields.keys())].filter((k) => !(returnKept as readonly string[]).includes(k)).length;
+  log.debug("form return", { provider, app: appName, kept: [...kept.keys()], dropped });
+  const base = appName === "guest" ? app.config.guestAppUrl : app.config.adminAppUrl;
+  return {
+    status: 303,
+    headers: { Location: `${base}/social/${encodeURIComponent(provider)}?${kept.toString()}`, "Referrer-Policy": "no-referrer" },
+  };
 }
 
 function newState(app: App, rec: Omit<SocialStateRec, "state" | "binding" | "expiresAt" | "used">, secure: boolean): Reply {

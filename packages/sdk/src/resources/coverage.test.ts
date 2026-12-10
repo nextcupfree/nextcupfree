@@ -214,6 +214,8 @@ const rows: Row[] = [
 const streams = ["streamGuestEvents", "streamRegisterEvents"];
 /** Operations used as plain URLs (`<img src>`), not called: see `images.url`. */
 const urlOnly = ["getImage"];
+/** Called by a provider's page through browser navigation (a form post), never by the SDK: see docs/protocol.md «Вход через провайдеров». */
+const browserOnly = ["socialReturn", "socialReturnGet"];
 
 function specOperationIds(): string[] {
   const file = fileURLToPath(new URL("../../../protocol/openapi/openapi.yaml", import.meta.url));
@@ -232,7 +234,7 @@ async function run(row: Row): Promise<{ call: Call; result: unknown }> {
 
 describe("SDK covers every protocol operation", () => {
   it("has a row for each operationId of openapi.yaml", () => {
-    const covered = new Set([...rows.map((r) => r.operationId), ...streams, ...urlOnly]);
+    const covered = new Set([...rows.map((r) => r.operationId), ...streams, ...urlOnly, ...browserOnly]);
     // Parse the spec once: re-parsing it per operation took seconds on slow CI runners.
     const specIds = new Set(specOperationIds());
     expect([...specIds].filter((id) => !covered.has(id))).toEqual([]);

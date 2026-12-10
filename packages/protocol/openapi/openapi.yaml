@@ -2689,10 +2689,12 @@ components:
       name: app
       in: path
       required: true
-      description: Which app the browser goes back to — `guest` (guest app) or `staff` (admin app).
+      description: |
+        Which app the browser goes back to: `guest` (guest app) or `staff`
+        (admin app). Any other value is an unknown path (`NOT_FOUND`).
       schema:
         type: string
-        enum: [guest, staff]
+        pattern: "^[a-z]{1,16}$"
     RegisterId:
       name: registerId
       in: path

@@ -238,7 +238,10 @@ export interface paths {
          *     operation. Unknown or expired state → `NOT_FOUND`. The simulated
          *     provider's `authorizeUrl` carries the state as the `state` query
          *     parameter; like the real ones, simulated Telegram and VK ID report
-         *     no email.
+         *     no email, simulated Google and Apple report a verified one. Simulated
+         *     Apple, like the real one, answers with a form: to go the whole way,
+         *     post the parameters with the state to `socialReturn` and pass what
+         *     its `Location` carries to `complete`.
          */
         post: operations["testSocialAuthorize"];
         delete?: never;
@@ -572,13 +575,52 @@ export interface paths {
          *     `/auth/social/complete`. Sets the `ncf_social` cookie that binds the
          *     state to this browser. `link` needs a staff session (the same Staff
          *     member must complete it); `signUp` needs `businessName`, and a provider
-         *     that never returns an email (`telegram`) also needs `email`
+         *     that never returns an email (`telegram`, `vk`) also needs `email`
          *     (`VALIDATION_FAILED`, `field: email`, `reason: required`).
          *     `businessName`, `email` and `locale` are ignored for `signIn` and
          *     `link`. A provider that is not enabled (see `Meta.socialProviders`)
          *     answers `NOT_FOUND`.
          */
         post: operations["authSocialStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/social/{provider}/return/{app}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bring the browser back from a provider that answers with a form (GET variant)
+         * @description Same as the `POST` variant, with the fields in the query (a provider
+         *     may come back with `GET`, for example when the person cancels).
+         */
+        get: operations["socialReturnGet"];
+        put?: never;
+        /**
+         * Bring the browser back from a provider that answers with a form
+         * @description Browser-only: the provider's page posts here (cross-site), not the
+         *     SDK. Only for enabled providers that answer with a form (`apple`:
+         *     Sign in with Apple sends the email only with `response_mode=form_post`,
+         *     and the apps are static pages that cannot take a POST). The server
+         *     keeps only `state`, `code` and `error`, drops every other field
+         *     (`user`, `id_token` …) and answers `303` to the app's own
+         *     `/social/<provider>` with them in the query; the app then calls the
+         *     usual `complete` (`app` `guest` → the guest app and
+         *     `guestSocialComplete`, `staff` → the admin app and
+         *     `authSocialComplete`). The address of the app comes from the server's
+         *     configuration, never from the request. The operation changes nothing:
+         *     it reads and sets no cookies and does not take the state, so it takes
+         *     any `Origin`. Another provider, an unknown provider or `app` →
+         *     `NOT_FOUND`; a field longer than 4096 characters or a body over 16 KB
+         *     → `VALIDATION_FAILED`.
+         */
+        post: operations["socialReturn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1745,8 +1787,9 @@ export interface components {
              */
             planOffers?: components["schemas"]["PlanOffer"][];
             /**
-             * @description Enabled Social providers (`telegram`, `yandex`, `vk`; more may
-             *     appear later). Apps show buttons only for providers they know.
+             * @description Enabled Social providers (`telegram`, `yandex`, `vk`, `google`,
+             *     `apple`; more may appear later). Apps show buttons only for
+             *     providers they know.
              *     Absent or empty when Social sign-in is off.
              */
             socialProviders?: components["schemas"]["SocialProviderId"][];
@@ -2559,7 +2602,7 @@ export interface components {
             name?: string;
             createdAt: components["schemas"]["Timestamp"];
         };
-        /** @description Social provider id; known values `telegram`, `yandex`, `vk`. */
+        /** @description Social provider id; known values `telegram`, `yandex`, `vk`, `google`, `apple`. */
         SocialProviderId: string;
         SocialStart: {
             /**
@@ -2586,6 +2629,15 @@ export interface components {
         GuestSocialStartInput: {
             /** @description Path of the guest app to open after `complete`. */
             returnTo?: string;
+        };
+        /**
+         * @description What a provider posts back. Only `state`, `code` and `error` are kept;
+         *     any other field is accepted and dropped.
+         */
+        SocialReturnForm: {
+            state?: string;
+            code?: string;
+            error?: string;
         };
         SocialCompleteInput: {
             /** @description The `state` parameter of the app callback URL. */
@@ -2932,6 +2984,21 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /**
+         * @description Back to the app: `Location` is `<app URL>/social/<provider>` with the
+         *     kept `state`, `code` and `error` in the query.
+         */
+        SocialReturn: {
+            headers: {
+                Location?: string;
+                /** @description `no-store` */
+                "Cache-Control"?: string;
+                /** @description `no-referrer` */
+                "Referrer-Policy"?: string;
+                [name: string]: unknown;
+            };
+            content?: never;
+        };
         /** @description `FORBIDDEN` (role, attrs scope) or `FEATURE_NOT_IN_PLAN` (`details.feature`) */
         ForbiddenOrNotInPlan: {
             headers: {
@@ -2983,6 +3050,11 @@ export interface components {
         IdempotencyKey: string;
         /** @description Social provider, one of `Meta.socialProviders`. */
         SocialProvider: components["schemas"]["SocialProviderId"];
+        /**
+         * @description Which app the browser goes back to: `guest` (guest app) or `staff`
+         *     (admin app). Any other value is an unknown path (`NOT_FOUND`).
+         */
+        SocialReturnApp: string;
         RegisterId: components["schemas"]["Id"];
         /** @description Entity kind; custom kinds are `x-<name>`. */
         Kind: components["schemas"]["EntityKind"];
@@ -3890,6 +3962,62 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    socialReturnGet: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                error?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Social provider, one of `Meta.socialProviders`. */
+                provider: components["parameters"]["SocialProvider"];
+                /**
+                 * @description Which app the browser goes back to: `guest` (guest app) or `staff`
+                 *     (admin app). Any other value is an unknown path (`NOT_FOUND`).
+                 */
+                app: components["parameters"]["SocialReturnApp"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            303: components["responses"]["SocialReturn"];
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    socialReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Social provider, one of `Meta.socialProviders`. */
+                provider: components["parameters"]["SocialProvider"];
+                /**
+                 * @description Which app the browser goes back to: `guest` (guest app) or `staff`
+                 *     (admin app). Any other value is an unknown path (`NOT_FOUND`).
+                 */
+                app: components["parameters"]["SocialReturnApp"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["SocialReturnForm"];
+            };
+        };
+        responses: {
+            303: components["responses"]["SocialReturn"];
+            400: components["responses"]["ValidationFailed"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["RateLimited"];
             501: components["responses"]["NotImplemented"];
