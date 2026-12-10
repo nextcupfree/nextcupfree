@@ -13,6 +13,7 @@ import { settleOnAccrual } from "./referrals.ts";
 import { birthdayBonusOf } from "./birthday.ts";
 import { accrualTimeZone, happyHourBonusOf } from "./happy-hours.ts";
 import { tierBonusOf } from "./tiers.ts";
+import { surveyBonusesOf } from "./surveys.ts";
 import { operation, staffCustomer, guestCustomer } from "./views.ts";
 
 const log = logger("accrual");
@@ -57,7 +58,7 @@ export function accrue(app: App, caller: StaffCaller, input: S["AccrualCreateInp
     ...(input.receiptAmount !== undefined ? { receiptAmount: input.receiptAmount } : {}),
   });
   // Server bonuses (ADR-0012, ADR-0013): Tier, happy hour and birthday bonuses of this accrual, then a
-  // pending referral of this Customer.
+  // pending referral of this Customer, then pending Survey rewards (ADR-0014).
   const bonuses: Bonus[] = [];
   const zone = accrualTimeZone(app, customer, register);
   for (const bonus of [
@@ -68,6 +69,7 @@ export function accrue(app: App, caller: StaffCaller, input: S["AccrualCreateInp
     if (bonus) bonuses.push(bonus);
   }
   bonuses.push(...settleOnAccrual(app, caller.business, program, customer));
+  bonuses.push(...surveyBonusesOf(app, caller.business, program, customer, applied.op));
 
   const result: S["AccrualResult"] = { operation: operation(applied.op), balance: balanceOf(customer, program.id, input.counter) };
   if (bonuses.length > 0) result.bonuses = bonuses.map((b) => operation(b.op));

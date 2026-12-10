@@ -73,6 +73,11 @@ const rows: Row[] = [
     operationId: "setBirthday", call: (c) => c.guest.setBirthday("cus_1", { month: 3, day: 16, consent: { textVersion: "v1" } }),
     method: "PUT", path: "/guest/customers/cus_1/birthday", body: { month: 3, day: 16, consent: { textVersion: "v1" } },
   },
+  {
+    operationId: "createSurveyResponse", call: (c) => c.guest.answerSurvey("cus_1", { surveyId: "srv_1", answers: [{ questionId: "taste", rating: 5 }] }),
+    method: "POST", path: "/guest/customers/cus_1/survey-responses", body: { surveyId: "srv_1", answers: [{ questionId: "taste", rating: 5 }] },
+    response: () => json(201, { id: "srs_1", createdAt: "2026-12-10T10:00:00Z" }),
+  },
   { operationId: "deleteBirthday", call: (c) => c.guest.deleteBirthday("cus_1"), method: "DELETE", path: "/guest/customers/cus_1/birthday", response: () => empty(204) },
   { operationId: "getGuestRecovery", call: (c) => c.guest.recovery.get(), method: "GET", path: "/guest/recovery" },
   { operationId: "guestPasskeyRegisterOptions", call: (c) => c.guest.recovery.passkeyRegisterOptions(), method: "POST", path: "/guest/recovery/passkey/register/options" },
@@ -159,6 +164,7 @@ const rows: Row[] = [
     operationId: "patchEntityAttrs", call: (c) => c.entities.patchAttrs("customer", "cus_1", { scope: "staff", patch: { note: "без сахара" } }),
     method: "PATCH", path: "/entities/customer/cus_1/attrs", body: { scope: "staff", patch: { note: "без сахара" } },
   },
+  { operationId: "getSurveyResults", call: (c) => c.surveys.results("srv/1"), method: "GET", path: "/surveys/srv%2F1/results" },
   { operationId: "getEntitySchema", call: (c) => c.entitySchemas.get("x-menu"), method: "GET", path: "/entity-schemas/x-menu" },
   {
     operationId: "putEntitySchema", call: (c) => c.entitySchemas.put("x-menu", { scopes: { public: { type: "object" } } }),

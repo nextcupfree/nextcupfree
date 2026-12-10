@@ -16,6 +16,7 @@ import { cardImportsOf, deleteCardImport } from "./card-imports.ts";
 import { feedbackOf, markRead } from "./feedback.ts";
 import { imagesOf, removeImage } from "./images.ts";
 import { planPaymentsOf, planPaymentView } from "./plan-payments.ts";
+import { checkCreateFeature, createSurvey, deleteSurvey, responsesOf, responseView, surveysOf, surveyView, updateSurvey } from "./surveys.ts";
 import * as views from "./views.ts";
 
 const log = logger("entities");
@@ -34,6 +35,8 @@ type Kind = {
   hasAttrs: boolean;
   /** Lists newest first instead of oldest first. */
   newestFirst?: boolean;
+  /** Checked before the body is validated (a plan feature is refused first). */
+  beforeCreate?(app: App, caller: StaffCaller): void;
   create?(app: App, caller: StaffCaller, input: Record<string, unknown>): Rec;
   update?(app: App, caller: StaffCaller, rec: Rec, patch: Record<string, unknown>): void;
   remove?(app: App, caller: StaffCaller, rec: Rec): void;
@@ -90,6 +93,13 @@ function checkSegmentQuery(query: unknown): void {
   }
 }
 
+/** A survey of the business named by a broadcast; NOT_FOUND otherwise. */
+function surveyOf(app: App, businessId: string, id: unknown): void {
+  if (id === undefined) return;
+  const s = typeof id === "string" ? app.store.surveys.get(id) : undefined;
+  if (!s || s.businessId !== businessId) throw notFound("survey");
+}
+
 const kinds: Record<string, Kind> = {
   business: {
     all: (app, businessId) => [...app.store.businesses.values()].filter((b) => b.id === businessId),
@@ -137,6 +147,31 @@ const kinds: Record<string, Kind> = {
     patchSchema: "FeedbackPatch",
     update: (app, _c, rec) => markRead(app, rec.id),
     remove: (app, _c, rec) => void app.store.feedback.delete(rec.id),
+  },
+
+  survey: {
+    all: (app, businessId) => surveysOf(app, businessId),
+    view: (app, rec) => surveyView(app, app.store.surveys.get(rec.id) ?? (rec as never)),
+    cashierList: false,
+    cashierReads: () => false,
+    hasAttrs: false,
+    newestFirst: true,
+    inputSchema: "SurveyInput",
+    patchSchema: "SurveyPatch",
+    beforeCreate: (app, c) => checkCreateFeature(app, c),
+    create: (app, c, input) => createSurvey(app, c, input as S["SurveyInput"]),
+    update: (app, c, rec, patch) => updateSurvey(app, c, rec.id, patch as S["SurveyPatch"]),
+    remove: (app, _c, rec) => deleteSurvey(app, rec.id),
+  },
+
+  "survey-response": {
+    all: (app, businessId) => responsesOf(app, businessId),
+    view: (app, rec) => responseView(app.store.surveyResponses.get(rec.id) ?? (rec as never)),
+    cashierList: false,
+    cashierReads: () => false,
+    hasAttrs: false,
+    newestFirst: true,
+    remove: (app, _c, rec) => void app.store.surveyResponses.delete(rec.id),
   },
 
   "plan-payment": {
@@ -375,6 +410,7 @@ const kinds: Record<string, Kind> = {
     create: (app, c, input) => {
       const segment = app.store.segments.get(input["segmentId"] as string);
       if (!segment || segment.businessId !== c.business.id) throw notFound("segment");
+      surveyOf(app, c.business.id, input["surveyId"]);
       const rec = {
         id: newId("brc"),
         businessId: c.business.id,
@@ -385,7 +421,7 @@ const kinds: Record<string, Kind> = {
         attrs: initialAttrs(app, c.business.id, "broadcast", c.viewer, input["attrs"]),
         createdAt: app.clock.now(),
       };
-      set(rec, input, ["imageUrl", "url", "scheduledAt"]);
+      set(rec, input, ["imageUrl", "url", "scheduledAt", "surveyId"]);
       app.store.broadcasts.set(rec.id, rec);
       return rec;
     },
@@ -404,8 +440,10 @@ const kinds: Record<string, Kind> = {
         const segment = app.store.segments.get(patch["segmentId"] as string);
         if (!segment || segment.businessId !== c.business.id) throw notFound("segment");
       }
-      set(b, patch, ["title", "body", "imageUrl", "url", "segmentId", "scheduledAt"]);
+      if (patch["surveyId"] !== null) surveyOf(app, c.business.id, patch["surveyId"]);
+      set(b, patch, ["title", "body", "imageUrl", "url", "segmentId", "scheduledAt", "surveyId"]);
       if (patch["scheduledAt"] === null) delete b.scheduledAt;
+      if (patch["surveyId"] === null) delete b.surveyId;
     },
     remove: (app, _c, rec) => {
       const b = app.store.broadcasts.get(rec.id);
@@ -497,6 +535,7 @@ export function createEntity(app: App, caller: StaffCaller, kind: string, body: 
   requireOwner(caller, "create entities");
   const k = kindOf(kind);
   if (!k.create || !k.inputSchema) throw forbidden(`${kind} cannot be created through CRUD`);
+  k.beforeCreate?.(app, caller);
   if (body === undefined) throw invalid("body", "request body is required");
   app.contract.validate(k.inputSchema, body);
   const rec = k.create(app, caller, body as Record<string, unknown>);

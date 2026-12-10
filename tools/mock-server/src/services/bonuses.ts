@@ -18,7 +18,7 @@ export function writeBonus(
   program: ProgramRec,
   customer: CustomerRec,
   counter: string,
-  kind: "tier" | "referral" | "happyHour" | "birthday",
+  kind: "tier" | "referral" | "happyHour" | "birthday" | "survey",
   amount: number,
   by: { staffId?: string; registerId?: string } = {},
 ): Bonus | undefined {

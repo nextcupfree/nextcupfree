@@ -7,6 +7,7 @@ import { images } from "./resources/images.ts";
 import { meta } from "./resources/meta.ts";
 import { registers } from "./resources/registers.ts";
 import { reports } from "./resources/reports.ts";
+import { surveys } from "./resources/surveys.ts";
 import { testSupport } from "./resources/test-support.ts";
 import { Transport, type TransportOptions } from "./transport/http.ts";
 
@@ -32,6 +33,7 @@ export function createClient(opts: ClientOptions) {
     entitySchemas: entitySchemas(ctx),
     commands: commands(ctx),
     reports: reports(ctx),
+    surveys: surveys(ctx),
     images: images(ctx),
     testSupport: testSupport(ctx),
   };

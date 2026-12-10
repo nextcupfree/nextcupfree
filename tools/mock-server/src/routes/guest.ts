@@ -10,6 +10,7 @@ import { authenticationOptions, passkeyView, registrationOptions, verifyAuthenti
 import { attachDevice, claimInstall, createInstallLink, installManifest, recoveryInfo, requestRecoveryEmail, verifyRecoveryEmail } from "../services/recovery.ts";
 import { claimCardImport } from "../services/card-imports.ts";
 import { sendFeedback } from "../services/feedback.ts";
+import { answerSurvey } from "../services/surveys.ts";
 import { deleteBirthday, setBirthday } from "../services/birthday.ts";
 import { acceptReferral, referralLink } from "../services/referrals.ts";
 import { confirm } from "../services/redemption.ts";
@@ -45,6 +46,10 @@ export const guestHandlers: Handlers = {
   createFeedback: (ctx) => ({
     status: 201,
     body: sendFeedback(ctx.app, guestOf(ctx), ctx.params["customerId"] ?? "", ctx.body as S["FeedbackInput"]),
+  }),
+  createSurveyResponse: (ctx) => ({
+    status: 201,
+    body: answerSurvey(ctx.app, guestOf(ctx), ctx.params["customerId"] ?? "", ctx.body as S["SurveyResponseInput"]),
   }),
   setBirthday: (ctx) => ok(setBirthday(ctx.app, guestOf(ctx), ctx.params["customerId"] ?? "", ctx.body as S["BirthdayInput"])),
   deleteBirthday: (ctx) => {

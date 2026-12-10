@@ -129,7 +129,7 @@ export type ScanRec = {
   scannedAt: number;
   createdAt: number;
 };
-export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier" | "happyHour" | "birthday";
+export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier" | "happyHour" | "birthday" | "survey" | "partner";
 export type OperationRec = {
   id: string;
   businessId: string;
@@ -167,6 +167,31 @@ export type FeedbackRec = {
   text?: string;
   locationId?: string;
   readAt?: number;
+  createdAt: number;
+};
+/** A Survey of the Owner (docs/protocol.md «Опросы»). */
+export type SurveyRec = {
+  id: string;
+  businessId: string;
+  title: string;
+  questions: S["SurveyQuestion"][];
+  reward?: S["SurveyReward"];
+  status: S["SurveyStatus"];
+  showAfterAccrual: boolean;
+  activatedAt?: number;
+  closedAt?: number;
+  createdAt: number;
+};
+/** Answers of one Customer to a Survey; follows recovery merges, deleted with the guest or the survey. Texts are never logged. */
+export type SurveyResponseRec = {
+  id: string;
+  businessId: string;
+  surveyId: string;
+  customerId: string;
+  answers: S["SurveyAnswer"][];
+  /** A copy of the survey's reward at answer time. */
+  reward?: S["SurveyReward"];
+  rewardStatus?: "pending" | "given";
   createdAt: number;
 };
 /** A Card import; only the hash of its Claim link token is kept. */
@@ -233,6 +258,8 @@ export type BroadcastRec = {
   imageUrl?: string;
   url?: string;
   segmentId: string;
+  /** A Survey invitation (ADR-0014). */
+  surveyId?: string;
   scheduledAt?: string;
   status: S["BroadcastStatus"];
   /** Set by `broadcast.send`. */
@@ -331,6 +358,8 @@ export class Store {
   cardImports = new Map<string, CardImportRec>();
   referrals = new Map<string, ReferralRec>();
   feedback = new Map<string, FeedbackRec>();
+  surveys = new Map<string, SurveyRec>();
+  surveyResponses = new Map<string, SurveyResponseRec>();
   planPayments = new Map<string, PlanPaymentRec>();
   /** By `${businessId}:${kind}`. */
   entitySchemas = new Map<string, EntitySchemaRec>();

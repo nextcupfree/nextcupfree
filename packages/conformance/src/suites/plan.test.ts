@@ -25,7 +25,7 @@ import {
 
 const day = 86400;
 const trialSeconds = 14 * day;
-const paidFeatures = ["birthday", "branding", "broadcasts", "broadcasts.scheduled", "broadcasts.segments", "export", "happyHours", "referrals", "reminders", "reports.builder", "tiers"];
+const paidFeatures = ["birthday", "branding", "broadcasts", "broadcasts.scheduled", "broadcasts.segments", "export", "happyHours", "referrals", "reminders", "reports.builder", "surveys", "tiers"];
 
 describe("plan and trial", () => {
   let w: World;

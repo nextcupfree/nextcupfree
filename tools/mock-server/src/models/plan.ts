@@ -32,7 +32,7 @@ export function freePlan(): S["Plan"] {
 export function paidPlan(): S["Plan"] {
   return {
     id: "paid",
-    features: ["broadcasts", "broadcasts.segments", "broadcasts.scheduled", "reminders", "reports.builder", "export", "branding", "referrals", "tiers", "happyHours", "birthday"],
+    features: ["broadcasts", "broadcasts.segments", "broadcasts.scheduled", "reminders", "reports.builder", "export", "branding", "referrals", "tiers", "happyHours", "birthday", "surveys"],
     quotas: { "broadcasts.perCustomerPerWeek": 2, "attrs.maxBytes": 4096, "images.max": 20, "cardImports.max": 10_000 },
   };
 }
@@ -117,6 +117,8 @@ export const referralsFeature = "referrals";
 export const tiersFeature = "tiers";
 export const happyHoursFeature = "happyHours";
 export const birthdayFeature = "birthday";
+/** Surveys: create and start them, guests answer, Survey rewards and invitations (ADR-0014). */
+export const surveysFeature = "surveys";
 /** Send Broadcasts at all; checked on send and again at delivery. */
 export const broadcastsFeature = "broadcasts";
 /** The server sends Reminders. */
