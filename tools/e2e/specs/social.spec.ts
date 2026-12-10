@@ -1,8 +1,9 @@
-// Social sign-in (roadmap "Sign-in through Telegram, Yandex ID and VK ID") against the mock's simulated providers.
+// Social sign-in (roadmap "Sign-in through Telegram, Yandex ID and VK ID", "Google and Apple sign-in") against the mock's simulated providers.
 import { accrue, openCustomer, openRegister } from "../src/admin.ts";
 import { expect, test, testEmail } from "../src/fixtures.ts";
 import { scan, stamps } from "../src/guest.ts";
 import { signInAtProvider } from "../src/social.ts";
+import { adminUrl } from "../src/urls.ts";
 
 test("a guest links Telegram on the card and restores the card with it on a new phone", async ({ mock, staff, guest, newGuest }) => {
   const { business, registerId, registerCode } = await mock.seedOwner(staff);
@@ -69,4 +70,48 @@ test("a Business signs up through Telegram and confirms the typed email", async 
   await staff.waitForURL("**/setup");
   await staff.goto("/account");
   await expect(staff.getByText("Account linked: Telegram")).toBeVisible();
+});
+
+test("a Business signs up through Apple, back through the server's form return", async ({ staff }) => {
+  await staff.goto("/sign-up");
+  await staff.getByLabel("Business name").fill("Apple Coffee");
+  await staff.getByRole("group", { name: "Sign up with" }).getByRole("button", { name: "Apple" }).click();
+  await signInAtProvider(staff, "apple-new-owner", testEmail("apple-owner"));
+  await staff.waitForURL("**/setup");
+  await staff.goto("/account");
+  await expect(staff.getByText("Account linked: Apple")).toBeVisible();
+});
+
+test("a guest links Google on the card and restores the card with it on a new phone", async ({ mock, staff, guest, newGuest }) => {
+  const { business, registerId, registerCode } = await mock.seedOwner(staff);
+  await openRegister(staff, registerId);
+  const { marker } = await scan(guest, registerCode);
+  await openCustomer(staff, marker);
+  await accrue(staff, 2);
+  await expect(stamps(guest, 3)).toBeVisible();
+
+  await guest.getByRole("group", { name: "Link an account" }).getByRole("button", { name: "Google" }).click();
+  await signInAtProvider(guest, "g-guest");
+  await guest.waitForURL(`**/cards/${business.businessId}`);
+  await expect(guest.getByText("Account linked: Google").first()).toBeVisible();
+
+  const phone = await newGuest();
+  await phone.goto("/");
+  await phone.getByRole("group", { name: "Restore cards with" }).getByRole("button", { name: "Google" }).click();
+  await signInAtProvider(phone, "g-guest");
+  await expect(phone.getByText("Your cards are restored.")).toBeVisible();
+  await phone.goto(`/cards/${business.businessId}`);
+  await expect(stamps(phone, 3)).toBeVisible();
+});
+
+test("the admin orders providers by the interface language", async ({ staff, browser }) => {
+  const names = (page: typeof staff, group: string) => page.getByRole("group", { name: group }).locator(".ncf-social__name");
+  await staff.goto("/sign-in");
+  await expect(names(staff, "Sign in with")).toHaveText(["Google", "Apple", "Telegram", "Yandex ID", "VK ID"]);
+
+  const ru = await browser.newContext({ locale: "ru-RU", baseURL: adminUrl });
+  const page = await ru.newPage();
+  await page.goto("/sign-in");
+  await expect(names(page, "Войти через")).toHaveText(["Яндекс ID", "VK ID", "Telegram", "Google", "Apple"]);
+  await ru.close();
 });
