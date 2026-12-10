@@ -5,7 +5,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { App } from "../app.ts";
 import { logger } from "../platform/log.ts";
-import { authorize, callbackUrl, liveState } from "../services/social.ts";
+import { authorize, callbackUrl, liveState, withoutEmail } from "../services/social.ts";
 
 const log = logger("dev-social");
 const maxFormBytes = 4096;
@@ -27,8 +27,8 @@ function headersFor(app: App) {
 function page(provider: string, state: string): string {
   const name = escape(providerNames[provider] ?? provider);
   const emailField =
-    provider === "telegram"
-      ? "<p>Telegram не сообщает email.</p>"
+    withoutEmail.has(provider)
+      ? `<p>${name} не сообщает email.</p>`
       : `<label>Email у провайдера <input name="email" type="email" autocomplete="off"></label>
 <label class="row"><input name="emailVerified" type="checkbox" value="1" checked> email подтверждён</label>`;
   return `<!doctype html>

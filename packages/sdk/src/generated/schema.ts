@@ -235,7 +235,10 @@ export interface paths {
          * @description Returns the parameters the simulated provider of the state's
          *     provider sends back to the app for the given provider account
          *     (`subject`). Pass them with the state to the matching `complete`
-         *     operation. Unknown or expired state → `NOT_FOUND`.
+         *     operation. Unknown or expired state → `NOT_FOUND`. The simulated
+         *     provider's `authorizeUrl` carries the state as the `state` query
+         *     parameter; like the real ones, simulated Telegram and VK ID report
+         *     no email.
          */
         post: operations["testSocialAuthorize"];
         delete?: never;
@@ -598,7 +601,7 @@ export interface paths {
          *     with a verified provider email), `linked` (the Linked account belongs
          *     to the signed-in Staff member), `checkEmail` (sign-up continues with
          *     the usual sign-up email link, which links the account when opened).
-         *     Every answer clears `ncf_social`. Refusals (`VALIDATION_FAILED`,
+         *     A successful answer clears `ncf_social`. Refusals (`VALIDATION_FAILED`,
          *     `details.field` / `details.reason`): `state` `invalid` (unknown,
          *     expired, used, other browser, other Staff member); `params`
          *     `providerRejected`; `provider` `notLinked` (sign-in with an account
@@ -1419,7 +1422,7 @@ export interface paths {
          *     `invalid` (unknown, expired, used, other browser or device); `params`
          *     `providerRejected`; `provider` `notLinked` (not linked and no
          *     device), `alreadyLinked` (the guest has another account of this
-         *     provider). Every answer clears `ncf_social`. A replay with the same
+         *     provider). A successful answer clears `ncf_social`. A replay with the same
          *     `Idempotency-Key` returns the stored response.
          */
         post: operations["guestSocialComplete"];
@@ -2571,6 +2574,12 @@ export interface components {
             intent: "signIn" | "signUp" | "link";
             /** @description Required for `signUp`. */
             businessName?: string;
+            /**
+             * @description `signUp` only: the Owner's email when it differs from the
+             *     provider's. Required for providers that report no verified email
+             *     (Telegram, VK ID): `VALIDATION_FAILED` on `email`, reason
+             *     `required`.
+             */
             email?: components["schemas"]["Email"];
             locale?: components["schemas"]["Locale"];
         };
@@ -2582,8 +2591,8 @@ export interface components {
             /** @description The `state` parameter of the app callback URL. */
             state: string;
             /**
-             * @description Every other parameter of the app callback URL (query, and for
-             *     Telegram `tgAuthResult` from the fragment), as strings.
+             * @description Every other query parameter of the app callback URL (the
+             *     provider's code and the like), as strings.
              */
             params: {
                 [key: string]: string;

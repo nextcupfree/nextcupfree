@@ -237,7 +237,8 @@ export interface paths {
          *     (`subject`). Pass them with the state to the matching `complete`
          *     operation. Unknown or expired state → `NOT_FOUND`. The simulated
          *     provider's `authorizeUrl` carries the state as the `state` query
-         *     parameter; like Telegram, simulated Telegram reports no email.
+         *     parameter; like the real ones, simulated Telegram and VK ID report
+         *     no email.
          */
         post: operations["testSocialAuthorize"];
         delete?: never;
@@ -2573,6 +2574,12 @@ export interface components {
             intent: "signIn" | "signUp" | "link";
             /** @description Required for `signUp`. */
             businessName?: string;
+            /**
+             * @description `signUp` only: the Owner's email when it differs from the
+             *     provider's. Required for providers that report no verified email
+             *     (Telegram, VK ID): `VALIDATION_FAILED` on `email`, reason
+             *     `required`.
+             */
             email?: components["schemas"]["Email"];
             locale?: components["schemas"]["Locale"];
         };

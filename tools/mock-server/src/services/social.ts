@@ -17,8 +17,8 @@ import { cards } from "./views.ts";
 const log = logger("social");
 const stateTtlMs = 10 * 60 * 1000;
 
-/** Providers that never report an email (a sign-up through them needs a typed email). */
-const withoutEmail: ReadonlySet<string> = new Set(["telegram"]);
+/** Providers that report no verified email (a sign-up through them needs a typed email). */
+export const withoutEmail: ReadonlySet<string> = new Set(["telegram", "vk"]);
 
 /** The NOT_FOUND of a provider that is not enabled. */
 function requireEnabled(app: App, provider: string): void {
@@ -98,7 +98,7 @@ export function authorize(app: App, input: S["TestSocialAuthorizeInput"]): { rec
   const rec = liveState(app, input.state);
   if (!rec) throw notFound("sign-in state");
   const code: SocialCodeRec = { code: newToken(24), state: rec.state, provider: rec.provider, subject: input.subject, emailVerified: input.emailVerified ?? true };
-  // Like Telegram itself, the simulated Telegram reports no email.
+  // Like the real ones, simulated Telegram and VK ID report no email.
   if (input.email !== undefined && !withoutEmail.has(rec.provider)) code.email = normalizeEmail(input.email);
   app.store.socialCodes.set(code.code, code);
   log.debug("simulated provider authorized", { provider: rec.provider, email: code.email !== undefined, emailVerified: code.emailVerified });

@@ -377,7 +377,8 @@ paths:
         (`subject`). Pass them with the state to the matching `complete`
         operation. Unknown or expired state → `NOT_FOUND`. The simulated
         provider's `authorizeUrl` carries the state as the `state` query
-        parameter; like Telegram, simulated Telegram reports no email.
+        parameter; like the real ones, simulated Telegram and VK ID report
+        no email.
       x-test-only: true
       security: []
       requestBody:
@@ -4249,7 +4250,13 @@ components:
           maxLength: 120
           description: Required for `signUp`.
         email:
-          $ref: "#/components/schemas/Email"
+          allOf:
+            - $ref: "#/components/schemas/Email"
+          description: |
+            `signUp` only: the Owner's email when it differs from the
+            provider's. Required for providers that report no verified email
+            (Telegram, VK ID): `VALIDATION_FAILED` on `email`, reason
+            `required`.
         locale:
           $ref: "#/components/schemas/Locale"
     GuestSocialStartInput:
