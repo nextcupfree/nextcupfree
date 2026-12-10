@@ -366,6 +366,37 @@ paths:
           $ref: "#/components/responses/NotFound"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /_test/social/authorize:
+    post:
+      tags: [test-support]
+      operationId: testSocialAuthorize
+      summary: Authorize a sign-in state as the simulated provider would (test builds only)
+      description: |
+        Returns the parameters the simulated provider of the state's
+        provider sends back to the app for the given provider account
+        (`subject`). Pass them with the state to the matching `complete`
+        operation. Unknown or expired state → `NOT_FOUND`.
+      x-test-only: true
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestSocialAuthorizeInput"
+      responses:
+        "200":
+          description: Callback parameters (without `state`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestSocialAuthorize"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /entities/{kind}:
     get:
       tags: [entities]
@@ -898,6 +929,144 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/social/{provider}/start:
+    post:
+      tags: [auth]
+      operationId: authSocialStart
+      summary: Start Social sign-in, sign-up or linking of a staff member
+      description: |
+        Creates a one-time sign-in state (10 minutes) and returns the
+        provider's authorization URL; the provider sends the browser back to
+        the admin app at `/social/<provider>`, which passes the parameters to
+        `/auth/social/complete`. Sets the `ncf_social` cookie that binds the
+        state to this browser. `link` needs a staff session (the same Staff
+        member must complete it); `signUp` needs `businessName`, and a provider
+        that never returns an email (`telegram`) also needs `email`
+        (`VALIDATION_FAILED`, `field: email`, `reason: required`).
+        `businessName`, `email` and `locale` are ignored for `signIn` and
+        `link`. A provider that is not enabled (see `Meta.socialProviders`)
+        answers `NOT_FOUND`.
+      x-read-only: true
+      security:
+        - staffSession: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/SocialProvider"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SocialStaffStartInput"
+      responses:
+        "200":
+          description: Where to send the browser.
+          headers:
+            Set-Cookie:
+              description: "`ncf_social` binding cookie (HttpOnly, Secure, SameSite=Lax, Max-Age 600)."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialStart"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/social/complete:
+    post:
+      tags: [auth]
+      operationId: authSocialComplete
+      summary: Finish Social sign-in, sign-up or linking of a staff member
+      description: |
+        Takes the state (once, also when refused) and checks the provider's
+        parameters. Outcomes: `signedIn` (sets `ncf_staff`; also a sign-up
+        with a verified provider email), `linked` (the Linked account belongs
+        to the signed-in Staff member), `checkEmail` (sign-up continues with
+        the usual sign-up email link, which links the account when opened).
+        Every answer clears `ncf_social`. Refusals (`VALIDATION_FAILED`,
+        `details.field` / `details.reason`): `state` `invalid` (unknown,
+        expired, used, other browser, other Staff member); `params`
+        `providerRejected`; `provider` `notLinked` (sign-in with an account
+        that is not linked or belongs to an archived Staff member),
+        `linkedElsewhere` (the account belongs to another Staff member),
+        `alreadyLinked` (this Staff member has another account of this
+        provider); `email` `required` / `taken` (sign-up). A replay with the
+        same `Idempotency-Key` returns the stored response.
+      security:
+        - staffSession: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SocialCompleteInput"
+      responses:
+        "200":
+          description: Outcome.
+          headers:
+            Set-Cookie:
+              description: "`ncf_staff` session token when `signedIn`; `ncf_social` cleared."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialStaffResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/social:
+    get:
+      tags: [auth]
+      operationId: getStaffSocial
+      summary: Linked accounts of the signed-in staff member
+      security:
+        - staffSession: []
+      responses:
+        "200":
+          description: Linked accounts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialIdentities"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /auth/social/{provider}:
+    delete:
+      tags: [auth]
+      operationId: authSocialUnlink
+      summary: Unlink the account of a provider from the signed-in staff member
+      description: Answers 204 also when nothing is linked.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/SocialProvider"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Unlinked.
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "501":
@@ -1950,6 +2119,118 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /guest/recovery/social/{provider}/start:
+    post:
+      tags: [guest]
+      operationId: guestSocialStart
+      summary: Start linking an account or recovering cards through a provider
+      description: |
+        «Привязать кабинет»: creates a one-time state (10 minutes) bound to
+        this browser (`ncf_social` cookie) and to the device, if any, and
+        returns the provider's authorization URL. The provider sends the
+        browser back to the guest app at `/social/<provider>`, which passes
+        the parameters to `/guest/recovery/social/complete`. `returnTo` is a
+        path of the guest app to open afterwards. A provider that is not
+        enabled answers `NOT_FOUND`.
+      x-read-only: true
+      security:
+        - guestDevice: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/SocialProvider"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestSocialStartInput"
+      responses:
+        "200":
+          description: Where to send the browser.
+          headers:
+            Set-Cookie:
+              description: "`ncf_social` binding cookie (HttpOnly, Secure, SameSite=Lax, Max-Age 600)."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialStart"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/recovery/social/complete:
+    post:
+      tags: [guest]
+      operationId: guestSocialComplete
+      summary: Link the account or recover the cards linked to it
+      description: |
+        Takes the state (once, also when refused) and checks the provider's
+        parameters. If the account is linked to another guest, this device
+        becomes a device of that guest (merge as for passkeys) → `joined`
+        (sets `ncf_device`). If it is linked to the guest of this device →
+        `linked`, nothing changes. If it is not linked and the device has a
+        guest → the account is linked to it → `linked`. Refusals
+        (`VALIDATION_FAILED`, `details.field` / `details.reason`): `state`
+        `invalid` (unknown, expired, used, other browser or device); `params`
+        `providerRejected`; `provider` `notLinked` (not linked and no
+        device), `alreadyLinked` (the guest has another account of this
+        provider). Every answer clears `ncf_social`. A replay with the same
+        `Idempotency-Key` returns the stored response.
+      security:
+        - guestDevice: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SocialCompleteInput"
+      responses:
+        "200":
+          description: Outcome and the cards of the guest.
+          headers:
+            Set-Cookie:
+              description: "`ncf_device` token of this device when `joined`; `ncf_social` cleared."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestSocialResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/recovery/social/{provider}:
+    delete:
+      tags: [guest]
+      operationId: guestSocialUnlink
+      summary: Unlink the account of a provider from the guest
+      description: Answers 204 also when nothing is linked.
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/SocialProvider"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Unlinked.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /guest:
     delete:
       tags: [guest]
@@ -2311,6 +2592,13 @@ components:
         type: string
         minLength: 8
         maxLength: 128
+    SocialProvider:
+      name: provider
+      in: path
+      required: true
+      description: Social provider, one of `Meta.socialProviders`.
+      schema:
+        $ref: "#/components/schemas/SocialProviderId"
     RegisterId:
       name: registerId
       in: path
@@ -2502,7 +2790,7 @@ components:
                 (`maxPerOperation` | `carryOver` | `cooldownMinutes` | `maxPerDay`),
                 `allowed` (units still accepted), `retryAfterSeconds` when
                 waiting helps. `RATE_LIMITED`:
-                `retryAfterSeconds`. `VALIDATION_FAILED`: `field`.
+                `retryAfterSeconds`. `VALIDATION_FAILED`: `field` and, where an operation describes it, `reason`.
     Meta:
       type: object
       required: [protocol, supports]
@@ -2526,6 +2814,14 @@ components:
             paid plans by hand).
           items:
             $ref: "#/components/schemas/PlanOffer"
+        socialProviders:
+          type: array
+          description: |
+            Enabled Social providers (`telegram`, `yandex`, `vk`; more may
+            appear later). Apps show buttons only for providers they know.
+            Absent or empty when Social sign-in is off.
+          items:
+            $ref: "#/components/schemas/SocialProviderId"
         limits:
           type: object
           properties:
@@ -3923,6 +4219,136 @@ components:
           type: string
         createdAt:
           $ref: "#/components/schemas/Timestamp"
+    SocialProviderId:
+      type: string
+      pattern: "^[a-z][a-z0-9-]{1,31}$"
+      description: Social provider id; known values `telegram`, `yandex`, `vk`.
+    SocialStart:
+      type: object
+      required: [authorizeUrl, expiresAt]
+      properties:
+        authorizeUrl:
+          type: string
+          format: uri
+          description: Provider page to send the browser to.
+        expiresAt:
+          $ref: "#/components/schemas/Timestamp"
+    SocialStaffStartInput:
+      type: object
+      required: [intent]
+      additionalProperties: false
+      properties:
+        intent:
+          type: string
+          enum: [signIn, signUp, link]
+        businessName:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Required for `signUp`.
+        email:
+          $ref: "#/components/schemas/Email"
+        locale:
+          $ref: "#/components/schemas/Locale"
+    GuestSocialStartInput:
+      type: object
+      additionalProperties: false
+      properties:
+        returnTo:
+          type: string
+          maxLength: 200
+          pattern: "^/([^/].*)?$"
+          description: Path of the guest app to open after `complete`.
+    SocialCompleteInput:
+      type: object
+      required: [state, params]
+      additionalProperties: false
+      properties:
+        state:
+          type: string
+          minLength: 16
+          maxLength: 256
+          description: The `state` parameter of the app callback URL.
+        params:
+          type: object
+          maxProperties: 20
+          description: |
+            Every other parameter of the app callback URL (query, and for
+            Telegram `tgAuthResult` from the fragment), as strings.
+          additionalProperties:
+            type: string
+            maxLength: 4096
+    SocialIdentity:
+      type: object
+      required: [provider, linkedAt]
+      properties:
+        provider:
+          $ref: "#/components/schemas/SocialProviderId"
+        linkedAt:
+          $ref: "#/components/schemas/Timestamp"
+    SocialIdentities:
+      type: object
+      required: [identities]
+      properties:
+        identities:
+          type: array
+          items:
+            $ref: "#/components/schemas/SocialIdentity"
+    SocialStaffResult:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [signedIn, linked, checkEmail]
+        session:
+          $ref: "#/components/schemas/Session"
+        identities:
+          type: array
+          description: Linked accounts of the Staff member after `linked`.
+          items:
+            $ref: "#/components/schemas/SocialIdentity"
+    GuestSocialResult:
+      type: object
+      required: [outcome, cards]
+      properties:
+        outcome:
+          type: string
+          enum: [linked, joined]
+        returnTo:
+          type: string
+          description: The `returnTo` of the start request.
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuestCard"
+    TestSocialAuthorizeInput:
+      type: object
+      required: [state, subject]
+      additionalProperties: false
+      properties:
+        state:
+          type: string
+          minLength: 16
+          maxLength: 256
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Account id at the simulated provider.
+        email:
+          $ref: "#/components/schemas/Email"
+        emailVerified:
+          type: boolean
+          default: true
+    TestSocialAuthorize:
+      type: object
+      required: [params]
+      properties:
+        params:
+          type: object
+          additionalProperties:
+            type: string
     LookupInput:
       type: object
       required: [guestCode]
@@ -4190,8 +4616,13 @@ components:
           description: JSON Merge Patch of the `client` scope.
     GuestRecovery:
       type: object
-      required: [passkeys]
+      required: [passkeys, social]
       properties:
+        social:
+          type: array
+          description: Linked accounts of the guest («Привязать кабинет»); may be empty.
+          items:
+            $ref: "#/components/schemas/SocialIdentity"
         email:
           type: string
           description: Masked linked address, e.g. `a***@mail.ru`; absent when none.

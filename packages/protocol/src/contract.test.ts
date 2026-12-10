@@ -59,6 +59,9 @@ const expected: Record<string, string> = {
   "POST /guest/recovery/email/verify": "guestRecoveryEmailVerify",
   "DELETE /guest": "deleteGuest",
   "POST /guest/card-imports/claim": "claimCardImport",
+  "POST /guest/recovery/social/{provider}/start": "guestSocialStart",
+  "POST /guest/recovery/social/complete": "guestSocialComplete",
+  "DELETE /guest/recovery/social/{provider}": "guestSocialUnlink",
   // Staff sign-in
   "POST /auth/sign-up": "authSignUp",
   "POST /auth/email-link": "authEmailLink",
@@ -70,6 +73,10 @@ const expected: Record<string, string> = {
   "POST /auth/invite/accept": "authInviteAccept",
   "POST /auth/logout": "authLogout",
   "GET /auth/session": "getSession",
+  "POST /auth/social/{provider}/start": "authSocialStart",
+  "POST /auth/social/complete": "authSocialComplete",
+  "GET /auth/social": "getStaffSocial",
+  "DELETE /auth/social/{provider}": "authSocialUnlink",
   // Register
   "GET /registers/{registerId}/events": "streamRegisterEvents",
   "GET /registers/{registerId}/scans": "listRegisterScans",
@@ -108,6 +115,7 @@ const expected: Record<string, string> = {
   "POST /_test/staff-sessions": "testCreateStaffSession",
   "POST /_test/clock": "testSetClock",
   "POST /_test/plan-payments/{id}/settle": "testSettlePlanPayment",
+  "POST /_test/social/authorize": "testSocialAuthorize",
   "GET /_test/notifications": "testListNotifications",
   "GET /_test/emails": "testListEmails",
 };
@@ -362,6 +370,32 @@ describe("representative documents", () => {
     const payload = deref(spec.components.schemas["NotificationPayload"] as Schema & { $ref?: string });
     const kinds = (payload["properties"] as Record<string, Schema>)["kind"]?.["enum"];
     expect(kinds).toContain("reminder.expiring");
+  });
+
+  it("lists Social providers in the metadata and Linked accounts in the guest recovery", () => {
+    const meta = componentValidator("Meta");
+    const base = { protocol: "0.1.0-beta.1", supports: ">=0.1.0-beta.1 <0.2.0" };
+    expect(meta({ ...base, socialProviders: ["telegram", "yandex", "vk"] }), JSON.stringify(meta.errors)).toBe(true);
+    expect(meta({ ...base, socialProviders: ["Yandex ID"] })).toBe(false);
+    const recovery = componentValidator("GuestRecovery");
+    expect(recovery({ passkeys: [] })).toBe(false);
+    expect(recovery({ passkeys: [], social: [{ provider: "telegram", linkedAt: "2026-12-10T10:00:00Z" }] }), JSON.stringify(recovery.errors)).toBe(true);
+  });
+
+  it("starts Social sign-in with an intent and completes it with the callback parameters", () => {
+    const staff = componentValidator("SocialStaffStartInput");
+    expect(staff({ intent: "signUp", businessName: "Кофейня", email: "owner@example.com", locale: "ru" }), JSON.stringify(staff.errors)).toBe(true);
+    expect(staff({ intent: "signOut" })).toBe(false);
+    const guest = componentValidator("GuestSocialStartInput");
+    expect(guest({ returnTo: "/c/biz_1" }), JSON.stringify(guest.errors)).toBe(true);
+    expect(guest({ returnTo: "//evil.example" })).toBe(false);
+    expect(guest({ returnTo: "https://evil.example" })).toBe(false);
+    const complete = componentValidator("SocialCompleteInput");
+    expect(complete({ state: "s".repeat(43), params: { code: "abc", device_id: "d1" } }), JSON.stringify(complete.errors)).toBe(true);
+    expect(complete({ state: "s".repeat(43), params: { code: 1 } })).toBe(false);
+    const result = componentValidator("GuestSocialResult");
+    expect(result({ outcome: "joined", returnTo: "/", cards: [] }), JSON.stringify(result.errors)).toBe(true);
+    expect(result({ outcome: "merged", cards: [] })).toBe(false);
   });
 
   it("validates the report definition example against report-definition.schema.json", () => {
