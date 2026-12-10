@@ -72,13 +72,14 @@
 | `location` | `name`, `address`, `timezone?` (часовой пояс IANA, например `Europe/Moscow`, для тихих часов; сервер проверяет имя) |
 | `register` | `locationId`, `name`, `code` (Register code, выдаёт сервер) |
 | `staff` | `role: owner\|cashier`, `locationIds?`, `displayName` |
-| `program` | `mechanic`, `counters`, `rewards`, `reminders?`, `locationIds?`, `assetPack`, `active` |
-| `customer` | `marker`, `pushReady`, `balances: { [programId]: { [counter]: number } }`, `balanceExpiresAt?: { [programId]: { [counter]: время } }` (когда сгорит баланс, см. «Баллы, чеки и сгорание»), `lastSeenAt` |
+| `program` | `mechanic`, `counters`, `rewards`, `reminders?`, `referral?`, `tiers?`, `locationIds?`, `assetPack`, `active` |
+| `customer` | `marker`, `pushReady`, `balances: { [programId]: { [counter]: number } }`, `balanceExpiresAt?: { [programId]: { [counter]: время } }` (когда сгорит баланс, см. «Баллы, чеки и сгорание»), `tiers?: { [programId]: { level, value, next? } }` (уровень, см. «Уровни»), `lastSeenAt` |
 | `segment` | `query` (язык отчётов, набор данных `customers`) |
 | `broadcast` | `title`, `body`, `imageUrl?`, `url?`, `segmentId`, `scheduledAt?`, `status` |
 | `image` | `contentType`, `bytes`, `width`, `height`, `url` (загружается через `POST /images`, см. «Картинки и брендинг») |
 | `card-import` | `programId`, `counter`, `amount`, `label?`, `status`, `expiresAt`, `claimedAt?`, `customerId?` (создаётся командой `cardImport.create`, см. «Перенос карт») |
 | `plan-payment` | `offerId`, `days`, `price`, `status`, `confirmationUrl?`, `paidFrom?`, `paidUntil?`, `staffId`, `settledAt?` (создаётся командой `planPayment.create`, см. «Оплата тарифа») |
+| `feedback` | `customerId`, `rating`, `text?`, `locationId?`, `readAt?` (отзыв гостя владельцу, см. «Отзывы владельцу») |
 
 ### Пример программы
 
@@ -92,7 +93,16 @@
   "rewards": [
     { "id": "free-coffee", "counter": "stamps", "cost": 6, "attrs": { "public": { "title": "Бесплатный кофе" } } }
   ],
-  "reminders": { "almostThere": { "afterDays": 7 }, "winBack": { "afterDays": 30 } }
+  "reminders": { "almostThere": { "afterDays": 7 }, "winBack": { "afterDays": 30 } },
+  "referral": { "counter": "stamps", "referrerBonus": 2, "friendBonus": 1, "maxPer30Days": 5 },
+  "tiers": {
+    "basis": "visits",
+    "periodDays": 90,
+    "levels": [
+      { "id": "silver", "threshold": 5, "bonusPercent": 50, "attrs": { "public": { "title": "Серебро" } } },
+      { "id": "gold", "threshold": 12, "bonusPercent": 100, "attrs": { "public": { "title": "Золото" } } }
+    ]
+  }
 }
 ```
 
@@ -113,7 +123,7 @@
 
 Кэшбэк 5 % с чека, оплата баллами до 30 % чека, витрина с одной наградой, баланс сгорает через 180 дней без изменений, напоминание за 7 дней до сгорания (см. «Баллы, чеки и сгорание»).
 
-Сервер использует только `counters` (лимиты, `welcome`, `carryOver`, `earn`, `spend`, `expireAfterDays`), `rewards[].counter`, `rewards[].cost`, `reminders` и название награды `rewards[].attrs.public.title` в тексте напоминаний. `mechanic`, `assetPack` и `attrs` он хранит, не разбирая. Гость получает программу (скан, карты гостя) с `attrs` только области `public`.
+Сервер использует только `counters` (лимиты, `welcome`, `carryOver`, `earn`, `spend`, `expireAfterDays`), `rewards[].counter`, `rewards[].cost`, `reminders`, `referral`, `tiers` (кроме названий уровней) и название награды `rewards[].attrs.public.title` в тексте напоминаний. `mechanic`, `assetPack` и `attrs` он хранит, не разбирая. Гость получает программу (скан, карты гостя) с `attrs` только области `public`.
 
 ### Пользовательские сущности
 
@@ -131,7 +141,8 @@ DELETE /entities/{kind}/{id}
 ```
 
 - `filter` — JSON-массив условий языка отчётов, например `[{"field":"locationId","op":"eq","value":"loc_…"}]`; `cursor` — `nextCursor` предыдущей страницы, `limit` — до 200.
-- Создаются через CRUD только `location`, `register`, `program`, `segment`, `broadcast` (черновиком) и `x-*`. Бизнес и владелец появляются при регистрации, сотрудники — по приглашению, клиенты — при скане (а также при поиске по Guest code и при переносе карты), операции, списания, переносы карт и оплаты тарифа — командами. `operation`, `redemption`, `image`, `card-import` и `plan-payment` только читаются (картинки загружаются через `POST /images`). `segment`, `broadcast`, `image`, `card-import` и `plan-payment` видит только Owner.
+- Создаются через CRUD только `location`, `register`, `program`, `segment`, `broadcast` (черновиком) и `x-*`. Бизнес и владелец появляются при регистрации, сотрудники — по приглашению, клиенты — при скане (а также при поиске по Guest code, при переносе карты и по Referral link), операции, списания, переносы карт и оплаты тарифа — командами, отзывы — запросом гостя. `operation`, `redemption`, `image`, `card-import` и `plan-payment` только читаются (картинки загружаются через `POST /images`); у `feedback` можно только отметить прочтение (`PATCH` с `{ "read": true }`) и удалить отзыв. `segment`, `broadcast`, `image`, `card-import`, `plan-payment` и `feedback` видит только Owner.
+- Страницы списка идут от старых записей к новым, кроме `feedback`: отзывы — от новых к старым.
 - Удаление точки или кассы с историей переводит её в архив, программы — выключает (балансы и журнал остаются). Удаление картинки, которая была логотипом, убирает логотип. Перенос карты удаляется в любом статусе: ожидающая ссылка перестаёт работать, а операция уже забранного переноса остаётся. Клиента удаляет только сам гость (`DELETE /guest`).
 
 Счётчики, операции, подтверждения и тариф через CRUD **не меняются**, только командами ядра.
@@ -152,7 +163,7 @@ DELETE /entity-schemas/{kind}
 
 | Команда | Кто | Что делает |
 |---|---|---|
-| `accrual.create` `{customerId, programId, counter, amount \| receiptAmount, registerId?}` | Cashier, Owner | начисление с проверкой лимитов: `amount` единиц или баллы за сумму чека `receiptAmount` (см. «Баллы, чеки и сгорание»). Создаёт Operation. Если указан `registerId`, касса получает событие `accrual.created` |
+| `accrual.create` `{customerId, programId, counter, amount \| receiptAmount, registerId?}` | Cashier, Owner | начисление с проверкой лимитов: `amount` единиц или баллы за сумму чека `receiptAmount` (см. «Баллы, чеки и сгорание»). Создаёт Operation. Если указан `registerId`, касса получает событие `accrual.created`. Бонусы уровня и за приглашение друга сервер пишет тут же и возвращает в `bonuses` (см. «Уровни», «Приглашение друга») |
 | `redemption.request` `{customerId, programId, rewardId \| (counter, amount, receiptAmount), registerId?}` | Cashier, Owner | награда или скидка баллами (см. «Баллы, чеки и сгорание»). Проверяет баланс и push-ready. Создаёт Redemption `pending` и отправляет служебное уведомление с одноразовым `confirmToken`. У клиента в программе может быть только одно ожидающее списание: новый запрос отменяет прежнее |
 | `redemption.resend` `{redemptionId}` | гость, Cashier | повторно отправляет уведомление с новым `confirmToken` (старый перестаёт действовать), срок не продлевает |
 | `redemption.cancel` `{redemptionId}` | Cashier, Owner | отменяет ожидающее списание: статус `cancelled`, касса и гость получают `redemption.expired` |
@@ -227,6 +238,8 @@ DELETE /entity-schemas/{kind}
 | `export` | `POST /export` |
 | `branding` | загрузка картинок и логотип; гость видит логотип, фирменный цвет и свои картинки отметок, подписи сервиса нет (см. «Картинки и брендинг») |
 | `reminders` | напоминания: без функции сервер их не ставит в очередь и не доставляет (см. «Напоминания») |
+| `referrals` | приглашение друга: Referral link и бонусы за приглашение (см. «Приглашение друга») |
+| `tiers` | уровни: бонус уровня к начислениям, гость видит свой уровень (см. «Уровни») |
 
 ## API гостя
 
@@ -242,6 +255,9 @@ POST /guest/claim-install            { token }
 POST /guest/redemptions/{id}/confirm { token } — вызывается из обработчика нажатия на уведомление
 GET  /guest/code                     → { code, expiresAt } — Guest code для сканирования кассиром
 PATCH /guest/customers/{id}/attrs    { patch } — только область client
+POST /guest/customers/{id}/referral-link → { url, code } — Referral link гостя (см. «Приглашение друга»)
+POST /guest/referrals/accept         { code } → { businessId, cards } — принять приглашение друга
+POST /guest/customers/{id}/feedback  { rating, text? } → { id, createdAt } — отзыв владельцу (см. «Отзывы владельцу»)
 GET  /guest/recovery                 → { email? (маскированный), passkeys, social }
 POST /guest/recovery/passkey/register/options | /verify   по желанию
 POST /guest/recovery/passkey/login/options | /verify      восстановление на новом устройстве
@@ -273,6 +289,7 @@ DELETE /guest                        удаление данных (152-ФЗ)
 | `/?install=<token>` | `start_url` манифеста Install link (`GET /manifest/{token}`); `id` манифеста постоянный — `"/"`, иначе каждая установка станет отдельным приложением |
 | `/recover?token=<token>` | ссылка в письме восстановления; приложение передаёт токен в `POST /guest/recovery/email/verify` |
 | `/claim?token=<token>` | `claimUrl` переноса карты (Claim link); приложение передаёт токен в `POST /guest/card-imports/claim` |
+| `/invite?code=<code>` | Referral link гостя; приложение передаёт код в `POST /guest/referrals/accept` |
 | `/social/<provider>` | куда провайдер возвращает гостя после входа; приложение передаёт `state` и остальные параметры в `POST /guest/recovery/social/complete` |
 
 ### Ссылки на админку
@@ -367,7 +384,7 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | `operations` | все операции | `id`, `kind` (текст), `customerId`, `programId` (id), `counter` (текст), `amount`, `receiptAmount` (число; сумма чека в копейках, `null`, если её нет), `staffId`, `registerId`, `locationId` (id), `createdAt` (время) |
 | `scans` | все сканы | `id`, `customerId`, `registerId`, `locationId` (id), `createdAt` (время скана) |
 | `redemptions` | все списания | `id`, `customerId`, `programId` (id), `kind` (текст: `reward`, `discount`), `rewardId` (у скидки `null`), `counter`, `status` (текст), `cost`, `receiptAmount` (число), `staffId`, `registerId`, `locationId` (id), `requestedAt`, `expiresAt`, `confirmedAt`, `createdAt` (= `requestedAt`) (время) |
-| `notifications` | служебные уведомления, уведомления рассылок и напоминания клиентам бизнеса | `id`, `kind` (текст: `redemption.confirm`, `broadcast`, `reminder.almostThere`, `reminder.rewardWaiting`, `reminder.winBack`, `reminder.expiring`), `customerId`, `broadcastId` (id), `createdAt` (время) |
+| `notifications` | служебные уведомления, уведомления рассылок и напоминания клиентам бизнеса | `id`, `kind` (текст: `redemption.confirm`, `broadcast`, `reminder.almostThere`, `reminder.rewardWaiting`, `reminder.winBack`, `reminder.expiring`, `referral.rewarded`), `customerId`, `broadcastId` (id), `createdAt` (время) |
 | `entities:x-<вид>` | пользовательские сущности этого вида | `id`, `createdAt`, `updatedAt` (время), `attrs.<область>.<путь>` |
 
 `customerId` — действующий клиент (после объединения карт при восстановлении), как в журнале операций. Строки удалённых гостей остаются во всех наборах, кроме `customers`, обезличенными. Owner читает все области attrs.
@@ -680,7 +697,7 @@ GET  /images/{imageId}   байты картинки, без входа
 
 **Новая карта после награды** начинается всегда: списание вычитает стоимость награды, и карта продолжается с остатка (без переноса — с нуля). Отдельной настройки нет.
 
-Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка), `import` (перенос карты: гость забрал отметки по Claim link), `expiry` (сгорание баланса, пишет сервер). У `adjustment` есть поле `reason` — причина, которую указал владелец. У `import` `staffId` — владелец, создавший перенос, кассы нет. У `expiry` нет ни сотрудника, ни кассы. У начисления за чек и у списания скидкой есть `receiptAmount`.
+Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка), `import` (перенос карты: гость забрал отметки по Claim link), `expiry` (сгорание баланса, пишет сервер), `tier` (бонус уровня) и `referral` (бонус за приглашение друга) — их сервер пишет вместе с начислением сотрудника ([ADR-0012](adr/0012-server-bonuses.md)). Лимиты `maxPerOperation`, `maxPerDay`, `cooldownMinutes` и значение уровня считают только `accrual`. У `adjustment` есть поле `reason` — причина, которую указал владелец. У `import` `staffId` — владелец, создавший перенос, кассы нет. У `expiry` нет ни сотрудника, ни кассы. У начисления за чек и у списания скидкой есть `receiptAmount`.
 
 ## Баллы, чеки и сгорание
 
@@ -714,6 +731,71 @@ GET  /images/{imageId}   байты картинки, без входа
 - фоновым обходом в течение минуты после срока.
 
 Поэтому чтение может ещё до минуты показывать старый баланс после времени сгорания. Счётчик без `expireAfterDays` не сгорает. Выключение сгорания в программе останавливает его сразу и для старых балансов. Напоминание о сгорании — правило `expiring` (см. «Напоминания»).
+
+## Приглашение друга
+
+Гость приглашает друга личной ссылкой — **Referral link**. Друг получает карту бизнеса сразу, а бонусы оба получают после первой покупки друга, то есть после его первого начисления сотрудником. Решение — [ADR-0012](adr/0012-server-bonuses.md).
+
+**Настройка** — блок `referral` программы:
+
+| Поле | Что значит |
+|---|---|
+| `counter` | счётчик программы, на который идут оба бонуса |
+| `referrerBonus` | бонус пригласившему, 1–100 |
+| `friendBonus` | бонус другу, 0–100; `welcome + friendBonus` этого счётчика должно быть меньше самой дешёвой награды |
+| `maxPer30Days` | сколько бонусов за приглашения один гость получает за скользящие 30 дней, 1–100 |
+
+Нет блока — приглашения выключены, `PATCH` с `"referral": null` выключает их. Ошибки — `VALIDATION_FAILED` с `details.field: "referral.<поле>"`. Сохранить блок можно на любом тарифе, но ссылки и бонусы работают, только если в действующем тарифе бизнеса есть функция `referrals`. Гость видит блок `referral` программы только тогда.
+
+**Ссылка.** `POST /guest/customers/{customerId}/referral-link` → `{ url, code }`, `url` = `https://nextcupfree.com/invite?code=<code>`. Ссылка постоянная: каждый вызов возвращает тот же код, её можно отправить многим друзьям. Код — не секрет: он только называет пригласившего. Отказы: чужой или неизвестный клиент — `NOT_FOUND`; нет функции `referrals` — `FEATURE_NOT_IN_PLAN`; ни у одной активной программы бизнеса нет `referral` — `VALIDATION_FAILED`, `details.field: "customerId"`, `details.reason: "noReferralProgram"`.
+
+**Друг открывает ссылку.** Приложение вызывает `POST /guest/referrals/accept` `{ code }`. Если у устройства нет cookie, сервер создаёт гостя и устройство, как при первом скане; при отказе они не создаются. Отказ — `VALIDATION_FAILED`, `details.field: "code"`, `details.reason` по порядку:
+
+- `unknown` — кода нет или его клиент удалён;
+- `program` — нет функции `referrals` или ни у одной активной программы бизнеса нет `referral`;
+- `own` — гость открыл свою же ссылку;
+- `customer` — у гостя уже есть карта в этом бизнесе.
+
+Иначе сервер создаёт клиента в бизнесе ссылки (новый Guest marker, без кассы и без приветственных отметок: вместо них друг получит `friendBonus`) и запоминает приглашение. Пока первого начисления нет, у карты друга есть `referral: { status: "pending" }`. Повтор с тем же `Idempotency-Key` даёт тот же ответ.
+
+**Бонусы.** Первое начисление сотрудника (`accrual.create`) новому клиенту в этом бизнесе, в любой программе, завершает приглашение:
+
+- если у программы начисления есть `referral` и в тарифе есть `referrals`, друг получает `friendBonus`, а пригласивший — `referrerBonus`. Это Operation вида `referral` на счётчике `referral.counter`, без сотрудника и без кассы, в той же транзакции, что и начисление. Пригласивший получает служебное уведомление `referral.rewarded` («Ваш друг пришёл: +2 отметки»), согласие на рассылки для него не нужно;
+- если пригласивший уже получил `maxPer30Days` бонусов за скользящие 30 дней или удалил свои данные, бонус получает только друг, уведомления нет;
+- если у программы нет `referral` или в тарифе нет `referrals`, приглашение заканчивается без бонусов.
+
+Следующие начисления приглашение не трогают. Если перенос (`carryOver`) выключен, бонус уменьшается до места, оставшегося до самой дорогой награды, а без места не пишется; начисление сотрудника бонус никогда не отклоняет. Если карты друга при восстановлении объединяются с его более старой картой в этом бизнесе, приглашение заканчивается без бонусов: друг не был новым гостем. Если гость удаляет данные, его незавершённые приглашения заканчиваются, а ссылка перестаёт работать.
+
+## Уровни
+
+**Tier** (уровень) — ступень клиента в программе по его визитам или сумме чеков за последние дни. На уровне каждое начисление сотрудника получает бонус уровня. Решение — [ADR-0012](adr/0012-server-bonuses.md).
+
+**Настройка** — блок `tiers` программы:
+
+| Поле | Что значит |
+|---|---|
+| `basis` | `visits` — число начислений сотрудников в программе; `receipts` — сумма чеков этих начислений в копейках (нужен счётчик с `earn`) |
+| `periodDays` | за сколько последних дней считать, 30–730 |
+| `levels` | 1–5 уровней: `id` (`a-z`, `0-9`, `-`), `threshold` (порог: визиты или копейки, строго растёт), `bonusPercent` (бонус уровня, 1–500 %, не убывает), `attrs.public.title` (название для гостя) |
+
+Нет блока — уровней нет, `PATCH` с `"tiers": null` их выключает. Ошибки — `VALIDATION_FAILED`, `details.field: "tiers.<путь>"`, например `tiers.levels.1.threshold`. Сохранить блок можно на любом тарифе; бонусы уровня сервер пишет, а гость видит уровни, только если в тарифе есть функция `tiers`.
+
+**Значение уровня** считается в момент чтения за скользящие `periodDays` дней, включая текущее начисление: `visits` — число Operation `accrual` программы (по любому счётчику), `receipts` — сумма их `receiptAmount`. Уровень — самый высокий, порог которого не больше значения; ниже первого порога уровня нет. Старые визиты выходят из периода, поэтому уровень может и понизиться. У клиента это поле `tiers`: `{ [programId]: { level, value, next? } }`, где `level` — id уровня или `null`, `next` — следующий уровень и его порог. Сотрудники видят его всегда, гость — только с функцией `tiers`.
+
+**Бонус уровня.** После начисления сотрудника, если у клиента есть уровень, сервер пишет Operation `tier` на тот же счётчик, с тем же сотрудником и кассой: `floor(amount × bonusPercent / 100)` (0 — ничего). Начисление, которое подняло уровень, уже получает его бонус. Лимиты начисления и значение уровня бонус не считают. Если перенос выключен, бонус уменьшается до оставшегося места, как бонус за приглашение. Ответ `accrual.create` содержит бонусы в `bonuses`, касса и гость получают по событию `accrual.created` на каждый бонус. Уведомления о новом уровне нет: гость видит его на карте.
+
+## Отзывы владельцу
+
+**Feedback** (отзыв владельцу) — личный отзыв гостя, который видит только владелец бизнеса. Публичный отзыв на картах — это Review link, он не связан с отзывом владельцу.
+
+`POST /guest/customers/{customerId}/feedback` `{ rating, text? }` → `201 { id, createdAt }`, на любом тарифе:
+
+- `rating` — 1–5;
+- `text` — по желанию, сервер обрезает пробелы по краям, не больше 1000 символов; переносы строк можно, другие управляющие символы — `VALIDATION_FAILED`, `details.field: "text"`;
+- чужой, неизвестный или удалённый клиент — `NOT_FOUND`;
+- не больше одного отзыва от клиента за скользящие 24 часа — `LIMIT_EXCEEDED`, `details.limit: "feedback"`, `details.retryAfterSeconds`.
+
+Отзыв — сущность ядра `feedback`: `customerId`, `rating`, `text?`, `locationId?` (точка последнего скана клиента), `readAt?`, `createdAt`. Её видит только Owner (кассиру — `FORBIDDEN`), список идёт от новых к старым, фильтры — `readAt` (`exists`), `rating`, `locationId`, `customerId`, `createdAt`. `PATCH /entities/feedback/{id}` `{ "read": true }` один раз ставит `readAt` (повтор оставляет первое время), `DELETE` удаляет отзыв. Создать или изменить отзыв по-другому нельзя. Гость свои отзывы не читает. После объединения карт отзыв показывает действующего клиента, а при удалении данных гостя его отзывы удаляются: в тексте могут быть личные данные.
 
 ## Вход через провайдеров
 
