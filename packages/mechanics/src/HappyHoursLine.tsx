@@ -1,4 +1,4 @@
-import { useLocale, useT } from "@nextcupfree/ui";
+import { translate, useLocale, useT, type Locale } from "@nextcupfree/ui";
 import { useEffect, useState } from "react";
 import { mechanicsMessages } from "./messages.ts";
 import type { HappyHoursWindowLike, ProgramLike } from "./types.ts";
@@ -8,8 +8,6 @@ import "./happy-hours.css";
 const defaultTimeZone = "Europe/Moscow";
 const minuteMs = 60_000;
 const weekdayIndex: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
-const dayNames = { ru: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"], en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] } as const;
-const everyDay = { ru: "Каждый день", en: "Every day" } as const;
 
 const minutesOf = (time: string) => {
   const [h = "0", m = "0"] = time.split(":");
@@ -41,10 +39,10 @@ export function activeWindow(program: Pick<ProgramLike, "happyHours">, now: numb
 }
 
 /** ISO weekdays as short names with consecutive runs of three or more joined: «Пн–Пт», «Сб, Вс». */
-export function formatDays(days: readonly number[], locale: "ru" | "en"): string {
+export function formatDays(days: readonly number[], locale: Locale): string {
   const sorted = [...new Set(days)].filter((d) => d >= 1 && d <= 7).sort((a, b) => a - b);
-  if (sorted.length === 7) return everyDay[locale];
-  const names = dayNames[locale];
+  if (sorted.length === 7) return translate(mechanicsMessages, locale, "happyHours.everyDay", {});
+  const name = (d: number) => translate(mechanicsMessages, locale, `happyHours.day.${d as 1 | 2 | 3 | 4 | 5 | 6 | 7}`, {});
   const runs: number[][] = [];
   for (const d of sorted) {
     const run = runs.at(-1);
@@ -52,7 +50,7 @@ export function formatDays(days: readonly number[], locale: "ru" | "en"): string
     else runs.push([d]);
   }
   return runs
-    .flatMap((run) => (run.length >= 3 ? [`${names[(run[0] ?? 1) - 1]}–${names[(run.at(-1) ?? 1) - 1]}`] : run.map((d) => names[d - 1])))
+    .flatMap((run) => (run.length >= 3 ? [`${name(run[0] ?? 1)}–${name(run.at(-1) ?? 1)}`] : run.map(name)))
     .join(", ");
 }
 
@@ -77,14 +75,13 @@ export function HappyHoursLine({ program, now, className }: { program: ProgramLi
   const current = useNow(now);
   const h = program.happyHours;
   if (!h || h.windows.length === 0) return null;
-  const lang = locale === "en" ? "en" : "ru";
   const active = activeWindow(program, current);
   return (
     <div className={className ?? "ncf-happy-hours"}>
       {active ? <p className="ncf-happy-hours__now">{t("happyHours.now", { percent: active.bonusPercent, to: active.to })}</p> : null}
       {h.windows.map((w, i) => (
         <p key={i} className="ncf-happy-hours__window">
-          {t("happyHours.window", { days: formatDays(w.days, lang), from: w.from, to: w.to, percent: w.bonusPercent })}
+          {t("happyHours.window", { days: formatDays(w.days, locale), from: w.from, to: w.to, percent: w.bonusPercent })}
         </p>
       ))}
     </div>
