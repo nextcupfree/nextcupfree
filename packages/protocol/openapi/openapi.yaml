@@ -378,7 +378,10 @@ paths:
         operation. Unknown or expired state → `NOT_FOUND`. The simulated
         provider's `authorizeUrl` carries the state as the `state` query
         parameter; like the real ones, simulated Telegram and VK ID report
-        no email.
+        no email, simulated Google and Apple report a verified one. Simulated
+        Apple, like the real one, answers with a form: to go the whole way,
+        post the parameters with the state to `socialReturn` and pass what
+        its `Location` carries to `complete`.
       x-test-only: true
       security: []
       requestBody:
@@ -948,7 +951,7 @@ paths:
         `/auth/social/complete`. Sets the `ncf_social` cookie that binds the
         state to this browser. `link` needs a staff session (the same Staff
         member must complete it); `signUp` needs `businessName`, and a provider
-        that never returns an email (`telegram`) also needs `email`
+        that never returns an email (`telegram`, `vk`) also needs `email`
         (`VALIDATION_FAILED`, `field: email`, `reason: required`).
         `businessName`, `email` and `locale` are ignored for `signIn` and
         `link`. A provider that is not enabled (see `Meta.socialProviders`)
@@ -981,6 +984,86 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /social/{provider}/return/{app}:
+    get:
+      tags: [auth]
+      operationId: socialReturnGet
+      summary: Bring the browser back from a provider that answers with a form (GET variant)
+      description: |
+        Same as the `POST` variant, with the fields in the query (a provider
+        may come back with `GET`, for example when the person cancels).
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SocialProvider"
+        - $ref: "#/components/parameters/SocialReturnApp"
+        - name: state
+          in: query
+          schema:
+            type: string
+            maxLength: 4096
+        - name: code
+          in: query
+          schema:
+            type: string
+            maxLength: 4096
+        - name: error
+          in: query
+          schema:
+            type: string
+            maxLength: 4096
+      responses:
+        "303":
+          $ref: "#/components/responses/SocialReturn"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+    post:
+      tags: [auth]
+      operationId: socialReturn
+      summary: Bring the browser back from a provider that answers with a form
+      description: |
+        Browser-only: the provider's page posts here (cross-site), not the
+        SDK. Only for enabled providers that answer with a form (`apple`:
+        Sign in with Apple sends the email only with `response_mode=form_post`,
+        and the apps are static pages that cannot take a POST). The server
+        keeps only `state`, `code` and `error`, drops every other field
+        (`user`, `id_token` …) and answers `303` to the app's own
+        `/social/<provider>` with them in the query; the app then calls the
+        usual `complete` (`app` `guest` → the guest app and
+        `guestSocialComplete`, `staff` → the admin app and
+        `authSocialComplete`). The address of the app comes from the server's
+        configuration, never from the request. The operation changes nothing:
+        it reads and sets no cookies and does not take the state, so it takes
+        any `Origin`. Another provider, an unknown provider or `app` →
+        `NOT_FOUND`; a field longer than 4096 characters or a body over 16 KB
+        → `VALIDATION_FAILED`.
+      x-read-only: true
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SocialProvider"
+        - $ref: "#/components/parameters/SocialReturnApp"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/SocialReturnForm"
+      responses:
+        "303":
+          $ref: "#/components/responses/SocialReturn"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
         "404":
           $ref: "#/components/responses/NotFound"
         "429":
@@ -2602,6 +2685,16 @@ components:
       description: Social provider, one of `Meta.socialProviders`.
       schema:
         $ref: "#/components/schemas/SocialProviderId"
+    SocialReturnApp:
+      name: app
+      in: path
+      required: true
+      description: |
+        Which app the browser goes back to: `guest` (guest app) or `staff`
+        (admin app). Any other value is an unknown path (`NOT_FOUND`).
+      schema:
+        type: string
+        pattern: "^[a-z]{1,16}$"
     RegisterId:
       name: registerId
       in: path
@@ -2717,6 +2810,23 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    SocialReturn:
+      description: |
+        Back to the app: `Location` is `<app URL>/social/<provider>` with the
+        kept `state`, `code` and `error` in the query.
+      headers:
+        Location:
+          schema:
+            type: string
+            format: uri
+        Cache-Control:
+          description: "`no-store`"
+          schema:
+            type: string
+        Referrer-Policy:
+          description: "`no-referrer`"
+          schema:
+            type: string
     ForbiddenOrNotInPlan:
       description: "`FORBIDDEN` (role, attrs scope) or `FEATURE_NOT_IN_PLAN` (`details.feature`)"
       content:
@@ -2820,8 +2930,9 @@ components:
         socialProviders:
           type: array
           description: |
-            Enabled Social providers (`telegram`, `yandex`, `vk`; more may
-            appear later). Apps show buttons only for providers they know.
+            Enabled Social providers (`telegram`, `yandex`, `vk`, `google`,
+            `apple`; more may appear later). Apps show buttons only for
+            providers they know.
             Absent or empty when Social sign-in is off.
           items:
             $ref: "#/components/schemas/SocialProviderId"
@@ -4225,7 +4336,7 @@ components:
     SocialProviderId:
       type: string
       pattern: "^[a-z][a-z0-9-]{1,31}$"
-      description: Social provider id; known values `telegram`, `yandex`, `vk`.
+      description: Social provider id; known values `telegram`, `yandex`, `vk`, `google`, `apple`.
     SocialStart:
       type: object
       required: [authorizeUrl, expiresAt]
@@ -4268,6 +4379,21 @@ components:
           maxLength: 200
           pattern: "^/([^/\\\\][^\\\\]*)?$"
           description: Path of the guest app to open after `complete`.
+    SocialReturnForm:
+      type: object
+      description: |
+        What a provider posts back. Only `state`, `code` and `error` are kept;
+        any other field is accepted and dropped.
+      properties:
+        state:
+          type: string
+          maxLength: 4096
+        code:
+          type: string
+          maxLength: 4096
+        error:
+          type: string
+          maxLength: 4096
     SocialCompleteInput:
       type: object
       required: [state, params]

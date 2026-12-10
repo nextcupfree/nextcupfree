@@ -3,8 +3,8 @@ import { type Running, start } from "../app.ts";
 import { loadConfig, parseSocialProviders } from "../platform/config.ts";
 
 describe("MOCK_SOCIAL_PROVIDERS", () => {
-  it("enables the three providers by default and none with off", () => {
-    expect(loadConfig({ PORT: "0" }).socialProviders).toEqual(["telegram", "yandex", "vk"]);
+  it("enables the five providers by default and none with off", () => {
+    expect(loadConfig({ PORT: "0" }).socialProviders).toEqual(["telegram", "yandex", "vk", "google", "apple"]);
     expect(parseSocialProviders("off")).toEqual([]);
     expect(parseSocialProviders(" ")).toEqual([]);
     expect(parseSocialProviders("vk, vk,telegram")).toEqual(["vk", "telegram"]);
@@ -64,6 +64,37 @@ describe("/_dev/social/{provider}", () => {
     // Simulated Telegram, like Telegram, reports no email.
     expect(running?.app.store.socialCodes.get(code)).toMatchObject({ provider: "telegram", subject: "anna" });
     expect(running?.app.store.socialCodes.get(code)?.email).toBeUndefined();
+  });
+
+  it("answers like Apple with a form to the app's socialReturn, which keeps state and code only", async () => {
+    const { authorizeUrl, state } = await started("apple");
+    expect(await (await fetch(authorizeUrl)).text()).toContain('name="email"');
+    const res = await fetch(authorizeUrl.split("?")[0] ?? "", {
+      method: "POST",
+      redirect: "manual",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ state, subject: "anna", email: "anna@privaterelay.appleid.com", emailVerified: "1" }).toString(),
+    });
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('action="http://localhost:5173/api/v1/social/apple/return/guest"');
+    const fields = Object.fromEntries([...html.matchAll(/name="([^"]+)" value="([^"]*)"/g)].map((m) => [m[1], (m[2] ?? "").replace(/&#34;/g, '"')]));
+    expect(fields["state"]).toBe(state);
+    expect(fields["user"]).toContain("firstName");
+    expect(running?.app.store.socialCodes.get(fields["code"] ?? "")).toMatchObject({ provider: "apple", email: "anna@privaterelay.appleid.com" });
+
+    // The app origin proxies /api to the mock; here the form goes to the mock directly, from Apple's origin.
+    const back = await fetch(`${running?.url}/api/v1/social/apple/return/guest`, {
+      method: "POST",
+      redirect: "manual",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: "https://appleid.apple.com" },
+      body: new URLSearchParams(fields as Record<string, string>).toString(),
+    });
+    expect(back.status).toBe(303);
+    expect(back.headers.get("referrer-policy")).toBe("no-referrer");
+    const location = new URL(back.headers.get("location") ?? "");
+    expect(`${location.origin}${location.pathname}`).toBe("http://localhost:5173/social/apple");
+    expect(Object.fromEntries(location.searchParams)).toEqual({ state, code: fields["code"] });
   });
 
   it("answers 404 for an unknown state and without test support", async () => {

@@ -63,4 +63,18 @@ describe("«Link an account» on the card", () => {
     const group = await screen.findByRole("group", { name: "Привязать кабинет" });
     expect([...group.querySelectorAll(".ncf-social__name")].map((n) => n.textContent)).toEqual(["Яндекс ID", "VK ID", "Telegram"]);
   });
+
+  it("shows Google and Apple in the language's order", async () => {
+    const five = { ...meta, socialProviders: ["telegram", "yandex", "vk", "google", "apple"] };
+    const names = async (locale: "en" | "ru", heading: string) => {
+      const server = fakeServer({ "GET /meta": () => ({ body: five }), "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }) });
+      const view = renderApp({ route: "/cards/bus_1", server, cards: cardsState([card()]), locale });
+      const group = await screen.findByRole("group", { name: heading });
+      const out = [...group.querySelectorAll(".ncf-social__name")].map((n) => n.textContent);
+      view.unmount();
+      return out;
+    };
+    expect(await names("en", "Link an account")).toEqual(["Google", "Apple", "Telegram", "Yandex ID", "VK ID"]);
+    expect(await names("ru", "Привязать кабинет")).toEqual(["Яндекс ID", "VK ID", "Telegram", "Google", "Apple"]);
+  });
 });

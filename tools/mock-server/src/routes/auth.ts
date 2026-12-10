@@ -4,7 +4,9 @@ import type { S, StaffRec } from "../store/store.ts";
 import { staffOf } from "../services/access.ts";
 import { acceptInvite, currentSession, emailLink, signInPasskeyOwner, signUp, verifyEmailLink } from "../services/auth.ts";
 import { authenticationOptions, passkeyView, registrationOptions, verifyAuthentication, verifyRegistration } from "../services/passkeys.ts";
-import { completeStaff, staffIdentities, startStaff, unlinkStaff } from "../services/social.ts";
+import { completeStaff, maxReturnBody, returnFromProvider, staffIdentities, startStaff, unlinkStaff } from "../services/social.ts";
+import { invalid } from "../platform/errors.ts";
+import type { Ctx } from "../platform/http.ts";
 
 export const authHandlers: Handlers = {
   authSignUp: ({ app, body }) => {
@@ -32,6 +34,13 @@ export const authHandlers: Handlers = {
   authSocialStart: (ctx) => startStaff(ctx, ctx.params["provider"] ?? "", ctx.body as S["SocialStaffStartInput"]),
   authSocialComplete: (ctx) => completeStaff(ctx, ctx.body as S["SocialCompleteInput"]),
   getStaffSocial: (ctx) => ok(staffIdentities(ctx)),
+  socialReturn: (ctx) => returnFromProvider(ctx.app, ctx.params["provider"] ?? "", ctx.params["app"] ?? "", () => postedForm(ctx)),
+  socialReturnGet: (ctx) =>
+    returnFromProvider(ctx.app, ctx.params["provider"] ?? "", ctx.params["app"] ?? "", () => {
+      const fields = new URLSearchParams();
+      for (const [k, v] of Object.entries(ctx.query)) if (typeof v === "string") fields.set(k, v);
+      return fields;
+    }),
   authSocialUnlink: (ctx) => {
     unlinkStaff(ctx, ctx.params["provider"] ?? "");
     return noContent();
@@ -64,3 +73,13 @@ export const authHandlers: Handlers = {
     return { status: 200, body: session, cookies: [cookie] };
   },
 };
+
+/** The provider's form post (`application/x-www-form-urlencoded`, at most 16 KB). */
+function postedForm(ctx: Ctx): URLSearchParams {
+  const raw = ctx.raw;
+  if (!raw || raw.bytes.length === 0) return new URLSearchParams();
+  if (raw.bytes.length > maxReturnBody) throw invalid("body", `the form is larger than ${maxReturnBody} bytes`);
+  const type = (raw.contentType ?? "").split(";")[0]?.trim().toLowerCase();
+  if (type !== "application/x-www-form-urlencoded") throw invalid("body", "expected an application/x-www-form-urlencoded form");
+  return new URLSearchParams(Buffer.from(raw.bytes).toString("utf8"));
+}

@@ -20,6 +20,12 @@ const maxBodyBytes = 1024 * 1024;
 /** Operations outside the mock's scope (none at the moment; the mock covers the whole protocol). */
 export const notImplementedOperations: ReadonlySet<OperationId> = new Set<OperationId>([]);
 
+/**
+ * Operations a provider's page calls cross-site and that change nothing (no cookies read or set):
+ * they take any Origin (docs/protocol.md «Вход через провайдеров»).
+ */
+const anyOrigin: ReadonlySet<OperationId> = new Set<OperationId>(["socialReturn"]);
+
 /** Operations whose body depends on `kind`; their handlers validate it. */
 const kindBodies: ReadonlySet<OperationId> = new Set<OperationId>(["createEntity", "updateEntity"]);
 
@@ -44,7 +50,7 @@ export function createRouter(app: App, handlers: Handlers, extra?: Extra) {
       if (notImplementedOperations.has(route.operationId)) throw notImplemented(route.operationId);
 
       const cookies = parseCookies(req.headers.cookie);
-      checkOrigin(req, cookies, app.allowedOrigins());
+      if (!anyOrigin.has(route.operationId)) checkOrigin(req, cookies, app.allowedOrigins());
 
       const query: Record<string, unknown> = {};
       for (const p of route.params) {

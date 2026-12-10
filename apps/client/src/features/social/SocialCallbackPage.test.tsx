@@ -14,7 +14,7 @@ const callback = (provider = "telegram") => {
 
 function server(complete: Handler) {
   return fakeServer({
-    "GET /meta": () => ({ body: { ...meta, socialProviders: ["telegram", "yandex", "vk"] } }),
+    "GET /meta": () => ({ body: { ...meta, socialProviders: ["telegram", "yandex", "vk", "google", "apple"] } }),
     "GET /guest/recovery": () => ({ body: { passkeys: [], social: [{ provider: "telegram", linkedAt: "2026-12-10T10:00:00Z" }] } }),
     "GET /guest/cards": () => ({ body: { cards: [card()] } }),
     "POST /guest/recovery/social/complete": complete,
@@ -32,6 +32,13 @@ describe("SocialCallbackPage", () => {
     const [call] = srv.find("POST /guest/recovery/social/complete");
     expect(call?.body).toEqual({ state, params: { code: "abc" } });
     expect(call?.headers.get("Idempotency-Key")).toBeTruthy();
+  });
+
+  it("links an Apple account that came back through the server", async () => {
+    const srv = server(() => ({ body: { outcome: "linked", returnTo: "/cards/bus_1", cards: [card()] } }));
+    renderApp({ route: callback("apple"), server: srv });
+    expect(await screen.findByText("Account linked: Apple")).toBeTruthy();
+    expect(srv.find("POST /guest/recovery/social/complete")[0]?.body).toEqual({ state, params: { code: "abc" } });
   });
 
   it("restores the cards linked to the account", async () => {

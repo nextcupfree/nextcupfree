@@ -1,18 +1,20 @@
-// Simulated Social provider page (docs/protocol.md, «Вход через Telegram, Яндекс ID и VK ID»):
+// Simulated Social provider page (docs/protocol.md, «Вход через провайдеров»):
 // `GET /_dev/social/{provider}?state=…` asks which provider account signs in; the form posts to the
 // same path, the page issues the simulated provider's code and sends the browser back to the app
-// (`/social/<provider>?state=…&code=…`), as a real provider would. Test builds only; no scripts.
+// (`/social/<provider>?state=…&code=…`), as a real provider would. A provider that answers with a
+// form (Apple) gets a second page whose button posts `state`, `code` and a name to the app's
+// `socialReturn`, as Apple's page does (Apple submits it by script; this page has no scripts).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { App } from "../app.ts";
 import { logger } from "../platform/log.ts";
-import { authorize, callbackUrl, liveState, withoutEmail } from "../services/social.ts";
+import { authorize, callbackUrl, liveState, returnsByForm, returnUrl, withoutEmail } from "../services/social.ts";
 
 const log = logger("dev-social");
 const maxFormBytes = 4096;
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const providerNames: Record<string, string> = { telegram: "Telegram", yandex: "Яндекс ID", vk: "VK ID" };
+const providerNames: Record<string, string> = { telegram: "Telegram", yandex: "Яндекс ID", vk: "VK ID", google: "Google", apple: "Apple" };
 
 // Browsers apply `form-action` to the redirect after a form post too: both app origins must be allowed.
 function headersFor(app: App) {
@@ -42,6 +44,25 @@ function page(provider: string, state: string): string {
 <label>Идентификатор кабинета <input name="subject" required maxlength="64" value="demo"></label>
 ${emailField}
 <button type="submit">Войти</button>
+</form>
+</body></html>`;
+}
+
+/** What a form-answering provider shows last: a form that posts its answer to the app's `socialReturn`. */
+function formReturnPage(provider: string, action: string, fields: Record<string, string>): string {
+  const name = escape(providerNames[provider] ?? provider);
+  const hidden = Object.entries(fields)
+    .map(([k, v]) => `<input type="hidden" name="${escape(k)}" value="${escape(v)}">`)
+    .join("\n");
+  return `<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>mock-server · вход через ${name}</title>
+<style>body{font:16px system-ui,sans-serif;margin:2rem;max-width:30rem}button{font:inherit;padding:.5rem 1rem}</style>
+</head><body>
+<h1>Имитация входа: ${name}</h1>
+<p>${name} отвечает формой: она уходит на сервер, а сервер возвращает вас в приложение.</p>
+<form method="post" action="${escape(action)}">
+${hidden}
+<button type="submit">Вернуться в приложение</button>
 </form>
 </body></html>`;
 }
@@ -87,6 +108,13 @@ export function socialPage(app: App, req: IncomingMessage, res: ServerResponse, 
       }
       const email = form.get("email")?.trim();
       const { params } = authorize(app, { state, subject, ...(email ? { email, emailVerified: form.get("emailVerified") === "1" } : {}) });
+      if (returnsByForm.has(provider)) {
+        log.debug("authorized by the page, answering with a form", { provider, app: rec.app });
+        // Like Apple's first answer: the name comes along, and the server must drop it.
+        const fields = { ...params, state, user: JSON.stringify({ name: { firstName: "Demo", lastName: "Guest" } }) };
+        res.writeHead(200, headersFor(app)).end(formReturnPage(provider, returnUrl(app, rec), fields));
+        return;
+      }
       const back = new URL(callbackUrl(app, rec));
       back.searchParams.set("state", state);
       for (const [k, v] of Object.entries(params)) back.searchParams.set(k, v);

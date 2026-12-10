@@ -45,6 +45,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     guestAppUrl: (env["MOCK_GUEST_APP_URL"] ?? "http://localhost:5173").replace(/\/+$/, ""),
     adminAppUrl: (env["MOCK_ADMIN_APP_URL"] ?? "http://localhost:5174").replace(/\/+$/, ""),
     planOffers: parsePlanOffers(env["MOCK_PLAN_OFFERS"] ?? defaultPlanOffers),
-    socialProviders: parseSocialProviders(env["MOCK_SOCIAL_PROVIDERS"] ?? "telegram,yandex,vk"),
+    socialProviders: parseSocialProviders(env["MOCK_SOCIAL_PROVIDERS"] ?? "telegram,yandex,vk,google,apple"),
   };
 }

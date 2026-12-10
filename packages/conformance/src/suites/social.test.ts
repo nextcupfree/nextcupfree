@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   Actor, admin, advance, freshEmail, freshSubject, guestSocial, lastEmail, refusal, scanIn, skipIfNotImplemented, socialCallback, socialProviders,
-  staffSocial, startGuestSocial, startStaffSocial, world, type SocialAccount, type World,
+  socialReturn, staffSocial, startGuestSocial, startStaffSocial, throughReturn, world, type SocialAccount, type World,
 } from "../support.ts";
 
 type Ctx = { skip: (note?: string) => never };
@@ -376,5 +376,135 @@ describe("social sign-in: guest «Привязать кабинет»", () => {
     skipIfNotImplemented(ctx, async () => {
       await needProviders(ctx, "telegram");
       expect(await refusal(ctx, () => admin.client.testSupport.socialAuthorize({ state: "x".repeat(43), subject: "nobody" }))).toMatchObject({ code: "NOT_FOUND" });
+    }));
+});
+
+describe("social sign-in: Google and Apple", () => {
+  let w: World;
+  beforeEach(async () => {
+    w = await world();
+  });
+
+  it("signs a business up with Google's verified email and continues by email when another one is typed", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await needProviders(ctx, "google");
+      const email = freshEmail("google-owner");
+      const account = { subject: freshSubject("g"), email };
+      const owner = new Actor("owner");
+      const out = await staffSocial(owner, "google", account, { intent: "signUp", businessName: "Кофейня через Google", locale: "en" });
+      expect(out.outcome).toBe("signedIn");
+      expect(out.session?.staff).toMatchObject({ role: "owner", email });
+      expect((await owner.client.auth.social.list()).identities.map((i) => i.provider)).toEqual(["google"]);
+      const later = await staffSocial(new Actor("laptop"), "google", account, { intent: "signIn" });
+      expect(later.session?.staff.id).toBe(out.session?.staff.id);
+
+      const typed = freshEmail("typed");
+      const other = new Actor("other");
+      const viaTyped = await staffSocial(other, "google", { subject: freshSubject("g"), email: freshEmail("g") }, { intent: "signUp", businessName: "Кофейня", email: typed });
+      expect(viaTyped).toMatchObject({ outcome: "checkEmail" });
+      expect(other.has("ncf_staff")).toBe(false);
+      expect((await lastEmail(typed, "sign-up")).token).toBeTruthy();
+    }));
+
+  it("signs a business up with Apple's email through the form return and signs in with it later", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await needProviders(ctx, "apple");
+      const email = freshEmail("apple-owner");
+      const account = { subject: freshSubject("apple"), email };
+      const owner = new Actor("owner");
+      const out = await staffSocial(owner, "apple", account, { intent: "signUp", businessName: "Кофейня через Apple" });
+      expect(out.outcome).toBe("signedIn");
+      expect(out.session?.staff).toMatchObject({ role: "owner", email });
+      expect((await owner.client.auth.social.list()).identities.map((i) => i.provider)).toEqual(["apple"]);
+      const later = await staffSocial(new Actor("laptop"), "apple", account, { intent: "signIn" });
+      expect(later.session?.staff.id).toBe(out.session?.staff.id);
+    }));
+
+  it("links Apple on the card through the form return and recovers the cards with it", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await needProviders(ctx, "apple");
+      const cid = await scanIn(w.a, w.guest);
+      const account: SocialAccount = { subject: freshSubject("apple") };
+      expect(await guestSocial(w.guest, "apple", account, `/c/${w.a.businessId}`)).toMatchObject({ outcome: "linked", returnTo: `/c/${w.a.businessId}` });
+      const phone = new Actor("phone");
+      const restored = await guestSocial(phone, "apple", account);
+      expect(restored.outcome).toBe("joined");
+      expect(restored.cards.map((c) => c.customer.id)).toEqual([cid]);
+    }));
+
+  it("sends the form answer back to the app with only state, code and error", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await needProviders(ctx, "apple");
+      const browser = new Actor("browser");
+      const state = await startStaffSocial(browser, "apple", { intent: "signIn" });
+      const cb = await socialCallback(state, { subject: freshSubject("apple") });
+      expect(cb.params["code"]).toBeTruthy();
+      const fields = { ...cb.params, state, user: JSON.stringify({ name: { firstName: "Иван" }, email: "ivan@example.com" }), id_token: "x.y.z", foo: "bar" };
+      for (const [app, method] of [["staff", "POST"], ["guest", "POST"], ["staff", "GET"]] as const) {
+        const back = await socialReturn("apple", app, fields, { method });
+        expect(back.status, `${method} ${app}`).toBe(303);
+        expect(back.location?.pathname).toBe("/social/apple");
+        expect([...(back.location?.searchParams.keys() ?? [])].sort()).toEqual(["code", "state"]);
+        expect(back.location?.searchParams.get("state")).toBe(state);
+      }
+      // What the app gets completes the sign-in as usual (here: the account is not linked).
+      const err = await refusal(ctx, async () => browser.client.auth.social.complete(await throughReturn("apple", "staff", cb)));
+      expect(reasonOf(err)).toEqual({ field: "provider", reason: "notLinked" });
+    }));
+
+  it("sends the guest and the staff member back to different apps", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await needProviders(ctx, "apple");
+      const guest = await socialReturn("apple", "guest", { state: "s".repeat(43), code: "c" });
+      const staff = await socialReturn("apple", "staff", { state: "s".repeat(43), code: "c" });
+      expect(guest.status).toBe(303);
+      expect(staff.status).toBe(303);
+      expect(guest.location?.origin).not.toBe(staff.location?.origin);
+      expect(guest.location?.pathname).toBe("/social/apple");
+      expect(staff.location?.pathname).toBe("/social/apple");
+    }));
+
+  it("passes the provider's refusal on to complete, which refuses it", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await needProviders(ctx, "apple");
+      const browser = new Actor("browser");
+      const state = await startStaffSocial(browser, "apple", { intent: "signIn" });
+      const back = await socialReturn("apple", "staff", { state, error: "user_cancelled_authorize" });
+      expect(back.status).toBe(303);
+      expect(back.location?.searchParams.get("error")).toBe("user_cancelled_authorize");
+      const err = await refusal(ctx, () => browser.client.auth.social.complete({ state, params: { error: "user_cancelled_authorize" } }));
+      expect(reasonOf(err)).toEqual({ field: "params", reason: "providerRejected" });
+    }));
+
+  it("answers NOT_FOUND for a provider that does not answer with a form, an unknown provider or app", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await needProviders(ctx, "apple", "google");
+      const fields = { state: "s".repeat(43), code: "c" };
+      for (const [provider, app] of [["google", "staff"], ["myspace", "guest"], ["apple", "cashier"]] as const) {
+        const back = await socialReturn(provider, app, fields);
+        expect(back.status, `${provider} ${app}`).toBe(404);
+        expect(back.error?.code).toBe("NOT_FOUND");
+        expect(back.location).toBeNull();
+      }
+    }));
+
+  it("refuses fields over 4096 characters and bodies over 16 KB", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await needProviders(ctx, "apple");
+      const long = await socialReturn("apple", "staff", { state: "s".repeat(43), code: "c".repeat(4097) });
+      expect(long.status).toBe(400);
+      expect(long.error?.code).toBe("VALIDATION_FAILED");
+      const big = await socialReturn("apple", "staff", {}, { body: `state=${"s".repeat(43)}&user=${"u".repeat(17 * 1024)}` });
+      expect(big.status).toBe(400);
+      expect(big.error?.code).toBe("VALIDATION_FAILED");
+    }));
+
+  it("takes the provider's Origin only on the return path", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await needProviders(ctx, "apple");
+      expect((await socialReturn("apple", "staff", { state: "s".repeat(43) }, { origin: "https://evil.example" })).status).toBe(303);
+      expect((await socialReturn("apple", "staff", { state: "s".repeat(43) }, { origin: null })).status).toBe(303);
+      const elsewhere = new Actor("apple-page", { origin: "https://appleid.apple.com" });
+      expect(await refusal(ctx, () => elsewhere.client.auth.social.start("apple", { intent: "signIn" }))).toMatchObject({ code: "FORBIDDEN" });
     }));
 });

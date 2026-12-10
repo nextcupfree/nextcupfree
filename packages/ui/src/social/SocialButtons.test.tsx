@@ -21,6 +21,21 @@ describe("SocialButtons", () => {
     expect(screen.getAllByRole("button").map(nameOf)).toEqual(["Telegram", "Yandex ID", "VK ID"]);
   });
 
+  it("shows Google and Apple with their marks", () => {
+    const { container } = renderWithI18n(
+      <SocialButtons providers={["apple", "google", "yandex"]} label="Sign in with" onSelect={() => {}} />,
+      { locale: "ru" },
+    );
+    expect(screen.getAllByRole("button").map(nameOf)).toEqual(["Яндекс ID", "Google", "Apple"]);
+    expect(screen.getByRole("button", { name: "Apple" })).toBeTruthy();
+    const marks = container.querySelectorAll("svg.ncf-social__mark");
+    expect(marks).toHaveLength(3);
+    for (const mark of marks) expect(mark.getAttribute("aria-hidden")).toBe("true");
+    // Brand marks are drawn, not lettered.
+    expect(marks[1]?.querySelector("path")).toBeTruthy();
+    expect(marks[2]?.querySelector("path")).toBeTruthy();
+  });
+
   it("renders nothing without providers", () => {
     const { container } = renderWithI18n(<SocialButtons providers={[]} label="x" onSelect={() => {}} />);
     expect(container.innerHTML).toBe("");
@@ -44,5 +59,7 @@ describe("SocialButtons", () => {
     expect(socialProviderLabel("yandex", "ru")).toBe("Яндекс ID");
     expect(socialProviderLabel("yandex", "en")).toBe("Yandex ID");
     expect(socialProviderLabel("telegram", "ru")).toBe("Telegram");
+    expect(socialProviderLabel("google", "ru")).toBe("Google");
+    expect(socialProviderLabel("apple", "en")).toBe("Apple");
   });
 });
