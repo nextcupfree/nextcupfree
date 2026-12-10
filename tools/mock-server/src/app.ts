@@ -5,6 +5,7 @@ import { Hub } from "./events/hub.ts";
 import { generateVapidPublicKey } from "./push/vapid.ts";
 import { checkoutPage } from "./dev/checkout-page.ts";
 import { emailsPanel } from "./dev/emails-panel.ts";
+import { socialPage } from "./dev/social-page.ts";
 import { devPanel } from "./push/dev-panel.ts";
 import { Clock } from "./platform/clock.ts";
 import type { Config } from "./platform/config.ts";
@@ -80,7 +81,7 @@ export type Running = { app: App; server: Server; url: string; close: () => Prom
 
 export async function start(config: Config): Promise<Running> {
   const app = new App(config);
-  const router = createRouter(app, handlers, (req, res, path) => devPanel(app, req, res, path) || emailsPanel(app, req, res, path) || checkoutPage(app, req, res, path));
+  const router = createRouter(app, handlers, (req, res, path) => devPanel(app, req, res, path) || emailsPanel(app, req, res, path) || checkoutPage(app, req, res, path) || socialPage(app, req, res, path));
   const server = createServer((req, res) => void router(req, res));
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

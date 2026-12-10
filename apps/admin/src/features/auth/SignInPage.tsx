@@ -10,6 +10,7 @@ import { AuthError } from "./AuthError.tsx";
 import { EmailLinkForm } from "./EmailLinkForm.tsx";
 import { authMessages } from "./messages.ts";
 import { PasskeySignIn } from "./PasskeySignIn.tsx";
+import { SocialSignIn } from "../social/index.ts";
 
 /** One verify request per token, across StrictMode remounts (a link works only once). */
 const inFlight = new Map<string, Promise<Session>>();
@@ -17,7 +18,7 @@ const inFlight = new Map<string, Promise<Session>>();
 const expiredCodes = new Set(["UNAUTHENTICATED", "VALIDATION_FAILED", "NOT_FOUND"]);
 
 /**
- * `/sign-in` — email link or passkey. `/sign-in?token=…` is the link from the email
+ * `/sign-in` — email link, passkey or a social provider. `/sign-in?token=…` is the link from the email
  * (sign-in, Business sign-up, invite): verified once, then removed from the address bar.
  */
 export function SignInPage() {
@@ -75,6 +76,7 @@ export function SignInPage() {
       ) : null}
       <EmailLinkForm />
       <PasskeySignIn />
+      <SocialSignIn />
       <Link to="/sign-up">{t("signIn.toSignUp")}</Link>
     </Stack>
   );

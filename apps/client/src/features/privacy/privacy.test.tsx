@@ -29,7 +29,7 @@ describe("Delete my data", () => {
     let deleted = false;
     const server = fakeServer({
       "GET /guest/cards": () => (deleted ? { status: 401, body: errorBody("UNAUTHENTICATED") } : { body: { cards: [card()] } }),
-      "GET /guest/recovery": () => ({ body: { passkeys: [] } }),
+      "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }),
       "DELETE /guest": () => {
         deleted = true;
         return { status: 204 };
@@ -52,7 +52,7 @@ describe("Delete my data", () => {
   });
 
   it("can be cancelled", async () => {
-    const server = fakeServer({ "GET /guest/recovery": () => ({ body: { passkeys: [] } }) });
+    const server = fakeServer({ "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }) });
     renderApp({ route: "/settings", server });
     await userEvent.click(await screen.findByRole("button", { name: "Delete my data" }));
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -66,7 +66,7 @@ describe("SettingsPage", () => {
     const subscribed = card({ customer: customer({ pushReady: true }), marketingConsent: true });
     const server = fakeServer({
       "GET /guest/cards": () => ({ body: { cards: [subscribed] } }),
-      "GET /guest/recovery": () => ({ body: { passkeys: [] } }),
+      "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }),
     });
     renderApp({ route: "/settings", server, cards: cardsState([subscribed]) });
     expect(await screen.findByRole("switch", { name: "Receive offers and news from “Кофейня A”" })).toBeTruthy();
@@ -74,7 +74,7 @@ describe("SettingsPage", () => {
   });
 
   it("says when there are no consents", async () => {
-    const server = fakeServer({ "GET /guest/recovery": () => ({ body: { passkeys: [] } }) });
+    const server = fakeServer({ "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }) });
     renderApp({ route: "/settings", server });
     expect(await screen.findByText("You are not subscribed to notifications from any business.")).toBeTruthy();
   });

@@ -432,3 +432,51 @@ export function claimToken(link: CardImportLink): string {
   if (!token) throw new Error(`no token in ${link.claimUrl}`);
   return token;
 }
+
+/** A provider account as the simulated provider reports it. */
+export type SocialAccount = { subject: string; email?: string; emailVerified?: boolean };
+
+/** Enabled Social providers of the server (`/meta.socialProviders`). */
+export async function socialProviders(): Promise<string[]> {
+  return (await admin.client.meta()).socialProviders ?? [];
+}
+
+/** The sign-in state of a simulated provider's `authorizeUrl` (its `state` query parameter). */
+export function stateOf(authorizeUrl: string): string {
+  const state = new URL(authorizeUrl, serverUrl).searchParams.get("state");
+  if (!state) throw new Error(`no state in ${authorizeUrl}`);
+  return state;
+}
+
+/** What the simulated provider sends back to the app for a state and an account. */
+export async function socialCallback(state: string, account: SocialAccount) {
+  const input: Parameters<Client["testSupport"]["socialAuthorize"]>[0] = { state, subject: account.subject };
+  if (account.email !== undefined) input.email = account.email;
+  if (account.emailVerified !== undefined) input.emailVerified = account.emailVerified;
+  return { state, params: (await admin.client.testSupport.socialAuthorize(input)).params };
+}
+
+/** Starts a staff Social sign-in in the actor's browser; returns the state. */
+export async function startStaffSocial(actor: Actor, provider: string, input: Parameters<Client["auth"]["social"]["start"]>[1]): Promise<string> {
+  return stateOf((await actor.client.auth.social.start(provider, input)).authorizeUrl);
+}
+
+/** A whole staff Social sign-in through the simulated provider. */
+export async function staffSocial(actor: Actor, provider: string, account: SocialAccount, input: Parameters<Client["auth"]["social"]["start"]>[1]) {
+  const state = await startStaffSocial(actor, provider, input);
+  return actor.client.auth.social.complete(await socialCallback(state, account));
+}
+
+/** Starts «Привязать кабинет» in the guest's browser; returns the state. */
+export async function startGuestSocial(guest: Actor, provider: string, returnTo?: string): Promise<string> {
+  return stateOf((await guest.client.guest.recovery.social.start(provider, returnTo === undefined ? undefined : { returnTo })).authorizeUrl);
+}
+
+/** A whole «Привязать кабинет» through the simulated provider. */
+export async function guestSocial(guest: Actor, provider: string, account: SocialAccount, returnTo?: string) {
+  const state = await startGuestSocial(guest, provider, returnTo);
+  return guest.client.guest.recovery.social.complete(await socialCallback(state, account));
+}
+
+/** A fresh provider account id for one test. */
+export const freshSubject = (name: string) => `${name}-${Date.now().toString(36)}-${++emailSeq}`;

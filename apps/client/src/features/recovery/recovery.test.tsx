@@ -1,7 +1,8 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { card, errorBody, fakeServer, renderApp } from "../../test-utils.tsx";
+import { leaveTo } from "../../shared/leave.ts";
+import { card, errorBody, fakeServer, meta, renderApp } from "../../test-utils.tsx";
 import { RecoverySection } from "./RecoverySection.tsx";
 
 function installCredentials(credential: unknown) {
@@ -20,7 +21,10 @@ function renderSection(server: ReturnType<typeof fakeServer>) {
   return renderApp({ route: "/s", server, routes: [{ path: "/s", element: <RecoverySection /> }] });
 }
 
+vi.mock("../../shared/leave.ts", () => ({ leaveTo: vi.fn() }));
+
 afterEach(() => {
+  vi.mocked(leaveTo).mockClear();
   vi.unstubAllGlobals();
   delete (navigator as { credentials?: unknown }).credentials;
 });
@@ -30,7 +34,7 @@ describe("RecoverySection", () => {
     const { create } = installCredentials(fakeCredential);
     let passkeys = 0;
     const server = fakeServer({
-      "GET /guest/recovery": () => ({ body: { passkeys: Array.from({ length: passkeys }, (_, i) => ({ id: `pk_${i}`, createdAt: "2026-12-01T10:00:00Z" })) } }),
+      "GET /guest/recovery": () => ({ body: { passkeys: Array.from({ length: passkeys }, (_, i) => ({ id: `pk_${i}`, createdAt: "2026-12-01T10:00:00Z" })), social: [] } }),
       "POST /guest/recovery/passkey/register/options": () => ({ body: { challengeId: "chl_1", options: creationOptions } }),
       "POST /guest/recovery/passkey/register/verify": () => {
         passkeys += 1;
@@ -50,7 +54,7 @@ describe("RecoverySection", () => {
     installCredentials(null);
     (navigator.credentials.create as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new DOMException("closed", "NotAllowedError"));
     const server = fakeServer({
-      "GET /guest/recovery": () => ({ body: { passkeys: [] } }),
+      "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }),
       "POST /guest/recovery/passkey/register/options": () => ({ body: { challengeId: "chl_1", options: creationOptions } }),
     });
     renderSection(server);
@@ -61,7 +65,7 @@ describe("RecoverySection", () => {
 
   it("links an email and confirms it was sent", async () => {
     const server = fakeServer({
-      "GET /guest/recovery": () => ({ body: { passkeys: [] } }),
+      "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }),
       "POST /guest/recovery/email": () => ({ status: 202 }),
     });
     renderSection(server);
@@ -70,6 +74,31 @@ describe("RecoverySection", () => {
     await userEvent.click(screen.getByRole("button", { name: "Link email" }));
     expect(await screen.findByText("Check your inbox: the link is valid for 15 minutes.")).toBeTruthy();
     expect(server.find("POST /guest/recovery/email")[0]?.body).toEqual({ email: "guest@example.com" });
+  });
+
+  it("lists linked accounts, unlinks one and offers the others", async () => {
+    let social = [{ provider: "yandex", linkedAt: "2026-12-01T10:00:00Z" }];
+    const server = fakeServer({
+      "GET /meta": () => ({ body: { ...meta, socialProviders: ["telegram", "yandex", "vk"] } }),
+      "GET /guest/recovery": () => ({ body: { passkeys: [], social } }),
+      "DELETE /guest/recovery/social/yandex": () => {
+        social = [];
+        return { status: 204 };
+      },
+      "POST /guest/recovery/social/vk/start": () => ({ body: { authorizeUrl: "https://id.vk.com/authorize?x=1", expiresAt: "2026-12-10T10:10:00Z" } }),
+    });
+    renderSection(server);
+    expect(await screen.findByText("Account linked: Yandex ID")).toBeTruthy();
+    const link = await screen.findByRole("group", { name: "Link an account" });
+    expect([...link.querySelectorAll(".ncf-social__name")].map((n) => n.textContent)).toEqual(["Telegram", "VK ID"]);
+    await userEvent.click(screen.getByRole("button", { name: "Unlink" }));
+    await waitFor(() => expect(screen.queryByText("Account linked: Yandex ID")).toBeNull());
+    expect(server.find("DELETE /guest/recovery/social/yandex")).toHaveLength(1);
+
+    const restore = screen.getByRole("group", { name: "Restore cards with" });
+    await userEvent.click([...restore.querySelectorAll("button")].find((b) => b.textContent?.includes("VK ID")) as HTMLElement);
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith("https://id.vk.com/authorize?x=1"));
+    expect(server.find("POST /guest/recovery/social/vk/start")[0]?.body).toEqual({ returnTo: "/" });
   });
 
   it("offers only restoring on a device without a guest", async () => {

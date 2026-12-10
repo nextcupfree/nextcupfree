@@ -11,6 +11,7 @@ import { attachDevice, claimInstall, createInstallLink, installManifest, recover
 import { claimCardImport } from "../services/card-imports.ts";
 import { confirm } from "../services/redemption.ts";
 import { guestScan } from "../services/scan.ts";
+import { completeGuest, startGuest, unlinkGuest } from "../services/social.ts";
 import { cards } from "../services/views.ts";
 
 export const guestHandlers: Handlers = {
@@ -45,6 +46,12 @@ export const guestHandlers: Handlers = {
     return noContent([clearCookie(deviceCookie, ctx.secure)]);
   },
   getGuestRecovery: (ctx) => ok(recoveryInfo(guestOf(ctx).guest)),
+  guestSocialStart: (ctx) => startGuest(ctx, ctx.params["provider"] ?? "", ctx.body as S["GuestSocialStartInput"] | undefined),
+  guestSocialComplete: (ctx) => completeGuest(ctx, ctx.body as S["SocialCompleteInput"]),
+  guestSocialUnlink: (ctx) => {
+    unlinkGuest(ctx.app, guestOf(ctx).guest, ctx.params["provider"] ?? "");
+    return noContent();
+  },
   guestRecoveryEmailRequest: (ctx) => {
     requestRecoveryEmail(ctx.app, maybeGuest(ctx), ctx.body as S["EmailInput"]);
     return accepted();

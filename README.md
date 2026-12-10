@@ -7,7 +7,7 @@
 ## How it works
 
 1. The owner signs up, creates a program ("6 stamps → free coffee", or 5 % of every bill back in points) and prints a QR code for every register.
-2. The guest scans the QR code after buying. Their card opens in the browser, and the site remembers them.
+2. The guest scans the QR code after buying. Their card opens in the browser, and the site remembers them. A Telegram, Yandex ID or VK ID account linked on the card brings the cards back on a new phone.
 3. The cashier sees the scan live on the register page and adds a stamp.
 4. To claim the reward, the guest enables notifications (on iOS: *Add to Home Screen* first) and confirms the redemption from the notification.
 5. The owner can then send promotions to customers who opted in.

@@ -3,6 +3,7 @@ import type { S } from "../store/store.ts";
 import { dispatchDue } from "../services/broadcasts.ts";
 import { runReminders } from "../services/reminders.ts";
 import { planPaymentView, settlePlanPayment } from "../services/plan-payments.ts";
+import { authorize } from "../services/social.ts";
 import { createStaffSession, createTestBusiness } from "../services/test-support.ts";
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -23,6 +24,7 @@ export const testSupportHandlers: Handlers = {
   },
   testSettlePlanPayment: ({ app, params, body }) =>
     ok(planPaymentView(app, settlePlanPayment(app, params["id"] ?? "", (body as S["TestPlanPaymentSettleInput"]).result))),
+  testSocialAuthorize: ({ app, body }) => ok({ params: authorize(app, body as S["TestSocialAuthorizeInput"]).params }),
   testListNotifications: ({ app, query }) => {
     // Broadcasts and Reminders due after a clock move appear without waiting for the timer.
     dispatchDue(app);

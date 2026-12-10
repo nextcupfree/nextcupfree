@@ -221,6 +221,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/_test/social/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Authorize a sign-in state as the simulated provider would (test builds only)
+         * @description Returns the parameters the simulated provider of the state's
+         *     provider sends back to the app for the given provider account
+         *     (`subject`). Pass them with the state to the matching `complete`
+         *     operation. Unknown or expired state → `NOT_FOUND`. The simulated
+         *     provider's `authorizeUrl` carries the state as the `state` query
+         *     parameter; like the real ones, simulated Telegram and VK ID report
+         *     no email.
+         */
+        post: operations["testSocialAuthorize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{kind}": {
         parameters: {
             query?: never;
@@ -524,6 +550,106 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/social/{provider}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Social sign-in, sign-up or linking of a staff member
+         * @description Creates a one-time sign-in state (10 minutes) and returns the
+         *     provider's authorization URL; the provider sends the browser back to
+         *     the admin app at `/social/<provider>`, which passes the parameters to
+         *     `/auth/social/complete`. Sets the `ncf_social` cookie that binds the
+         *     state to this browser. `link` needs a staff session (the same Staff
+         *     member must complete it); `signUp` needs `businessName`, and a provider
+         *     that never returns an email (`telegram`) also needs `email`
+         *     (`VALIDATION_FAILED`, `field: email`, `reason: required`).
+         *     `businessName`, `email` and `locale` are ignored for `signIn` and
+         *     `link`. A provider that is not enabled (see `Meta.socialProviders`)
+         *     answers `NOT_FOUND`.
+         */
+        post: operations["authSocialStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/social/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Social sign-in, sign-up or linking of a staff member
+         * @description Takes the state (once, also when refused) and checks the provider's
+         *     parameters. Outcomes: `signedIn` (sets `ncf_staff`; also a sign-up
+         *     with a verified provider email), `linked` (the Linked account belongs
+         *     to the signed-in Staff member), `checkEmail` (sign-up continues with
+         *     the usual sign-up email link, which links the account when opened).
+         *     A successful answer clears `ncf_social`. Refusals (`VALIDATION_FAILED`,
+         *     `details.field` / `details.reason`): `state` `invalid` (unknown,
+         *     expired, used, other browser, other Staff member); `params`
+         *     `providerRejected`; `provider` `notLinked` (sign-in with an account
+         *     that is not linked or belongs to an archived Staff member),
+         *     `linkedElsewhere` (the account belongs to another Staff member),
+         *     `alreadyLinked` (this Staff member has another account of this
+         *     provider); `email` `required` / `taken` (sign-up). A replay with the
+         *     same `Idempotency-Key` returns the stored response.
+         */
+        post: operations["authSocialComplete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/social": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Linked accounts of the signed-in staff member */
+        get: operations["getStaffSocial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/social/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink the account of a provider from the signed-in staff member
+         * @description Answers 204 also when nothing is linked.
+         */
+        delete: operations["authSocialUnlink"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1249,6 +1375,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guest/recovery/social/{provider}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking an account or recovering cards through a provider
+         * @description «Привязать кабинет»: creates a one-time state (10 minutes) bound to
+         *     this browser (`ncf_social` cookie) and to the device, if any, and
+         *     returns the provider's authorization URL. The provider sends the
+         *     browser back to the guest app at `/social/<provider>`, which passes
+         *     the parameters to `/guest/recovery/social/complete`. `returnTo` is a
+         *     path of the guest app to open afterwards. A provider that is not
+         *     enabled answers `NOT_FOUND`.
+         */
+        post: operations["guestSocialStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guest/recovery/social/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link the account or recover the cards linked to it
+         * @description Takes the state (once, also when refused) and checks the provider's
+         *     parameters. If the account is linked to another guest, this device
+         *     becomes a device of that guest (merge as for passkeys) → `joined`
+         *     (sets `ncf_device`). If it is linked to the guest of this device →
+         *     `linked`, nothing changes. If it is not linked and the device has a
+         *     guest → the account is linked to it → `linked`. Refusals
+         *     (`VALIDATION_FAILED`, `details.field` / `details.reason`): `state`
+         *     `invalid` (unknown, expired, used, other browser or device); `params`
+         *     `providerRejected`; `provider` `notLinked` (not linked and no
+         *     device), `alreadyLinked` (the guest has another account of this
+         *     provider). A successful answer clears `ncf_social`. A replay with the same
+         *     `Idempotency-Key` returns the stored response.
+         */
+        post: operations["guestSocialComplete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guest/recovery/social/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink the account of a provider from the guest
+         * @description Answers 204 also when nothing is linked.
+         */
+        delete: operations["guestSocialUnlink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guest": {
         parameters: {
             query?: never;
@@ -1515,7 +1718,7 @@ export interface components {
                  *     (`maxPerOperation` | `carryOver` | `cooldownMinutes` | `maxPerDay`),
                  *     `allowed` (units still accepted), `retryAfterSeconds` when
                  *     waiting helps. `RATE_LIMITED`:
-                 *     `retryAfterSeconds`. `VALIDATION_FAILED`: `field`.
+                 *     `retryAfterSeconds`. `VALIDATION_FAILED`: `field` and, where an operation describes it, `reason`.
                  */
                 details?: {
                     [key: string]: unknown;
@@ -1541,6 +1744,12 @@ export interface components {
              *     paid plans by hand).
              */
             planOffers?: components["schemas"]["PlanOffer"][];
+            /**
+             * @description Enabled Social providers (`telegram`, `yandex`, `vk`; more may
+             *     appear later). Apps show buttons only for providers they know.
+             *     Absent or empty when Social sign-in is off.
+             */
+            socialProviders?: components["schemas"]["SocialProviderId"][];
             limits?: {
                 /** @description Row limit of `/query` and `/export`; also the default `limit` of `/query`. */
                 queryMaxRows?: number;
@@ -2350,6 +2559,79 @@ export interface components {
             name?: string;
             createdAt: components["schemas"]["Timestamp"];
         };
+        /** @description Social provider id; known values `telegram`, `yandex`, `vk`. */
+        SocialProviderId: string;
+        SocialStart: {
+            /**
+             * Format: uri
+             * @description Provider page to send the browser to.
+             */
+            authorizeUrl: string;
+            expiresAt: components["schemas"]["Timestamp"];
+        };
+        SocialStaffStartInput: {
+            /** @enum {string} */
+            intent: "signIn" | "signUp" | "link";
+            /** @description Required for `signUp`. */
+            businessName?: string;
+            /**
+             * @description `signUp` only: the Owner's email when it differs from the
+             *     provider's. Required for providers that report no verified email
+             *     (Telegram, VK ID): `VALIDATION_FAILED` on `email`, reason
+             *     `required`.
+             */
+            email?: components["schemas"]["Email"];
+            locale?: components["schemas"]["Locale"];
+        };
+        GuestSocialStartInput: {
+            /** @description Path of the guest app to open after `complete`. */
+            returnTo?: string;
+        };
+        SocialCompleteInput: {
+            /** @description The `state` parameter of the app callback URL. */
+            state: string;
+            /**
+             * @description Every other query parameter of the app callback URL (the
+             *     provider's code and the like), as strings.
+             */
+            params: {
+                [key: string]: string;
+            };
+        };
+        SocialIdentity: {
+            provider: components["schemas"]["SocialProviderId"];
+            linkedAt: components["schemas"]["Timestamp"];
+        };
+        SocialIdentities: {
+            identities: components["schemas"]["SocialIdentity"][];
+        };
+        SocialStaffResult: {
+            /** @enum {string} */
+            outcome: "signedIn" | "linked" | "checkEmail";
+            session?: components["schemas"]["Session"];
+            /** @description Linked accounts of the Staff member after `linked`. */
+            identities?: components["schemas"]["SocialIdentity"][];
+        };
+        GuestSocialResult: {
+            /** @enum {string} */
+            outcome: "linked" | "joined";
+            /** @description The `returnTo` of the start request. */
+            returnTo?: string;
+            cards: components["schemas"]["GuestCard"][];
+        };
+        TestSocialAuthorizeInput: {
+            state: string;
+            /** @description Account id at the simulated provider. */
+            subject: string;
+            email?: components["schemas"]["Email"];
+            /** @default true */
+            emailVerified?: boolean;
+        };
+        TestSocialAuthorize: {
+            params: {
+                [key: string]: string;
+            };
+        };
         LookupInput: {
             guestCode: string;
         };
@@ -2487,6 +2769,8 @@ export interface components {
             };
         };
         GuestRecovery: {
+            /** @description Linked accounts of the guest («Привязать кабинет»); may be empty. */
+            social: components["schemas"]["SocialIdentity"][];
             /** @description Masked linked address, e.g. `a***@mail.ru`; absent when none. */
             email?: string;
             passkeys: components["schemas"]["Passkey"][];
@@ -2697,6 +2981,8 @@ export interface components {
     parameters: {
         /** @description Client-generated key (8–128 chars); retries reuse it. */
         IdempotencyKey: string;
+        /** @description Social provider, one of `Meta.socialProviders`. */
+        SocialProvider: components["schemas"]["SocialProviderId"];
         RegisterId: components["schemas"]["Id"];
         /** @description Entity kind; custom kinds are `x-<name>`. */
         Kind: components["schemas"]["EntityKind"];
@@ -2986,6 +3272,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanPayment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    testSocialAuthorize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestSocialAuthorizeInput"];
+            };
+        };
+        responses: {
+            /** @description Callback parameters (without `state`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestSocialAuthorize"];
                 };
             };
             400: components["responses"]["ValidationFailed"];
@@ -3543,6 +3856,121 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Session"];
                 };
+            };
+            401: components["responses"]["Unauthenticated"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    authSocialStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Social provider, one of `Meta.socialProviders`. */
+                provider: components["parameters"]["SocialProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialStaffStartInput"];
+            };
+        };
+        responses: {
+            /** @description Where to send the browser. */
+            200: {
+                headers: {
+                    /** @description `ncf_social` binding cookie (HttpOnly, Secure, SameSite=Lax, Max-Age 600). */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialStart"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    authSocialComplete: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialCompleteInput"];
+            };
+        };
+        responses: {
+            /** @description Outcome. */
+            200: {
+                headers: {
+                    /** @description `ncf_staff` session token when `signedIn`; `ncf_social` cleared. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialStaffResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getStaffSocial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Linked accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialIdentities"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    authSocialUnlink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Social provider, one of `Meta.socialProviders`. */
+                provider: components["parameters"]["SocialProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthenticated"];
             501: components["responses"]["NotImplemented"];
@@ -4415,6 +4843,98 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             429: components["responses"]["RateLimited"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    guestSocialStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Social provider, one of `Meta.socialProviders`. */
+                provider: components["parameters"]["SocialProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GuestSocialStartInput"];
+            };
+        };
+        responses: {
+            /** @description Where to send the browser. */
+            200: {
+                headers: {
+                    /** @description `ncf_social` binding cookie (HttpOnly, Secure, SameSite=Lax, Max-Age 600). */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialStart"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    guestSocialComplete: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialCompleteInput"];
+            };
+        };
+        responses: {
+            /** @description Outcome and the cards of the guest. */
+            200: {
+                headers: {
+                    /** @description `ncf_device` token of this device when `joined`; `ncf_social` cleared. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestSocialResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    guestSocialUnlink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Social provider, one of `Meta.socialProviders`. */
+                provider: components["parameters"]["SocialProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
             501: components["responses"]["NotImplemented"];
         };
     };

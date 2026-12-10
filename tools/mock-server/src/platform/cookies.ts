@@ -2,6 +2,9 @@
 
 export const deviceCookie = "ncf_device";
 export const staffCookie = "ncf_staff";
+/** Binds a Social sign-in state to the browser that started it (10 minutes, API paths only). */
+export const socialCookie = "ncf_social";
+const socialMaxAge = 600;
 
 const deviceMaxAge = 400 * 24 * 3600;
 
@@ -22,4 +25,12 @@ export function setCookie(name: string, value: string, secure: boolean): string 
 
 export function clearCookie(name: string, secure: boolean): string {
   return `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? "; Secure" : ""}`;
+}
+
+export function setSocialCookie(value: string, secure: boolean): string {
+  return `${socialCookie}=${encodeURIComponent(value)}; Path=/api/v1/; HttpOnly; SameSite=Lax; Max-Age=${socialMaxAge}${secure ? "; Secure" : ""}`;
+}
+
+export function clearSocialCookie(secure: boolean): string {
+  return `${socialCookie}=; Path=/api/v1/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? "; Secure" : ""}`;
 }

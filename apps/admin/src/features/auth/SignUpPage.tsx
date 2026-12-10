@@ -1,4 +1,4 @@
-import { Button, Stack, TextField, useLocale, useT } from "@nextcupfree/ui";
+import { Button, Stack, TextField, useLocale, useT, type SocialProvider } from "@nextcupfree/ui";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
@@ -7,6 +7,7 @@ import { AuthError } from "./AuthError.tsx";
 import { CheckEmail } from "./CheckEmail.tsx";
 import { looksLikeEmail } from "./form.ts";
 import { authMessages } from "./messages.ts";
+import { SocialSignUp, type SocialStartInput } from "../social/index.ts";
 
 /** `/sign-up` — creates the Business on the free Plan and its Owner after the emailed link is opened. */
 export function SignUpPage() {
@@ -20,13 +21,26 @@ export function SignUpPage() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
 
-  const emailInvalid = !looksLikeEmail(email);
+  const [emailOptional, setEmailOptional] = useState(false);
+
+  const emailInvalid = emailOptional && email.trim() === "" ? false : !looksLikeEmail(email);
   const nameInvalid = businessName.trim() === "";
+
+  /** Sign-up through a provider: the Business name always, the email only where the provider has none. */
+  const prepareSocial = (_provider: SocialProvider, emailRequired: boolean): SocialStartInput | null => {
+    setTouched(true);
+    setEmailOptional(!emailRequired);
+    const typed = email.trim();
+    if (nameInvalid) return null;
+    if (emailRequired ? !looksLikeEmail(typed) : typed !== "" && !looksLikeEmail(typed)) return null;
+    return { intent: "signUp", businessName: businessName.trim(), ...(typed ? { email: typed } : {}), locale };
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTouched(true);
-    if (emailInvalid || nameInvalid) return;
+    setEmailOptional(false);
+    if (!looksLikeEmail(email) || nameInvalid) return;
     setSending(true);
     setError(null);
     try {
@@ -71,6 +85,7 @@ export function SignUpPage() {
             <Button type="submit" loading={sending} fullWidth>
               {t("signUp.submit")}
             </Button>
+            <SocialSignUp prepare={prepareSocial} />
           </Stack>
         </form>
       )}

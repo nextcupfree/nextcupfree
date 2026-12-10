@@ -8,6 +8,7 @@ import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { InstalledAppHint, InstallPanel } from "../install/index.ts";
 import { PushPanel } from "../push/index.ts";
 import { PendingRedemption } from "../redemption/index.ts";
+import { LinkAccount, SocialNotice } from "../social/index.ts";
 import { GuestCodeButton } from "../../shared/GuestCode.tsx";
 import type { GuestCard, Program } from "../../shared/types.ts";
 import { brandingOf, customImageSlot, type Branding, type ImageSlot } from "./brand.ts";
@@ -64,6 +65,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
           <h1>{business.name}</h1>
         </header>
 
+        <SocialNotice />
+
         {promo ? <PromoBanner promo={promo} /> : null}
 
         {review ? <ReviewPrompt link={review.link} onDone={review.done} /> : null}
@@ -100,6 +103,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
             {t("card.privacyNote")} <Link to="/privacy">{t("card.privacyLink")}</Link>
           </p>
         ) : null}
+
+        <LinkAccount returnTo={`/cards/${encodeURIComponent(business.id)}`} />
 
         {business.branding ? null : <ServiceMark />}
       </Stack>

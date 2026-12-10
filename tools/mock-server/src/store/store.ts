@@ -64,6 +64,8 @@ export type RegisterRec = {
   createdAt: number;
   archived: boolean;
 };
+/** A Linked account: the provider and the account id there (`subject`). */
+export type SocialLinkRec = { provider: string; subject: string; linkedAt: number };
 export type StaffRec = {
   id: string;
   businessId: string;
@@ -74,6 +76,8 @@ export type StaffRec = {
   attrs: Attrs;
   createdAt: number;
   passkeys: PasskeyRec[];
+  /** Linked accounts, at most one per provider. */
+  social?: SocialLinkRec[];
 };
 export type ProgramRec = {
   id: string;
@@ -88,7 +92,7 @@ export type ProgramRec = {
   attrs: Attrs;
   createdAt: number;
 };
-export type GuestRec = { id: string; email?: string; passkeys: PasskeyRec[]; createdAt: number };
+export type GuestRec = { id: string; email?: string; passkeys: PasskeyRec[]; social?: SocialLinkRec[]; createdAt: number };
 export type PushSubscription = S["PushSubscriptionInput"]["subscription"];
 export type DeviceRec = { id: string; token: string; guestId: string; push?: PushSubscription; createdAt: number };
 export type CustomerRec = {
@@ -235,6 +239,27 @@ export type TokenKind = "sign-in" | "sign-up" | "invite" | "invite-email" | "gue
 export type TokenRec = { token: string; kind: TokenKind; expiresAt: number; used: boolean; data: Record<string, string | undefined> };
 export type ChallengePurpose = "staff-register" | "staff-login" | "guest-register" | "guest-login";
 export type ChallengeRec = { id: string; challenge: string; purpose: ChallengePurpose; subjectId?: string; rpID: string; expiresAt: number };
+/** A one-time Social sign-in state (10 minutes), bound to the browser by the `ncf_social` cookie. */
+export type SocialStateRec = {
+  state: string;
+  /** Value of the `ncf_social` cookie set by `start`. */
+  binding: string;
+  app: "guest" | "staff";
+  provider: string;
+  intent?: "signIn" | "signUp" | "link";
+  /** Staff member who started `link`. */
+  staffId?: string;
+  /** Device token that started a guest flow, if any. */
+  deviceToken?: string;
+  businessName?: string;
+  email?: string;
+  locale?: "ru" | "en";
+  returnTo?: string;
+  expiresAt: number;
+  used: boolean;
+};
+/** What the simulated provider reported for an authorization code. */
+export type SocialCodeRec = { code: string; state: string; provider: string; subject: string; email?: string; emailVerified: boolean };
 export type EmailKind = "sign-in" | "sign-up" | "invite" | "guest-recovery";
 export type EmailRec = { to: string; kind: EmailKind; token: string; sentAt: number };
 export type NotificationRec = {
@@ -275,6 +300,10 @@ export class Store {
   entitySchemas = new Map<string, EntitySchemaRec>();
   tokens = new Map<string, TokenRec>();
   challenges = new Map<string, ChallengeRec>();
+  /** By state. */
+  socialStates = new Map<string, SocialStateRec>();
+  /** By code of the simulated provider. */
+  socialCodes = new Map<string, SocialCodeRec>();
   emails: EmailRec[] = [];
   notifications: NotificationRec[] = [];
 

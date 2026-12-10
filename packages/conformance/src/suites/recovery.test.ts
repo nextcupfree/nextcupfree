@@ -58,7 +58,7 @@ describe("guest recovery", () => {
   it("links a recovery email once and shows it masked", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       await scanIn(w.a, w.guest);
-      expect(await w.guest.client.guest.recovery.get()).toEqual({ passkeys: [] });
+      expect(await w.guest.client.guest.recovery.get()).toEqual({ passkeys: [], social: [] });
 
       const email = freshEmail("guest");
       await w.guest.client.guest.recovery.requestEmail({ email });
