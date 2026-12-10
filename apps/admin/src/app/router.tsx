@@ -4,6 +4,7 @@ import { AccountPage } from "../features/account/index.ts";
 import { InvitePage, SignInPage, SignUpPage } from "../features/auth/index.ts";
 import { RegistersPage } from "../features/registers/index.ts";
 import { RegisterPage } from "../features/scan-feed/index.ts";
+import { lazySocialCallbackPage } from "../features/social/index.ts";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { RedirectSignedIn, RequireOwner, RequireSession } from "./guards.tsx";
 import { HomeRedirect } from "./HomeRedirect.tsx";
@@ -25,6 +26,8 @@ export const routes: RouteObject[] = [
       { path: "sign-in", element: <SignInPage /> },
       { element: <RedirectSignedIn />, children: [{ path: "sign-up", element: <SignUpPage /> }] },
       { path: "invite/:token", element: <InvitePage /> },
+      // Sign-in, sign-up and linking all come back here; the server knows which.
+      { path: "social/:provider", lazy: lazySocialCallbackPage },
       {
         element: <RequireSession />,
         children: [
