@@ -40,6 +40,10 @@ tags:
     description: Report query language and export (Owner).
   - name: images
     description: Images of a business (logo, custom images), uploaded by the Owner and served to everyone.
+  - name: wallet
+    description: |
+      Wallet passes outside the guest cookie: the Apple pass download and the
+      Apple Wallet web service (routes defined by Apple, called by devices).
   - name: test-support
     description: Test builds only. Never available in production.
 paths:
@@ -1243,12 +1247,15 @@ paths:
     post:
       tags: [register]
       operationId: lookupCustomer
-      summary: Find a Customer by Guest code (camera fallback)
+      summary: Find a Customer by Guest code or Pass code (camera fallback)
       description: |
-        The cashier scans the Guest code on the guest's screen. Finds the
-        Customer of this business; when the guest has none yet, creates it
-        (with welcome Stamps, like a first scan) and emits `scan.created` on
-        the register stream.
+        The cashier scans the Guest code on the guest's screen, or the Pass
+        code on the guest's Wallet pass. Finds the Customer of this business;
+        when the guest has none yet (Guest code only), creates it (with
+        welcome Stamps, like a first scan) and emits `scan.created` on the
+        register stream. A Pass code is 26 characters, a Guest code 12. A
+        Pass code of another business, of a voided pass or an unknown code →
+        `NOT_FOUND`.
       security:
         - staffSession: []
       parameters:
@@ -2252,6 +2259,55 @@ paths:
           $ref: "#/components/responses/NotFound"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /guest/customers/{customerId}/wallet-passes:
+    post:
+      tags: [guest]
+      operationId: createWalletPass
+      summary: Add a card of this Customer to Apple Wallet or Google Wallet
+      description: |
+        One Wallet pass per Customer, Program and provider (docs/protocol.md
+        «Карты в Wallet»); a repeat returns the same pass (same serial and
+        Pass code). Checks in order: guest session (`UNAUTHENTICATED`);
+        `provider` not in `Meta.walletProviders` → `NOT_FOUND`; a foreign,
+        unknown or retired Customer → `NOT_FOUND`; `programId` not an active
+        Program of the Customer's business → `VALIDATION_FAILED`
+        (`details.field: "programId"`); device rate limit (`RATE_LIMITED`).
+        The pass labels use the language of `Accept-Language`, stored with
+        the pass. `apple`: `url` is the download path
+        `/api/v1/wallet/apple/download/{token}`, valid until `expiresAt`
+        (10 minutes, several downloads allowed); a repeat issues a new token.
+        `google`: `url` is the save link `https://pay.google.com/gp/v/save/<jwt>`
+        (a simulated provider may use another origin; the JWT is always the
+        last path segment).
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/CustomerId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WalletPassInput"
+      responses:
+        "200":
+          description: Where to send the guest to add the pass.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletPassLink"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /guest/referrals/accept:
     post:
       tags: [guest]
@@ -3167,6 +3223,176 @@ paths:
           $ref: "#/components/responses/NotFound"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /wallet/apple/download/{token}:
+    get:
+      tags: [wallet]
+      operationId: downloadApplePass
+      summary: Download an Apple Wallet pass (.pkpass)
+      description: |
+        The token comes from `createWalletPass` (provider `apple`) and works
+        until its `expiresAt`, several times. No cookie is needed, so the
+        installed iOS app can open it too. An unknown or expired token, a
+        voided pass or Apple Wallet switched off → `NOT_FOUND`.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Token"
+      responses:
+        "200":
+          description: |
+            A zip with `pass.json`, `manifest.json` (SHA-1 of every other
+            file), `signature` (PKCS#7 detached signature of `manifest.json`)
+            and PNG images.
+          content:
+            application/vnd.apple.pkpass:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /wallet/apple/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}/{serialNumber}:
+    post:
+      tags: [wallet]
+      operationId: registerApplePassDevice
+      summary: A device registers for updates of a pass (Apple Wallet web service)
+      description: |
+        Defined by Apple. `Authorization: ApplePass <authenticationToken>` of
+        this pass; a wrong or missing token, an unknown serial or another
+        pass type → `401`. `201` for a new registration, `200` when the
+        device is already registered (the push token is updated).
+      security:
+        - applePass: []
+      parameters:
+        - $ref: "#/components/parameters/DeviceLibraryIdentifier"
+        - $ref: "#/components/parameters/PassTypeIdentifier"
+        - $ref: "#/components/parameters/SerialNumber"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplePassRegistration"
+      responses:
+        "200":
+          description: Already registered.
+        "201":
+          description: Registered.
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+    delete:
+      tags: [wallet]
+      operationId: unregisterApplePassDevice
+      summary: A device stops updates of a pass (Apple Wallet web service)
+      description: |
+        Defined by Apple. Same authorization as registration; `200` also when
+        the device was not registered.
+      security:
+        - applePass: []
+      parameters:
+        - $ref: "#/components/parameters/DeviceLibraryIdentifier"
+        - $ref: "#/components/parameters/PassTypeIdentifier"
+        - $ref: "#/components/parameters/SerialNumber"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Unregistered.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /wallet/apple/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}:
+    get:
+      tags: [wallet]
+      operationId: listApplePassSerials
+      summary: Serial numbers of passes changed since a tag (Apple Wallet web service)
+      description: |
+        Defined by Apple; no authorization. Passes of this pass type the
+        device is registered for whose content changed after
+        `passesUpdatedSince` (the `lastUpdated` tag of an earlier answer;
+        absent = all). `204` when there are none.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/DeviceLibraryIdentifier"
+        - $ref: "#/components/parameters/PassTypeIdentifier"
+        - name: passesUpdatedSince
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Changed passes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplePassSerials"
+        "204":
+          description: Nothing changed.
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /wallet/apple/v1/passes/{passTypeIdentifier}/{serialNumber}:
+    get:
+      tags: [wallet]
+      operationId: getApplePass
+      summary: The latest version of a pass (Apple Wallet web service)
+      description: |
+        Defined by Apple. Same authorization as registration (`401`
+        otherwise). Sends `Last-Modified`; `If-Modified-Since` not older than
+        the last change → `304`. A voided pass comes back with
+        `voided: true`, without barcode and balance.
+      security:
+        - applePass: []
+      parameters:
+        - $ref: "#/components/parameters/PassTypeIdentifier"
+        - $ref: "#/components/parameters/SerialNumber"
+        - name: If-Modified-Since
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The pass, as in `downloadApplePass`.
+          headers:
+            Last-Modified:
+              schema:
+                type: string
+          content:
+            application/vnd.apple.pkpass:
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: Not modified.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /wallet/apple/v1/log:
+    post:
+      tags: [wallet]
+      operationId: logApplePass
+      summary: Error messages from devices (Apple Wallet web service)
+      description: Defined by Apple; no authorization. The server logs a count only, never the messages.
+      x-read-only: true
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplePassLog"
+      responses:
+        "200":
+          description: Accepted.
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /_test/notifications:
     get:
       tags: [test-support]
@@ -3217,6 +3443,33 @@ paths:
                 $ref: "#/components/schemas/TestEmails"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /_test/wallet-updates:
+    get:
+      tags: [test-support]
+      operationId: testListWalletUpdates
+      summary: Wallet pass updates the server would have sent (test builds only)
+      description: |
+        Simulated Apple pushes (`apns`) and Google object/class updates
+        (`object`, `class`); nothing is delivered in test builds. Newest
+        first. An update appears when the server notices the change (within
+        a few seconds after a balance change).
+      x-test-only: true
+      security: []
+      parameters:
+        - name: customerId
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Pass updates.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestWalletUpdates"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
 components:
   securitySchemes:
     guestDevice:
@@ -3227,6 +3480,11 @@ components:
       type: apiKey
       in: cookie
       name: ncf_staff
+    applePass:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: "`ApplePass <authenticationToken>` of the pass (Apple Wallet web service)."
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
@@ -3342,6 +3600,30 @@ components:
       required: true
       schema:
         $ref: "#/components/schemas/Id"
+    DeviceLibraryIdentifier:
+      name: deviceLibraryIdentifier
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    PassTypeIdentifier:
+      name: passTypeIdentifier
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    SerialNumber:
+      name: serialNumber
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
     Token:
       name: token
       in: path
@@ -3526,6 +3808,13 @@ components:
             Absent or empty when Social sign-in is off.
           items:
             $ref: "#/components/schemas/SocialProviderId"
+        walletProviders:
+          type: array
+          description: |
+            Enabled Wallet providers (`apple`, `google`). Absent or empty
+            when Wallet passes are off.
+          items:
+            $ref: "#/components/schemas/WalletProviderId"
         limits:
           type: object
           properties:
@@ -4525,6 +4814,8 @@ components:
         timezone:
           type: string
           description: IANA time zone for quiet hours, e.g. Europe/Moscow; validated by the server.
+        coordinates:
+          $ref: "#/components/schemas/Coordinates"
         attrs:
           $ref: "#/components/schemas/Attrs"
         createdAt:
@@ -5521,6 +5812,8 @@ components:
           minLength: 1
           maxLength: 64
           description: IANA time zone, e.g. Europe/Moscow (`VALIDATION_FAILED` otherwise).
+        coordinates:
+          $ref: "#/components/schemas/Coordinates"
         attrs:
           $ref: "#/components/schemas/Attrs"
     RegisterInput:
@@ -5648,6 +5941,21 @@ components:
           minLength: 1
           maxLength: 64
           description: IANA time zone, e.g. Europe/Moscow (`VALIDATION_FAILED` otherwise).
+        coordinates:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [lat, lng]
+          description: "`Coordinates`; `null` removes them."
+          properties:
+            lat:
+              type: number
+              minimum: -90
+              maximum: 90
+            lng:
+              type: number
+              minimum: -180
+              maximum: 180
     RegisterPatch:
       type: object
       additionalProperties: false
@@ -6006,6 +6314,77 @@ components:
       type: string
       pattern: "^[a-z][a-z0-9-]{1,31}$"
       description: Social provider id; known values `telegram`, `yandex`, `vk`, `google`, `apple`.
+    WalletProviderId:
+      type: string
+      enum: [apple, google]
+    Coordinates:
+      type: object
+      required: [lat, lng]
+      additionalProperties: false
+      description: |
+        Where the Location is, for Apple Wallet passes shown near it.
+        `VALIDATION_FAILED` (`details.field: "coordinates"`, `details.reason:
+        "range"`) outside the ranges.
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+    WalletPassInput:
+      type: object
+      required: [programId, provider]
+      additionalProperties: false
+      properties:
+        programId:
+          $ref: "#/components/schemas/Id"
+        provider:
+          $ref: "#/components/schemas/WalletProviderId"
+    WalletPassLink:
+      type: object
+      required: [provider, url]
+      properties:
+        provider:
+          $ref: "#/components/schemas/WalletProviderId"
+        url:
+          type: string
+          description: |
+            `apple`: path of `downloadApplePass` on this server; `google`: the
+            save link with the JWT as the last path segment.
+        expiresAt:
+          allOf:
+            - $ref: "#/components/schemas/Timestamp"
+          description: When the `apple` download path stops working.
+    ApplePassRegistration:
+      type: object
+      required: [pushToken]
+      properties:
+        pushToken:
+          type: string
+          minLength: 1
+          maxLength: 256
+    ApplePassSerials:
+      type: object
+      required: [serialNumbers, lastUpdated]
+      properties:
+        serialNumbers:
+          type: array
+          items:
+            type: string
+        lastUpdated:
+          type: string
+          description: Tag for the next `passesUpdatedSince`.
+    ApplePassLog:
+      type: object
+      required: [logs]
+      properties:
+        logs:
+          type: array
+          items:
+            type: string
     SocialStart:
       type: object
       required: [authorizeUrl, expiresAt]
@@ -6160,6 +6539,7 @@ components:
       properties:
         guestCode:
           type: string
+          description: A Guest code (12 characters) or a Pass code (26 characters).
           minLength: 1
           maxLength: 64
     RedemptionStatus:
@@ -6639,6 +7019,41 @@ components:
               payload:
                 $ref: "#/components/schemas/NotificationPayload"
               sentAt:
+                $ref: "#/components/schemas/Timestamp"
+    TestWalletUpdates:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [provider, kind, passId, at]
+            properties:
+              provider:
+                $ref: "#/components/schemas/WalletProviderId"
+              kind:
+                type: string
+                enum: [apns, object, class]
+                description: "`apns` — push to a registered Apple device; `object`/`class` — Google object/class update."
+              passId:
+                type: string
+              customerId:
+                $ref: "#/components/schemas/Id"
+              programId:
+                $ref: "#/components/schemas/Id"
+              balance:
+                type: object
+                additionalProperties:
+                  type: number
+                description: Balance per counter shown on the pass (absent for a voided pass and `class`).
+              state:
+                type: string
+                enum: [active, voided]
+              notify:
+                type: boolean
+                description: Google only — the update carries a notification (a Reward became available).
+              at:
                 $ref: "#/components/schemas/Timestamp"
     TestEmails:
       type: object
