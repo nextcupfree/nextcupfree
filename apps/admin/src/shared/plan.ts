@@ -9,6 +9,10 @@ export const remindersFeature = "reminders";
 export const referralsFeature = "referrals";
 /** Tier bonuses; guests see tiers (the settings can be saved on any plan). */
 export const tiersFeature = "tiers";
+/** Happy hour bonuses; guests see the schedule (the settings can be saved on any plan). */
+export const happyHoursFeature = "happyHours";
+/** The birthday bonus and greeting; guests set their birthday (the settings can be saved on any plan). */
+export const birthdayFeature = "birthday";
 /** Segments with conditions (filters) may be sent to. */
 export const broadcastSegments = "broadcasts.segments";
 /** Broadcasts may have a `scheduledAt`. */

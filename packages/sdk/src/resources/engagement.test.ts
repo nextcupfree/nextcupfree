@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createClient } from "../index.ts";
-import type { AccrualResult, CustomerTier, Feedback, ReferralConfig, TiersConfig } from "../index.ts";
+import type { AccrualResult, BirthdayConfig, CustomerBirthdayBonus, CustomerTier, Feedback, GuestBirthday, HappyHoursConfig, ReferralConfig, TiersConfig } from "../index.ts";
 import { fakeFetch, header, json } from "../transport/test-helpers.ts";
 
 const base = "http://s/api/v1";
@@ -56,5 +56,45 @@ describe("engagement types", () => {
     const result: AccrualResult = { operation: { ...op, kind: "accrual" }, balance: 2, bonuses: [op] };
     const feedback: Feedback = { id: "fbk_1", customerId: "cus_1", rating: 4, createdAt: "2026-12-10T10:00:00Z" };
     expect([referral.counter, tiers.levels.length, tier.level, result.bonuses?.length, feedback.rating]).toEqual(["stamps", 1, null, 1, 4]);
+  });
+});
+
+describe("guest birthday", () => {
+  it("sets the birthday with consent and a reusable key", async () => {
+    const stored = { month: 3, day: 16, setAt: "2026-12-10T10:00:00Z", changeableAt: "2027-12-10T10:00:00Z" };
+    const f = fakeFetch([json(200, stored)]);
+    const c = createClient({ baseUrl: base, fetch: f.fetch });
+    const out = await c.guest.setBirthday("cus_1", { month: 3, day: 16, consent: { textVersion: "v1" } }, { idempotencyKey: "bd-key-1" });
+    expect(out).toEqual(stored);
+    expect(f.calls[0]?.init.method).toBe("PUT");
+    expect(header(f.calls[0]!, "Idempotency-Key")).toBe("bd-key-1");
+  });
+
+  it("surfaces the yearly change limit with the retry time", async () => {
+    const details = { limit: "birthday", retryAfterSeconds: 86400 };
+    const f = fakeFetch([json(422, { error: { code: "LIMIT_EXCEEDED", message: "x", details } })]);
+    const c = createClient({ baseUrl: base, fetch: f.fetch });
+    const err = await c.guest.setBirthday("cus_1", { month: 4, day: 1, consent: { textVersion: "v1" } }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: "LIMIT_EXCEEDED", details });
+  });
+
+  it("deletes the birthday with a reusable key", async () => {
+    const f = fakeFetch([new Response(null, { status: 204 })]);
+    const c = createClient({ baseUrl: base, fetch: f.fetch });
+    await expect(c.guest.deleteBirthday("cus_1", { idempotencyKey: "bd-del-1" })).resolves.toBeUndefined();
+    expect(f.calls[0]?.url).toBe(`${base}/guest/customers/cus_1/birthday`);
+    expect(header(f.calls[0]!, "Idempotency-Key")).toBe("bd-del-1");
+  });
+});
+
+describe("happy hours and birthday types", () => {
+  it("exports the program blocks, the bonus status and the guest birthday", () => {
+    const happy: HappyHoursConfig = { windows: [{ days: [1, 2], from: "15:00", to: "17:00", bonusPercent: 100 }] };
+    const birthday: BirthdayConfig = { windowDays: 7, counter: "stamps", amount: 2 };
+    const status: CustomerBirthdayBonus = { prg_1: "available" };
+    const own: GuestBirthday = { month: 3, day: 16, setAt: "2026-12-10T10:00:00Z", changeableAt: "2027-12-10T10:00:00Z" };
+    const op = { id: "op_1", customerId: "cus_1", programId: "prg_1", counter: "stamps", kind: "happyHour" as const, amount: 1, createdAt: "2026-12-10T10:00:00Z" };
+    const result: AccrualResult = { operation: { ...op, kind: "accrual" }, balance: 2, bonuses: [op, { ...op, kind: "birthday" }] };
+    expect([happy.windows.length, birthday.windowDays, status["prg_1"], own.day, result.bonuses?.length]).toEqual([1, 7, "available", 16, 2]);
   });
 });

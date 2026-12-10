@@ -104,6 +104,32 @@ export function tiersProgram(tiers: Partial<NonNullable<ProgramConfig["tiers"]>>
   };
 }
 
+/** The program example (with carry-over) and happy hours: by default every day, all day, +100 %. */
+export function happyHoursProgram(
+  windows: NonNullable<ProgramConfig["happyHours"]>["windows"] = [{ days: [1, 2, 3, 4, 5, 6, 7], from: "00:00", to: "24:00", bonusPercent: 100 }],
+  counter: Partial<ProgramConfig["counters"][string]> = {},
+): ProgramConfig {
+  return { ...exampleProgram({ carryOver: true, ...counter }), happyHours: { windows } };
+}
+
+/** The program example (with carry-over) and the birthday bonus: ±3 days, +2 stamps, greeting on. */
+export function birthdayProgram(birthday: Partial<NonNullable<ProgramConfig["birthday"]>> = { counter: "stamps", amount: 2 }, counter: Partial<ProgramConfig["counters"][string]> = {}): ProgramConfig {
+  return { ...exampleProgram({ carryOver: true, ...counter }), birthday: { windowDays: 3, greeting: true, ...birthday } };
+}
+
+/** Month and day of `at` plus `days`, in a time zone (for a guest birthday relative to the server clock). */
+export function localDate(at: Date, days = 0, timeZone = "Europe/Moscow"): { month: number; day: number } {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone, month: "numeric", day: "numeric" }).formatToParts(new Date(at.getTime() + days * 86_400_000));
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return { month: part("month"), day: part("day") };
+}
+
+/** ISO weekday (1 = Monday … 7 = Sunday) of `at` in a time zone. */
+export function localWeekday(at: Date, timeZone = "Europe/Moscow"): number {
+  const name = new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short" }).format(at);
+  return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(name) + 1;
+}
+
 /** The code of a Referral link (`<guest app>/invite?code=<code>`). */
 export function referralCode(url: string): string {
   const code = new URL(url).searchParams.get("code");

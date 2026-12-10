@@ -91,6 +91,15 @@ describe("PolicyPage", () => {
     expect(screen.getAllByText(/privacy@example\.com/).length).toBeGreaterThan(0);
   });
 
+  it.each([
+    ["ru", "Что мы храним", /^День и месяц рождения, если/],
+    ["en", "What we store", /^Your birthday \(day and month\), if/],
+  ] as const)("the %s policy explains the birthday: what, why, how to delete", async (locale, heading, line) => {
+    renderApp({ route: "/p", locale, routes: [{ path: "/p", element: <PolicyPage details={filled} /> }] });
+    await screen.findByRole("heading", { name: heading });
+    expect(screen.getByText(line)).toBeTruthy();
+  });
+
   it("shows placeholders as not specified", async () => {
     renderApp({ route: "/privacy" });
     expect(await screen.findByText(/The personal data operator is not specified/)).toBeTruthy();

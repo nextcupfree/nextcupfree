@@ -7,6 +7,7 @@ import { logger } from "../platform/log.ts";
 import type { DeviceRec, GuestRec, S } from "../store/store.ts";
 import { type GuestCaller } from "./access.ts";
 import { moveClaims } from "./card-imports.ts";
+import { mergeBirthday } from "./birthday.ts";
 import { moveFeedback } from "./feedback.ts";
 import { mergeReferrals } from "./referrals.ts";
 import { normalizeEmail, sendEmail } from "./auth.ts";
@@ -44,6 +45,7 @@ export function mergeGuests(app: App, sourceId: string, targetId: string): void 
     moveFeedback(app, c.id, t.id);
     mergeReferrals(app, c.id, t.id);
     if (t.referralCode === undefined && c.referralCode !== undefined) t.referralCode = c.referralCode;
+    mergeBirthday(c, t);
     for (const r of app.store.redemptions.values()) {
       if (r.customerId !== c.id) continue;
       r.customerId = t.id;

@@ -51,6 +51,15 @@ export type TiersLike = { basis: "visits" | "receipts"; periodDays: number; leve
 /** The Customer's tier in a Program (`CustomerTier`). */
 export type TierLike = { level: string | null; value: number; next?: { level: string; threshold: number } };
 
+/** A happy hours window (`HappyHoursWindow`): ISO weekdays 1–7, local `HH:MM`, `to` may be `24:00`. */
+export type HappyHoursWindowLike = { days: number[]; from: string; to: string; bonusPercent: number };
+
+/** Happy hours of a Program (`HappyHoursConfig`); `timeZone` comes only in the guest view. */
+export type HappyHoursLike = { windows: HappyHoursWindowLike[]; timeZone?: string };
+
+/** The birthday bonus of a Program (`BirthdayConfig`): fixed `amount` on `counter`, or `percent` of the purchase. */
+export type BirthdayLike = { windowDays: number; counter?: string; amount?: number; percent?: number; greeting?: boolean };
+
 /** Program configuration fields the mechanics read and write (`ProgramConfig`). */
 export type ProgramLike = {
   mechanic: string;
@@ -59,6 +68,8 @@ export type ProgramLike = {
   rewards: RewardLike[];
   referral?: ReferralLike;
   tiers?: TiersLike;
+  happyHours?: HappyHoursLike;
+  birthday?: BirthdayLike;
 };
 
 export type ViewProps = {
@@ -71,6 +82,8 @@ export type ViewProps = {
   balanceExpiresAt?: Readonly<Record<string, string>> | undefined;
   /** The Customer's tier in this Program: `customer.tiers[programId]`. */
   tier?: TierLike | undefined;
+  /** Current time for the happy hours line, ms; defaults to the clock. */
+  now?: number;
 };
 
 /** Reminder rules of a Program (`Reminders` keys of the protocol). */

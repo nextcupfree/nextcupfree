@@ -10,6 +10,7 @@ const kinds: readonly string[] = [
   "reminder.rewardWaiting",
   "reminder.winBack",
   "reminder.expiring",
+  "reminder.birthday",
   "referral.rewarded",
 ] satisfies NotificationPayload["kind"][];
 

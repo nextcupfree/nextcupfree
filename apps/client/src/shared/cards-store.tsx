@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useMemo, useReducer, type ReactNode } from "react";
 import { useSdk } from "../app/sdk-context.tsx";
 import { isNoGuest } from "./errors.ts";
-import type { Customer, GuestCard, GuestScanResult, Redemption } from "./types.ts";
+import type { Customer, GuestBirthday, GuestCard, GuestScanResult, Redemption } from "./types.ts";
 
 export type CardsStatus = "idle" | "loading" | "ready" | "error";
 
@@ -25,6 +25,7 @@ export type CardsAction =
   | { type: "customer"; customer: Customer }
   | { type: "redemption"; redemption: Redemption }
   | { type: "accrued"; customerId: string; at: number }
+  | { type: "birthday"; businessId: string; birthday: GuestBirthday | undefined }
   | { type: "removed" };
 
 export const initialCardsState: CardsState = { status: "idle", error: null, cards: {}, redemptions: {}, accruals: {} };
@@ -54,7 +55,13 @@ export function cardsReducer(state: CardsState, action: CardsAction): CardsState
     case "scanned": {
       const { business, customer, programs } = action.result;
       const previous = state.cards[business.id];
-      const card: GuestCard = { business, customer, programs, marketingConsent: previous?.marketingConsent ?? false };
+      const card: GuestCard = {
+        business,
+        customer,
+        programs,
+        marketingConsent: previous?.marketingConsent ?? false,
+        ...(previous?.birthday ? { birthday: previous.birthday } : {}),
+      };
       return { ...state, cards: { ...state.cards, [business.id]: card } };
     }
     case "customer":
@@ -64,6 +71,13 @@ export function cardsReducer(state: CardsState, action: CardsAction): CardsState
     case "accrued":
       // A staff accrual settles a pending referral of the friend (the server wrote or skipped the bonus).
       return { ...state, cards: withoutPendingReferral(state.cards, action.customerId), accruals: { ...state.accruals, [action.customerId]: action.at } };
+    case "birthday": {
+      const previous = state.cards[action.businessId];
+      if (!previous) return state;
+      const { birthday: _old, ...rest } = previous;
+      const card: GuestCard = action.birthday ? { ...rest, birthday: action.birthday } : rest;
+      return { ...state, cards: { ...state.cards, [action.businessId]: card } };
+    }
     case "removed":
       return { ...initialCardsState, status: "ready" };
   }

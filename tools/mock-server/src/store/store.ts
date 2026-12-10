@@ -89,6 +89,8 @@ export type ProgramRec = {
   reminders?: S["Reminders"];
   referral?: S["ReferralConfig"];
   tiers?: S["TiersConfig"];
+  happyHours?: S["HappyHoursConfig"];
+  birthday?: S["BirthdayConfig"];
   active: boolean;
   locationIds?: string[];
   attrs: Attrs;
@@ -112,6 +114,10 @@ export type CustomerRec = {
   lastSeenAt: number;
   /** Code of the Customer's Referral link, once asked for; cleared with the Customer. */
   referralCode?: string;
+  /** The guest's birthday (day and month) with its consent; deleted by the guest (ADR-0013). */
+  birthday?: { month: number; day: number; consent: { textVersion: string; at: number } };
+  /** Last change of the birthday; kept after the date is deleted (yearly change limit). */
+  birthdaySetAt?: number;
 };
 export type ScanRec = {
   id: string;
@@ -123,7 +129,7 @@ export type ScanRec = {
   scannedAt: number;
   createdAt: number;
 };
-export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier";
+export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier" | "happyHour" | "birthday";
 export type OperationRec = {
   id: string;
   businessId: string;
@@ -254,7 +260,7 @@ export type ReminderRec = {
   programId: string;
   /** Empty for `winBack`. */
   counter: string;
-  kind: `reminder.${keyof S["Reminders"]}`;
+  kind: `reminder.${keyof S["Reminders"]}` | "reminder.birthday";
   occasionAt: number;
   queuedAt: number;
   dueAt: number;

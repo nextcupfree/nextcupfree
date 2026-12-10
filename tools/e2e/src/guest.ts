@@ -18,7 +18,7 @@ export function stamps(page: Page, filled: number, slots = 6) {
 
 /** Marketing consent checkbox + the button; notification permission is pre-granted, push is stubbed. */
 export async function turnOnNotifications(page: Page): Promise<void> {
-  await page.getByRole("checkbox").check();
+  await page.getByRole("checkbox", { name: /offers and news/ }).check();
   await page.getByRole("button", { name: /^(I agree|Turn on notifications)$/ }).click();
   await expect(page.getByText("🔔 Notifications on")).toBeVisible();
 }

@@ -82,3 +82,23 @@
 .ncf-connection--lost {
   color: var(--ncf-color-danger);
 }
+
+.ncf-happy-chip {
+  display: inline-block;
+  margin: var(--ncf-space-1) 0;
+  padding: var(--ncf-space-1) var(--ncf-space-2);
+  border-radius: var(--ncf-radius-m);
+  background: var(--ncf-color-accent);
+  color: var(--ncf-color-on-accent);
+  font-weight: 600;
+}
+
+.ncf-birthday-flag {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ncf-birthday-flag--given {
+  color: var(--ncf-color-text-muted);
+  font-weight: 400;
+}

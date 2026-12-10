@@ -21,6 +21,9 @@ export const scanFeedMessages = defineMessages({
     "panel.close": "Закрыть",
     "panel.pushReady": "🔔 Уведомления включены",
     "panel.noPush": "Уведомления выключены",
+    "panel.birthday.available": "🎂 День рождения: подарок при этой покупке",
+    "panel.birthday.given": "🎂 Подарок ко дню рождения получен",
+    "register.happyHours": "Сейчас счастливые часы +{percent} %",
     "panel.loading": "Загружаем клиента…",
   },
   en: {
@@ -43,6 +46,9 @@ export const scanFeedMessages = defineMessages({
     "panel.close": "Close",
     "panel.pushReady": "🔔 Notifications on",
     "panel.noPush": "Notifications off",
+    "panel.birthday.available": "🎂 Birthday: gift with this purchase",
+    "panel.birthday.given": "🎂 Birthday gift received",
+    "register.happyHours": "Happy hours now +{percent}%",
     "panel.loading": "Loading the customer…",
   },
 });

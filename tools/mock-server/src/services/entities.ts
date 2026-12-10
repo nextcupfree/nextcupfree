@@ -3,6 +3,7 @@ import type { App } from "../app.ts";
 import { isSegmentField } from "../models/broadcast.ts";
 import { isTimeZone } from "../models/zoned-time.ts";
 import { brandingFeature, effectivePlan, hasFeature, quotaOf } from "../models/plan.ts";
+import { storedHappyHours } from "../models/happy-hours.ts";
 import { validateProgramConfig } from "../models/program.ts";
 import { Failure, featureNotInPlan, forbidden, invalid, notFound, quotaExceeded } from "../platform/errors.ts";
 import { newCode, newId } from "../platform/ids.ts";
@@ -278,6 +279,8 @@ const kinds: Record<string, Kind> = {
         ...(config.reminders !== undefined ? { reminders: structuredClone(config.reminders) } : {}),
         ...(config.referral !== undefined ? { referral: structuredClone(config.referral) } : {}),
         ...(config.tiers !== undefined ? { tiers: structuredClone(config.tiers) } : {}),
+        ...(config.happyHours !== undefined ? { happyHours: storedHappyHours(config.happyHours) } : {}),
+        ...(config.birthday !== undefined ? { birthday: structuredClone(config.birthday) } : {}),
         active,
         ...(locationIds !== undefined ? { locationIds } : {}),
         attrs: initialAttrs(app, c.business.id, "program", c.viewer, input["attrs"]),
@@ -292,10 +295,12 @@ const kinds: Record<string, Kind> = {
       const counters = (patch["counters"] as S["ProgramConfig"]["counters"] | undefined) ?? p.counters;
       const rewards = (patch["rewards"] as S["Reward"][] | undefined) ?? p.rewards;
       const reminders = (patch["reminders"] as S["Reminders"] | undefined) ?? p.reminders;
-      // `null` turns referrals or tiers off; absent keeps them.
+      // `null` turns referrals, tiers, happy hours or the birthday bonus off; absent keeps them.
       const referral = "referral" in patch ? ((patch["referral"] as S["ReferralConfig"] | null) ?? undefined) : p.referral;
       const tiers = "tiers" in patch ? ((patch["tiers"] as S["TiersConfig"] | null) ?? undefined) : p.tiers;
-      validateProgramConfig({ counters, rewards, ...(reminders === undefined ? {} : { reminders }), referral, tiers });
+      const happyHours = "happyHours" in patch ? ((patch["happyHours"] as S["HappyHoursConfig"] | null) ?? undefined) : p.happyHours;
+      const birthday = "birthday" in patch ? ((patch["birthday"] as S["BirthdayConfig"] | null) ?? undefined) : p.birthday;
+      validateProgramConfig({ counters, rewards, ...(reminders === undefined ? {} : { reminders }), referral, tiers, happyHours, birthday });
       if (patch["active"] === true && !p.active) quota(app, c.business, "programs.max", app.store.activePrograms(c.business.id).length);
       if (patch["locationIds"] !== undefined) p.locationIds = locationIdsOf(app, c.business.id, patch["locationIds"], "locationIds") ?? [];
       p.counters = structuredClone(counters);
@@ -305,6 +310,10 @@ const kinds: Record<string, Kind> = {
       else p.referral = structuredClone(referral);
       if (tiers === undefined) delete p.tiers;
       else p.tiers = structuredClone(tiers);
+      if (happyHours === undefined) delete p.happyHours;
+      else p.happyHours = storedHappyHours(happyHours);
+      if (birthday === undefined) delete p.birthday;
+      else p.birthday = structuredClone(birthday);
       set(p, patch, ["mechanic", "assetPack", "active"]);
     },
     remove: (app, _c, rec) => {

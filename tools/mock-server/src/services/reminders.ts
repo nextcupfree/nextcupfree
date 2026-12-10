@@ -3,7 +3,8 @@
 // limit; the dispatch checks the Reminder again at its delivery time (quiet hours).
 import type { App } from "../app.ts";
 import { deliveryTime, weekMs } from "../models/broadcast.ts";
-import { effectivePlan, hasFeature, quotaOf, remindersFeature } from "../models/plan.ts";
+import { birthdayWindow, earliestGreeting, greetingTexts } from "../models/birthday.ts";
+import { birthdayFeature, effectivePlan, hasFeature, quotaOf, remindersFeature } from "../models/plan.ts";
 import {
   balanceOccasions,
   expiringOccasions,
@@ -21,6 +22,7 @@ import { newId } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
 import { recordNotification } from "../push/outbox.ts";
 import type { CustomerRec, ProgramRec, ReminderRec } from "../store/store.ts";
+import { birthdayStatusOf } from "./birthday.ts";
 import { quotaWeek, timeZoneOf } from "./broadcasts.ts";
 import { remindersSince, weeklyNotifications } from "./notification-quota.ts";
 import { isPushReady } from "./views.ts";
@@ -29,7 +31,7 @@ const log = logger("reminders");
 const tickMs = 1000;
 
 /** An occasion: its time `at` (part of its identity), due from `dueFrom`, stale from `staleFrom`. */
-type Occasion = { programId: string; counter: string; kind: ReminderKind; at: number; dueFrom: number; staleFrom: number };
+type Occasion = { programId: string; counter: string; kind: ReminderRec["kind"]; at: number; dueFrom: number; staleFrom: number };
 
 const dayMs = 86400_000;
 
@@ -41,9 +43,9 @@ function window(at: number, afterDays: number): Pick<Occasion, "dueFrom" | "stal
 
 const ruleOf = (kind: ReminderKind) => kind.slice("reminder.".length) as ReminderRule;
 
-/** One Reminder per occasion; `winBack` is one per Customer, not per program. */
+/** One Reminder per occasion; `winBack` and the birthday greeting are one per Customer, not per program. */
 function keyOf(customerId: string, o: Pick<Occasion, "programId" | "counter" | "kind" | "at">): string {
-  const programId = o.kind === "reminder.winBack" ? "" : o.programId;
+  const programId = o.kind === "reminder.winBack" || o.kind === "reminder.birthday" ? "" : o.programId;
   return `${customerId}:${programId}:${o.counter}:${o.kind}:${o.at}`;
 }
 
@@ -69,6 +71,25 @@ function occasionsOf(app: App, customer: CustomerRec): Occasion[] {
   return out;
 }
 
+/**
+ * The birthday greeting occasion of a Customer: the window of the program whose window starts first
+ * among those with the greeting on, while the bonus there would be `available` (ADR-0013).
+ */
+function birthdayOccasion(app: App, customer: CustomerRec, now: number): Occasion | undefined {
+  if (!customer.birthday) return undefined;
+  const program = earliestGreeting(app.store.activePrograms(customer.businessId));
+  if (!program?.birthday) return undefined;
+  const timeZone = timeZoneOf(app, customer.id);
+  const window = birthdayWindow(customer.birthday, program.birthday.windowDays, now, timeZone);
+  if (!window) return undefined;
+  const status = birthdayStatusOf(app, customer, program, timeZone);
+  if (status !== "available") {
+    log.debug("no birthday greeting", { programId: program.id, reason: status ?? "outside" });
+    return undefined;
+  }
+  return { programId: program.id, counter: "", kind: "reminder.birthday", at: window.start, dueFrom: window.start, staleFrom: window.end };
+}
+
 /** Why a Customer cannot get a Reminder now, if anything holds it. */
 function holdOf(app: App, customer: CustomerRec, now: number): "spacing" | "weekly" | undefined {
   if (remindersSince(app, customer.id, now - spacingMs) > 0) return "spacing";
@@ -80,23 +101,36 @@ function holdOf(app: App, customer: CustomerRec, now: number): "spacing" | "week
 
 /** Whether the effective plan of a business has `reminders` (checked on queue and on delivery). */
 function remindersAllowed(app: App, businessId: string, now: number): boolean {
-  const business = app.store.businesses.get(businessId);
-  return business !== undefined && hasFeature(effectivePlan(business, now), remindersFeature);
+  return featureAllowed(app, businessId, now, remindersFeature);
 }
+
+function featureAllowed(app: App, businessId: string, now: number, feature: string): boolean {
+  const business = app.store.businesses.get(businessId);
+  return business !== undefined && hasFeature(effectivePlan(business, now), feature);
+}
+
+/** The plan feature a Reminder kind needs: `birthday` for the greeting, `reminders` for the rest. */
+const featureOf = (kind: ReminderRec["kind"]) => (kind === "reminder.birthday" ? birthdayFeature : remindersFeature);
 
 /** Queues a Reminder for every due, fresh occasion that has none yet and is not held. */
 export function scanReminders(app: App): void {
   const now = app.clock.now();
   const allowed = new Map<string, boolean>();
+  const allows = (businessId: string, feature: string) => {
+    const key = `${businessId}:${feature}`;
+    let ok = allowed.get(key);
+    if (ok === undefined) {
+      ok = featureAllowed(app, businessId, now, feature);
+      allowed.set(key, ok);
+    }
+    return ok;
+  };
   for (const customer of app.store.customers.values()) {
     if (!isPushReady(app, customer)) continue;
-    let ok = allowed.get(customer.businessId);
-    if (ok === undefined) {
-      ok = remindersAllowed(app, customer.businessId, now);
-      allowed.set(customer.businessId, ok);
-    }
-    if (!ok) continue;
-    for (const o of occasionsOf(app, customer)) {
+    const occasions = allows(customer.businessId, remindersFeature) ? occasionsOf(app, customer) : [];
+    const greeting = allows(customer.businessId, birthdayFeature) ? birthdayOccasion(app, customer, now) : undefined;
+    if (greeting) occasions.push(greeting);
+    for (const o of occasions) {
       if (now < o.dueFrom || now >= o.staleFrom) continue;
       const key = keyOf(customer.id, o);
       if (app.store.reminders.has(key)) continue;
@@ -125,6 +159,10 @@ export function scanReminders(app: App): void {
 
 /** Whether the occasion of a Reminder still holds (same balance change or the same latest Scan). */
 function stillValid(app: App, r: ReminderRec, customer: CustomerRec, program: ProgramRec | undefined): boolean {
+  if (r.kind === "reminder.birthday") {
+    const now = app.clock.now();
+    return program?.active === true && program.birthday?.greeting !== false && birthdayOccasion(app, customer, now)?.at === r.occasionAt;
+  }
   if (r.kind === "reminder.winBack") {
     return winBackDays(app.store.activePrograms(customer.businessId)) !== undefined && customer.lastSeenAt === r.occasionAt;
   }
@@ -142,7 +180,7 @@ function stillValid(app: App, r: ReminderRec, customer: CustomerRec, program: Pr
 function dispatch(app: App, r: ReminderRec): void {
   const customer = app.store.customers.get(r.customerId);
   const program = app.store.programs.get(r.programId);
-  if (!remindersAllowed(app, r.businessId, app.clock.now())) {
+  if (!featureAllowed(app, r.businessId, app.clock.now(), featureOf(r.kind))) {
     r.state = "skipped";
     log.debug("reminder skipped", { kind: r.kind, reason: "plan" });
     return;
@@ -152,8 +190,16 @@ function dispatch(app: App, r: ReminderRec): void {
     log.debug("reminder skipped", { kind: r.kind, reason: customer ? "changed or not push-ready" : "customer gone" });
     return;
   }
-  const rule = ruleOf(r.kind);
   const business = app.store.businesses.get(r.businessId);
+  if (r.kind === "reminder.birthday") {
+    // The mock keeps no Owner language: texts are Russian, the default of the protocol.
+    const { title, body } = program?.birthday ? greetingTexts("ru", business?.name ?? "", program.birthday) : { title: "", body: "" };
+    recordNotification(app, customer.id, { kind: r.kind, title, body, businessId: r.businessId }, { businessId: r.businessId });
+    r.state = "dispatched";
+    log.debug("birthday greeting sent", { customerId: customer.id });
+    return;
+  }
+  const rule = ruleOf(r.kind);
   if (rule === "expiring") {
     const balance = customer.balances[r.programId]?.[r.counter] ?? 0;
     const expiry = program && expiringOccasions(program, { [r.counter]: balance }, { [r.counter]: r.occasionAt })[0];

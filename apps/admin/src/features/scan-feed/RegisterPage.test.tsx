@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { rememberedRegister } from "../../shared/current-register.ts";
 import {
   cashierSession,
@@ -27,6 +27,39 @@ function registerServer(extra: Record<string, Handler> = {}) {
     ...extra,
   });
 }
+
+describe("happy hours chip", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const happy = docsProgram({ happyHours: { windows: [{ days: [3], from: "15:00", to: "17:00", bonusPercent: 100 }] } });
+  const server = (timezone?: string) =>
+    registerServer({
+      "GET /entities/location/loc_1": () => ({ body: location(timezone ? { timezone } : {}) }),
+      "GET /entities/program": () => ({ body: { items: [happy] } }),
+    });
+
+  it("shows the current window by the time zone of the register's Location and updates each minute", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], shouldAdvanceTime: true });
+    // Wednesday 2027-03-17 16:59 in Moscow.
+    vi.setSystemTime(new Date("2027-03-17T13:59:00Z"));
+    renderApp({ route: "/registers/reg_1", session: cashierSession(), server: server("Europe/Moscow") });
+    expect(await screen.findByText("Happy hours now +100%")).toBeTruthy();
+    await act(async () => {
+      vi.advanceTimersByTime(90_000);
+    });
+    await waitFor(() => expect(screen.queryByText("Happy hours now +100%")).toBeNull());
+  });
+
+  it("no chip outside the window of the Location's zone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 16:30 in Moscow is 22:30 in Novosibirsk.
+    vi.setSystemTime(new Date("2027-03-17T13:30:00Z"));
+    renderApp({ route: "/registers/reg_1", session: cashierSession(), server: server("Asia/Novosibirsk") });
+    await screen.findByRole("heading", { name: "Касса 1" });
+    expect(screen.queryByText(/Happy hours now/)).toBeNull();
+  });
+});
 
 describe("RegisterPage", () => {
   it("shows the Register, its Location and remembers it", async () => {

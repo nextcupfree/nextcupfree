@@ -111,6 +111,34 @@ describe("Customer panel: tiers and bonuses", () => {
     },
   });
 
+  it.each([
+    ["available", "🎂 Birthday: gift with this purchase"],
+    ["given", "🎂 Birthday gift received"],
+  ] as const)("flags the birthday (%s) without the date", async (status, text) => {
+    const guest = customer({ birthdayBonus: { prg_1: status } });
+    const panel = await openPanel(panelServer({ "GET /registers/reg_1/scans": () => ({ body: { items: [feedScan({ customer: guest })] } }) }));
+    expect(within(panel).getByText(text)).toBeTruthy();
+  });
+
+  it("no birthday flag otherwise", async () => {
+    const panel = await openPanel(panelServer());
+    expect(within(panel).queryByText(/🎂/)).toBeNull();
+  });
+
+  it("names the happy hour and birthday bonuses", async () => {
+    const reply: Handler = () => ({
+      body: {
+        operation: operation({ id: "op_acc", amount: 1 }),
+        balance: 7,
+        bonuses: [operation({ id: "op_hh", kind: "happyHour", amount: 1 }), operation({ id: "op_bd", kind: "birthday", amount: 3 })],
+      },
+    });
+    await openPanel(panelServer({ "POST /commands/accrual.create": reply }));
+    await userEvent.click(screen.getByRole("button", { name: "Add 1" }));
+    expect(await screen.findByText("+1 happy hours")).toBeTruthy();
+    expect(screen.getByText("+3 birthday gift")).toBeTruthy();
+  });
+
   it("shows the Customer's tier", async () => {
     const panel = await openPanel(tieredServer());
     expect(within(panel).getByText("“Серебро” level: +50% on every accrual")).toBeTruthy();

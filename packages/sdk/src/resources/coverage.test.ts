@@ -69,6 +69,11 @@ const rows: Row[] = [
     operationId: "createFeedback", call: (c) => c.guest.sendFeedback("cus_1", { rating: 4, text: "Вкусно" }),
     method: "POST", path: "/guest/customers/cus_1/feedback", body: { rating: 4, text: "Вкусно" }, response: () => json(201, { id: "fbk_1", createdAt: "2026-12-10T10:00:00Z" }),
   },
+  {
+    operationId: "setBirthday", call: (c) => c.guest.setBirthday("cus_1", { month: 3, day: 16, consent: { textVersion: "v1" } }),
+    method: "PUT", path: "/guest/customers/cus_1/birthday", body: { month: 3, day: 16, consent: { textVersion: "v1" } },
+  },
+  { operationId: "deleteBirthday", call: (c) => c.guest.deleteBirthday("cus_1"), method: "DELETE", path: "/guest/customers/cus_1/birthday", response: () => empty(204) },
   { operationId: "getGuestRecovery", call: (c) => c.guest.recovery.get(), method: "GET", path: "/guest/recovery" },
   { operationId: "guestPasskeyRegisterOptions", call: (c) => c.guest.recovery.passkeyRegisterOptions(), method: "POST", path: "/guest/recovery/passkey/register/options" },
   {

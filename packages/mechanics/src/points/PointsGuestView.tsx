@@ -1,5 +1,6 @@
 import { useT } from "@nextcupfree/ui";
 import { ExpiryLine } from "../ExpiryLine.tsx";
+import { HappyHoursLine } from "../HappyHoursLine.tsx";
 import { TierLine } from "../TierLine.tsx";
 import { FallbackView } from "../fallback/FallbackViews.tsx";
 import { mechanicsMessages } from "../messages.ts";
@@ -21,6 +22,7 @@ export function PointsGuestView(props: ViewProps) {
         {card.discountPercent !== undefined ? <p className="ncf-points__rate">{t("points.rate")}</p> : null}
         <ExpiryLine expiresAt={balanceExpiresAt?.[pointsCounter]} />
         <TierLine program={program} tier={props.tier} />
+        <HappyHoursLine program={program} {...(props.now !== undefined ? { now: props.now } : {})} />
       </div>
       {card.rewards.length > 0 ? (
         <ul className="ncf-points__showcase" aria-label={t("points.showcase")}>

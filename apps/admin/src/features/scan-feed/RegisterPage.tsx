@@ -1,3 +1,4 @@
+import { activeWindow } from "@nextcupfree/mechanics";
 import { Button, Notice, Spinner, Stack, useT } from "@nextcupfree/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -20,6 +21,19 @@ import { useRegisterFeed } from "./useRegisterFeed.ts";
 import "./scan-feed.css";
 
 type RegisterInfo = { register: Register; location: Location | undefined; programs: ProgramEntity[] };
+
+/** The time zone of happy hours at a register: its Location's, else Moscow (docs/protocol.md «Счастливые часы»). */
+const defaultTimeZone = "Europe/Moscow";
+
+/** The largest happy hours bonus active now among the register's Programs. */
+function happyBonusNow(programs: readonly ProgramEntity[], now: number, timeZone: string): number | undefined {
+  let best: number | undefined;
+  for (const p of programs) {
+    const w = activeWindow(p, now, timeZone);
+    if (w && (best === undefined || w.bonusPercent > best)) best = w.bonusPercent;
+  }
+  return best;
+}
 
 /** `/registers/:registerId` — the Cashier's screen: live Scan feed and the selected Customer. */
 export function RegisterPage() {
@@ -57,6 +71,7 @@ function RegisterScreen({ info }: { info: RegisterInfo }) {
   const feed = useRegisterFeed(register.id);
   const { state, dispatch } = feed;
   const now = useNow(30_000);
+  const happyPercent = happyBonusNow(programs, now, location?.timezone ?? defaultTimeZone);
   const [search, setSearch] = useSearchParams();
   const selectedId = search.get("customer");
   const selected = selectedId ? state.customers[selectedId] : undefined;
@@ -103,6 +118,7 @@ function RegisterScreen({ info }: { info: RegisterInfo }) {
         <div>
           <h1>{register.name}</h1>
           {location ? <p className="ncf-muted">{location.name}</p> : null}
+          {happyPercent !== undefined ? <p className="ncf-happy-chip">{t("register.happyHours", { percent: happyPercent })}</p> : null}
           <span role="status" aria-label={t("connection.label")} className={`ncf-connection ncf-connection--${state.connection}`}>
             {t(`connection.${state.connection}`)}
           </span>

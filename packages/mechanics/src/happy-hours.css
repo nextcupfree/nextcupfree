@@ -1,0 +1,18 @@
+.ncf-happy-hours {
+  display: grid;
+  gap: var(--ncf-space-1);
+  margin: 0;
+}
+
+.ncf-happy-hours p {
+  margin: 0;
+  font-size: var(--ncf-font-size-s);
+}
+
+.ncf-happy-hours__now {
+  font-weight: 600;
+}
+
+.ncf-happy-hours__window {
+  color: var(--ncf-color-text-muted);
+}

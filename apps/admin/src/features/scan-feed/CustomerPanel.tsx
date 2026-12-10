@@ -20,6 +20,13 @@ export type CustomerPanelProps = {
   onClose: () => void;
 };
 
+/** 🎂 while the birthday gift of a Program is due or was given in this window; staff never see the date. */
+function BirthdayFlag({ status }: { status: string | undefined }) {
+  const t = useT(scanFeedMessages);
+  if (status !== "available" && status !== "given") return null;
+  return <p className={`ncf-birthday-flag ncf-birthday-flag--${status}`}>{t(`panel.birthday.${status}`)}</p>;
+}
+
 /** The selected Customer: marker, push state and balance per Program, with the Cashier's actions. */
 export function CustomerPanel({ customer, register, programs, redemptions, dispatch, onClose }: CustomerPanelProps) {
   const t = useT(scanFeedMessages);
@@ -49,6 +56,7 @@ export function CustomerPanel({ customer, register, programs, redemptions, dispa
                 balanceExpiresAt={customer.balanceExpiresAt?.[program.id]}
                 tier={customer.tiers?.[program.id]}
               />
+              <BirthdayFlag status={customer.birthdayBonus?.[program.id]} />
               {counter && program.counters[counter]?.earn ? (
                 <ReceiptAccrualForm
                   key={prefill?.n ?? 0}

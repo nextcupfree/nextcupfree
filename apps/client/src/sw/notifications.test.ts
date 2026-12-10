@@ -17,7 +17,7 @@ describe("notificationFor", () => {
     expect(options.requireInteraction).toBeUndefined();
   });
 
-  it.each(["reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack"])("shows a Reminder (%s) with the server text, one per business", (kind) => {
+  it.each(["reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack", "reminder.birthday"])("shows a Reminder (%s) with the server text, one per business", (kind) => {
     const data = { kind, title: "Кофейня: награда ждёт", body: "Заберите при следующем визите.", businessId: "bus_1" };
     const { title, options } = notificationFor(data);
     expect(title).toBe("Кофейня: награда ждёт");
@@ -35,6 +35,7 @@ describe("clickUrl", () => {
   it("opens the card of the business a Reminder came from", () => {
     expect(clickUrl({ kind: "reminder.winBack", title: "t", body: "b", businessId: "bus_1" }, origin)).toBe("/cards/bus_1");
     expect(clickUrl({ kind: "reminder.almostThere", title: "t", body: "b" }, origin)).toBe("/");
+    expect(clickUrl({ kind: "reminder.birthday", title: "t", body: "b", businessId: "bus_2" }, origin)).toBe("/cards/bus_2");
   });
 
   it("opens the confirmation page with the token", () => {

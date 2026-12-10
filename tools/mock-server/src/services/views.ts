@@ -3,8 +3,10 @@ import type { App } from "../app.ts";
 import { visibleAttrs, type Viewer } from "../models/attrs.ts";
 import { statusOf } from "../models/card-import.ts";
 import { expiresAt } from "../models/expiry.ts";
-import { brandingFeature, effectivePlan, hasFeature, paidPeriodOf, referralsFeature, tiersFeature, trialOf } from "../models/plan.ts";
+import { birthdayFeature, brandingFeature, effectivePlan, happyHoursFeature, hasFeature, paidPeriodOf, referralsFeature, tiersFeature, trialOf } from "../models/plan.ts";
 import { tierOf, tierValue } from "../models/tiers.ts";
+import { customerBirthdayBonus, guestBirthday } from "./birthday.ts";
+import { timeZoneOf } from "./broadcasts.ts";
 import type {
   Attrs,
   BroadcastRec,
@@ -105,6 +107,7 @@ export function guestCustomer(app: App, c: CustomerRec): S["Customer"] {
       balances: balances(c),
       ...balanceExpiries(app, c),
       ...customerTiers(app, c, true),
+      ...customerBirthdayBonus(app, c, true),
       lastSeenAt: iso(c.lastSeenAt),
     },
     c.attrs,
@@ -122,6 +125,7 @@ export function staffCustomer(app: App, c: CustomerRec, viewer: Viewer = "cashie
       balances: balances(c),
       ...balanceExpiries(app, c),
       ...customerTiers(app, c, false),
+      ...customerBirthdayBonus(app, c, false),
       lastSeenAt: iso(c.lastSeenAt),
       marketingConsent: c.consent !== undefined,
       createdAt: iso(c.createdAt),
@@ -164,10 +168,11 @@ export function image(i: ImageRec, viewer: Viewer): S["Image"] {
 }
 
 /**
- * A program for a viewer. Staff see `referral` and `tiers` always; a guest only while `plan` (the
- * effective plan of the business) has the feature `referrals` or `tiers`.
+ * A program for a viewer. Staff see `referral`, `tiers`, `happyHours` and `birthday` always; a guest
+ * only while `plan` (the effective plan of the business) has the matching feature, `happyHours` with
+ * `timeZone` (the zone of the guest's latest scan) and `birthday` without `greeting`.
  */
-export function program(p: ProgramRec, viewer: Viewer, plan?: S["Plan"]): S["Program"] {
+export function program(p: ProgramRec, viewer: Viewer, plan?: S["Plan"], timeZone?: string): S["Program"] {
   const rewards = p.rewards.map((r) => withAttrs({ id: r.id, counter: r.counter, cost: r.cost }, r.attrs ?? {}, viewer));
   const shows = (feature: string) => viewer !== "guest" || (plan !== undefined && hasFeature(plan, feature));
   const tiers = p.tiers && shows(tiersFeature) ? structuredClone(p.tiers) : undefined;
@@ -180,11 +185,24 @@ export function program(p: ProgramRec, viewer: Viewer, plan?: S["Plan"]): S["Pro
         locationIds: p.locationIds && [...p.locationIds],
         referral: p.referral && shows(referralsFeature) ? { ...p.referral } : undefined,
         tiers,
+        happyHours: p.happyHours && shows(happyHoursFeature) ? happyHoursView(p.happyHours, viewer, timeZone) : undefined,
+        birthday: p.birthday && shows(birthdayFeature) ? birthdayView(p.birthday, viewer) : undefined,
       },
     ),
     p.attrs,
     viewer,
   );
+}
+
+function happyHoursView(h: S["HappyHoursConfig"], viewer: Viewer, timeZone: string | undefined): S["HappyHoursConfig"] {
+  const windows = structuredClone(h.windows);
+  return viewer === "guest" && timeZone !== undefined ? { windows, timeZone } : { windows };
+}
+
+function birthdayView(b: S["BirthdayConfig"], viewer: Viewer): S["BirthdayConfig"] {
+  const out = { ...b };
+  if (viewer === "guest") delete out.greeting;
+  return out;
 }
 
 /** Program as staff see it; `reminders` only for the Owner. */
@@ -316,9 +334,11 @@ export function card(app: App, c: CustomerRec): S["GuestCard"] {
   const out: S["GuestCard"] = {
     business: publicBusiness(b, app.clock.now()),
     customer: guestCustomer(app, c),
-    programs: programsFor(app, b.id).map((p) => program(p, "guest", plan)),
+    programs: programsFor(app, b.id).map((p) => program(p, "guest", plan, timeZoneOf(app, c.id))),
     marketingConsent: c.consent !== undefined,
   };
+  const birthday = guestBirthday(c);
+  if (birthday) out.birthday = birthday;
   if (pendingReferralOf(app, c.id)) out.referral = { status: "pending" };
   return out;
 }

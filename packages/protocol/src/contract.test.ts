@@ -58,6 +58,8 @@ const expected: Record<string, string> = {
   "POST /guest/customers/{customerId}/referral-link": "createReferralLink",
   "POST /guest/referrals/accept": "acceptReferral",
   "POST /guest/customers/{customerId}/feedback": "createFeedback",
+  "PUT /guest/customers/{customerId}/birthday": "setBirthday",
+  "DELETE /guest/customers/{customerId}/birthday": "deleteBirthday",
   "GET /guest/recovery": "getGuestRecovery",
   "POST /guest/recovery/passkey/register/options": "guestPasskeyRegisterOptions",
   "POST /guest/recovery/passkey/register/verify": "guestPasskeyRegisterVerify",
@@ -278,6 +280,53 @@ describe("representative documents", () => {
     expect(input({ rating: 0 })).toBe(false);
     const created = operations.find((o) => o.key === "POST /guest/customers/{customerId}/feedback");
     expect(Object.keys(created?.op.responses ?? {})).toContain("201");
+  });
+
+  it("knows happy hours and the birthday bonus in a program and rejects bad windows", () => {
+    const validate = componentValidator("ProgramConfig");
+    const example = jsonBlockAfter("### Пример программы") as Record<string, unknown>;
+    expect(example).toMatchObject({
+      happyHours: { windows: [{ days: [1, 2, 3, 4, 5], from: "15:00", to: "17:00", bonusPercent: 100 }] },
+      birthday: { windowDays: 7, counter: "stamps", amount: 2 },
+    });
+    const window = { days: [1], from: "10:00", to: "24:00", bonusPercent: 50 };
+    expect(validate({ ...example, happyHours: { windows: [window] } }), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ ...example, happyHours: { windows: [{ ...window, days: [8] }] } })).toBe(false);
+    expect(validate({ ...example, happyHours: { windows: [{ ...window, days: [] }] } })).toBe(false);
+    expect(validate({ ...example, happyHours: { windows: [{ ...window, from: "24:00" }] } })).toBe(false);
+    expect(validate({ ...example, happyHours: { windows: [{ ...window, to: "9:00" }] } })).toBe(false);
+    expect(validate({ ...example, happyHours: { windows: [{ ...window, bonusPercent: 501 }] } })).toBe(false);
+    expect(validate({ ...example, happyHours: { windows: Array.from({ length: 11 }, () => window) } })).toBe(false);
+    expect(validate({ ...example, birthday: { windowDays: 15, percent: 50 } })).toBe(false);
+    expect(validate({ ...example, birthday: { windowDays: 0, percent: 50, greeting: false } }), JSON.stringify(validate.errors)).toBe(true);
+    const patch = componentValidator("ProgramPatch");
+    expect(patch({ happyHours: null, birthday: null }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ happyHours: { windows: [window] }, birthday: { windowDays: 3, counter: "stamps", amount: 1 } }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ happyHours: { windows: [] } })).toBe(false);
+  });
+
+  it("knows the happy hour and birthday bonuses, the guest birthday and its greeting", () => {
+    const kinds = (spec.components.schemas["Operation"]?.["properties"] as Record<string, Schema>)["kind"]?.["enum"];
+    expect(kinds).toEqual(expect.arrayContaining(["happyHour", "birthday"]));
+    const customer = componentValidator("Customer");
+    const base = { id: "cus_1", marker: "🦊 47", pushReady: false, balances: {} };
+    expect(customer({ ...base, birthdayBonus: { prg_1: "available" } }), JSON.stringify(customer.errors)).toBe(true);
+    expect(customer({ ...base, birthdayBonus: { prg_1: "soon" } })).toBe(false);
+    const card = componentValidator("GuestCard");
+    const business = { id: "biz_1", name: "Кофейня", branding: false };
+    const birthday = { month: 3, day: 16, setAt: "2026-12-10T10:00:00Z", changeableAt: "2027-12-10T10:00:00Z" };
+    expect(card({ business, customer: base, programs: [], marketingConsent: false, birthday }), JSON.stringify(card.errors)).toBe(true);
+    const input = componentValidator("BirthdayInput");
+    expect(input({ month: 2, day: 29, consent: { textVersion: "2026-12-10" } }), JSON.stringify(input.errors)).toBe(true);
+    expect(input({ month: 2, day: 29 })).toBe(false);
+    expect(input({ month: 13, day: 1, consent: { textVersion: "v1" } })).toBe(false);
+    expect(input({ month: 1, day: 1, year: 1990, consent: { textVersion: "v1" } })).toBe(false);
+    const payload = deref(spec.components.schemas["NotificationPayload"] as Schema & { $ref?: string });
+    expect((payload["properties"] as Record<string, Schema>)["kind"]?.["enum"]).toContain("reminder.birthday");
+    const set = operations.find((o) => o.key === "PUT /guest/customers/{customerId}/birthday");
+    expect(Object.keys(set?.op.responses ?? {})).toEqual(expect.arrayContaining(["200", "403", "404", "422"]));
+    const del = operations.find((o) => o.key === "DELETE /guest/customers/{customerId}/birthday");
+    expect(Object.keys(del?.op.responses ?? {})).toContain("204");
   });
 
   it("rejects unknown counter options", () => {

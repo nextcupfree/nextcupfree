@@ -1,5 +1,6 @@
 // Public API of @nextcupfree/mechanics.
 export { ExpiryLine } from "./ExpiryLine.tsx";
+export { activeWindow, formatDays, HappyHoursLine } from "./HappyHoursLine.tsx";
 export { TierLine } from "./TierLine.tsx";
 export { fallbackMechanic } from "./fallback/index.ts";
 export { mechanicsMessages, type MechanicsMessageKey } from "./messages.ts";
@@ -36,6 +37,9 @@ export type {
   ReferralLike,
   ReminderKind,
   RewardLike,
+  BirthdayLike,
+  HappyHoursLike,
+  HappyHoursWindowLike,
   TierLevelLike,
   TierLike,
   TiersLike,
