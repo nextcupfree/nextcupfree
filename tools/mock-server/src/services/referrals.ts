@@ -130,7 +130,7 @@ function notifyReferrer(app: App, business: BusinessRec, referrer: CustomerRec, 
     log.debug("referrer has no push subscription", { referrerId: referrer.id });
     return;
   }
-  recordNotification(app, referrer.id, { kind: "referral.rewarded", title: business.name, body: `Ваш друг пришёл: +${amount}`, url: "/", businessId: business.id }, { businessId: business.id });
+  recordNotification(app, referrer.id, { kind: "referral.rewarded", title: business.name, body: `Ваш друг пришёл: +${amount}`, url: `/cards/${encodeURIComponent(business.id)}`, businessId: business.id }, { businessId: business.id });
 }
 
 /** `DELETE /guest`: pending referrals of these friends end; referrers stay referenced (their bonus is skipped). */
