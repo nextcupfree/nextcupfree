@@ -72,8 +72,8 @@
 | `location` | `name`, `address`, `timezone?` (часовой пояс IANA, например `Europe/Moscow`, для тихих часов; сервер проверяет имя) |
 | `register` | `locationId`, `name`, `code` (Register code, выдаёт сервер) |
 | `staff` | `role: owner\|cashier`, `locationIds?`, `displayName` |
-| `program` | `mechanic`, `counters`, `rewards`, `reminders?`, `referral?`, `tiers?`, `locationIds?`, `assetPack`, `active` |
-| `customer` | `marker`, `pushReady`, `balances: { [programId]: { [counter]: number } }`, `balanceExpiresAt?: { [programId]: { [counter]: время } }` (когда сгорит баланс, см. «Баллы, чеки и сгорание»), `tiers?: { [programId]: { level, value, next? } }` (уровень, см. «Уровни»), `lastSeenAt` |
+| `program` | `mechanic`, `counters`, `rewards`, `reminders?`, `referral?`, `tiers?`, `happyHours?`, `birthday?`, `locationIds?`, `assetPack`, `active` |
+| `customer` | `marker`, `pushReady`, `balances: { [programId]: { [counter]: number } }`, `balanceExpiresAt?: { [programId]: { [counter]: время } }` (когда сгорит баланс, см. «Баллы, чеки и сгорание»), `tiers?: { [programId]: { level, value, next? } }` (уровень, см. «Уровни»), `birthdayBonus?: { [programId]: статус }` (подарок ко дню рождения, без самой даты, см. «День рождения»), `lastSeenAt` |
 | `segment` | `query` (язык отчётов, набор данных `customers`) |
 | `broadcast` | `title`, `body`, `imageUrl?`, `url?`, `segmentId`, `scheduledAt?`, `status` |
 | `image` | `contentType`, `bytes`, `width`, `height`, `url` (загружается через `POST /images`, см. «Картинки и брендинг») |
@@ -102,7 +102,9 @@
       { "id": "silver", "threshold": 5, "bonusPercent": 50, "attrs": { "public": { "title": "Серебро" } } },
       { "id": "gold", "threshold": 12, "bonusPercent": 100, "attrs": { "public": { "title": "Золото" } } }
     ]
-  }
+  },
+  "happyHours": { "windows": [{ "days": [1, 2, 3, 4, 5], "from": "15:00", "to": "17:00", "bonusPercent": 100 }] },
+  "birthday": { "windowDays": 7, "counter": "stamps", "amount": 2, "greeting": true }
 }
 ```
 
@@ -123,7 +125,7 @@
 
 Кэшбэк 5 % с чека, оплата баллами до 30 % чека, витрина с одной наградой, баланс сгорает через 180 дней без изменений, напоминание за 7 дней до сгорания (см. «Баллы, чеки и сгорание»).
 
-Сервер использует только `counters` (лимиты, `welcome`, `carryOver`, `earn`, `spend`, `expireAfterDays`), `rewards[].counter`, `rewards[].cost`, `reminders`, `referral`, `tiers` (кроме названий уровней) и название награды `rewards[].attrs.public.title` в тексте напоминаний. `mechanic`, `assetPack` и `attrs` он хранит, не разбирая. Гость получает программу (скан, карты гостя) с `attrs` только области `public`.
+Сервер использует только `counters` (лимиты, `welcome`, `carryOver`, `earn`, `spend`, `expireAfterDays`), `rewards[].counter`, `rewards[].cost`, `reminders`, `referral`, `tiers` (кроме названий уровней), `happyHours`, `birthday` и название награды `rewards[].attrs.public.title` в тексте напоминаний. `mechanic`, `assetPack` и `attrs` он хранит, не разбирая. Гость получает программу (скан, карты гостя) с `attrs` только области `public`.
 
 ### Пользовательские сущности
 
@@ -204,6 +206,8 @@ DELETE /entity-schemas/{kind}
 | `winBack` | `reminder.winBack` | клиент давно не сканировал | 7–365 |
 | `expiring` | `reminder.expiring` | баланс скоро сгорит | `beforeDays` 1–30 |
 
+Поздравление с днём рождения `reminder.birthday` — тоже напоминание, но правило для него не в `reminders`, а в блоке `birthday` программы (`greeting`), и ему нужна функция `birthday`, а не `reminders` (см. «День рождения»). Остальные правила этого раздела действуют и для него.
+
 Нет ключа — правило выключено; `{}` или нет `reminders` — выключены все. `afterDays` вне диапазона — `VALIDATION_FAILED`, `details.field: "reminders.<правило>.afterDays"`. `expiring` можно включить, только если у какого-нибудь счётчика программы задан `expireAfterDays` (иначе `details.field: "reminders.expiring"`), и `beforeDays` должен быть меньше самого маленького `expireAfterDays` (`details.field: "reminders.expiring.beforeDays"`). `PATCH` с `reminders` заменяет блок целиком.
 
 **Повод.** Сервер смотрит живых клиентов активных программ:
@@ -240,6 +244,8 @@ DELETE /entity-schemas/{kind}
 | `reminders` | напоминания: без функции сервер их не ставит в очередь и не доставляет (см. «Напоминания») |
 | `referrals` | приглашение друга: Referral link и бонусы за приглашение (см. «Приглашение друга») |
 | `tiers` | уровни: бонус уровня к начислениям, гость видит свой уровень (см. «Уровни») |
+| `happyHours` | счастливые часы: бонус к начислениям в окна расписания, гость видит расписание (см. «Счастливые часы») |
+| `birthday` | день рождения: гость указывает дату, получает подарок с покупкой и поздравление (см. «День рождения») |
 
 ## API гостя
 
@@ -258,6 +264,8 @@ PATCH /guest/customers/{id}/attrs    { patch } — только область c
 POST /guest/customers/{id}/referral-link → { url, code } — Referral link гостя (см. «Приглашение друга»)
 POST /guest/referrals/accept         { code } → { businessId, cards } — принять приглашение друга
 POST /guest/customers/{id}/feedback  { rating, text? } → { id, createdAt } — отзыв владельцу (см. «Отзывы владельцу»)
+PUT  /guest/customers/{id}/birthday  { month, day, consent } → { month, day, setAt, changeableAt } — день рождения (см. «День рождения»)
+DELETE /guest/customers/{id}/birthday удалить день рождения
 GET  /guest/recovery                 → { email? (маскированный), passkeys, social }
 POST /guest/recovery/passkey/register/options | /verify   по желанию
 POST /guest/recovery/passkey/login/options | /verify      восстановление на новом устройстве
@@ -384,7 +392,7 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | `operations` | все операции | `id`, `kind` (текст), `customerId`, `programId` (id), `counter` (текст), `amount`, `receiptAmount` (число; сумма чека в копейках, `null`, если её нет), `staffId`, `registerId`, `locationId` (id), `createdAt` (время) |
 | `scans` | все сканы | `id`, `customerId`, `registerId`, `locationId` (id), `createdAt` (время скана) |
 | `redemptions` | все списания | `id`, `customerId`, `programId` (id), `kind` (текст: `reward`, `discount`), `rewardId` (у скидки `null`), `counter`, `status` (текст), `cost`, `receiptAmount` (число), `staffId`, `registerId`, `locationId` (id), `requestedAt`, `expiresAt`, `confirmedAt`, `createdAt` (= `requestedAt`) (время) |
-| `notifications` | служебные уведомления, уведомления рассылок и напоминания клиентам бизнеса | `id`, `kind` (текст: `redemption.confirm`, `broadcast`, `reminder.almostThere`, `reminder.rewardWaiting`, `reminder.winBack`, `reminder.expiring`, `referral.rewarded`), `customerId`, `broadcastId` (id), `createdAt` (время) |
+| `notifications` | служебные уведомления, уведомления рассылок и напоминания клиентам бизнеса | `id`, `kind` (текст: `redemption.confirm`, `broadcast`, `reminder.almostThere`, `reminder.rewardWaiting`, `reminder.winBack`, `reminder.expiring`, `reminder.birthday`, `referral.rewarded`), `customerId`, `broadcastId` (id), `createdAt` (время) |
 | `entities:x-<вид>` | пользовательские сущности этого вида | `id`, `createdAt`, `updatedAt` (время), `attrs.<область>.<путь>` |
 
 `customerId` — действующий клиент (после объединения карт при восстановлении), как в журнале операций. Строки удалённых гостей остаются во всех наборах, кроме `customers`, обезличенными. Owner читает все области attrs.
@@ -697,7 +705,7 @@ GET  /images/{imageId}   байты картинки, без входа
 
 **Новая карта после награды** начинается всегда: списание вычитает стоимость награды, и карта продолжается с остатка (без переноса — с нуля). Отдельной настройки нет.
 
-Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка), `import` (перенос карты: гость забрал отметки по Claim link), `expiry` (сгорание баланса, пишет сервер), `tier` (бонус уровня) и `referral` (бонус за приглашение друга) — их сервер пишет вместе с начислением сотрудника ([ADR-0012](adr/0012-server-bonuses.md)). Лимиты `maxPerOperation`, `maxPerDay`, `cooldownMinutes` и значение уровня считают только `accrual`. У `adjustment` есть поле `reason` — причина, которую указал владелец. У `import` `staffId` — владелец, создавший перенос, кассы нет. У `expiry` нет ни сотрудника, ни кассы. У начисления за чек и у списания скидкой есть `receiptAmount`.
+Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка), `import` (перенос карты: гость забрал отметки по Claim link), `expiry` (сгорание баланса, пишет сервер), `tier` (бонус уровня), `happyHour` (бонус счастливых часов), `birthday` (подарок ко дню рождения) и `referral` (бонус за приглашение друга) — их сервер пишет вместе с начислением сотрудника ([ADR-0012](adr/0012-server-bonuses.md), [ADR-0013](adr/0013-happy-hours-birthday.md)). Лимиты `maxPerOperation`, `maxPerDay`, `cooldownMinutes` и значение уровня считают только `accrual`. У `adjustment` есть поле `reason` — причина, которую указал владелец. У `import` `staffId` — владелец, создавший перенос, кассы нет. У `expiry` нет ни сотрудника, ни кассы. У начисления за чек и у списания скидкой есть `receiptAmount`.
 
 ## Баллы, чеки и сгорание
 
@@ -796,6 +804,71 @@ GET  /images/{imageId}   байты картинки, без входа
 - не больше одного отзыва от клиента за скользящие 24 часа — `LIMIT_EXCEEDED`, `details.limit: "feedback"`, `details.retryAfterSeconds`.
 
 Отзыв — сущность ядра `feedback`: `customerId`, `rating`, `text?`, `locationId?` (точка последнего скана клиента), `readAt?`, `createdAt`. Её видит только Owner (кассиру — `FORBIDDEN`), список идёт от новых к старым, фильтры — `readAt` (`exists`), `rating`, `locationId`, `customerId`, `createdAt`. `PATCH /entities/feedback/{id}` `{ "read": true }` один раз ставит `readAt` (повтор оставляет первое время), `DELETE` удаляет отзыв. Создать или изменить отзыв по-другому нельзя. Гость свои отзывы не читает. После объединения карт отзыв показывает действующего клиента, а при удалении данных гостя его отзывы удаляются: в тексте могут быть личные данные.
+
+## Счастливые часы
+
+**Happy hours** (счастливые часы) — окна расписания, в которые каждое начисление сотрудника получает бонус счастливых часов. Решение — [ADR-0013](adr/0013-happy-hours-birthday.md).
+
+**Настройка** — блок `happyHours` программы: `windows` — 1–10 окон, у каждого:
+
+| Поле | Что значит |
+|---|---|
+| `days` | дни недели ISO: 1 — понедельник … 7 — воскресенье; без повторов |
+| `from` | начало, `ЧЧ:ММ` по местному времени, включительно |
+| `to` | конец, `ЧЧ:ММ` или `24:00`, не включительно; `from` < `to`, окно не переходит через полночь — ночное окно делится на два |
+| `bonusPercent` | бонус, 1–500 % от начисления |
+
+Нет блока — счастливых часов нет, `PATCH` с `"happyHours": null` их выключает. Ошибки — `VALIDATION_FAILED`, `details.field: "happyHours.windows.<номер>.<поле>"`. Сохранить блок можно на любом тарифе; бонусы сервер пишет, а гость видит расписание, только если в тарифе есть функция `happyHours`.
+
+**Местное время** начисления — по часовому поясу точки кассы; начисление без кассы — по точке последнего скана клиента; без часового пояса — `Europe/Moscow`. Окно подходит, если день недели входит в `days` и `from` ≤ время < `to`. Если подходит несколько окон, действует самый большой `bonusPercent`, окна между собой не складываются.
+
+**Бонус.** После начисления сотрудника в окне сервер пишет Operation `happyHour` на тот же счётчик, с тем же сотрудником и кассой: `floor(amount × bonusPercent / 100)` (0 — ничего). Бонус уровня и бонус счастливых часов складываются: оба считаются от начисления сотрудника. Лимиты начисления и значение уровня бонус не считают; без переноса он уменьшается до оставшегося места, как другие бонусы сервера. Бонус есть в `bonuses` ответа и в событиях `accrual.created`.
+
+**Гость** видит блок `happyHours` программы с полем `timeZone` — часовым поясом точки своего последнего скана в этом бизнесе (без него — `Europe/Moscow`). По нему приложение показывает «Сейчас счастливые часы».
+
+## День рождения
+
+**Birthday** (день рождения) — день и месяц рождения гостя, без года. Гость указывает его в карте бизнеса и получает **Birthday bonus** (подарок ко дню рождения) с покупкой в дни вокруг дня рождения. Это персональные данные (152-ФЗ): сервер хранит их только с согласием гостя, сотрудники саму дату не видят. Решение — [ADR-0013](adr/0013-happy-hours-birthday.md).
+
+**Настройка** — блок `birthday` программы:
+
+| Поле | Что значит |
+|---|---|
+| `windowDays` | окно: сколько дней до и после дня рождения действует подарок, 0–14 |
+| `counter` + `amount` | подарок — фиксированное число единиц (1–10 000) на счётчике `counter` |
+| `percent` | подарок — процент от начисления (1–500), на счётчик начисления |
+| `greeting` | слать ли поздравление в начале окна, по умолчанию `true` |
+
+Нужно ровно одно из `amount` и `percent`: оба или ни одного — `details.field: "birthday.amount"`; `amount` без счётчика программы или `percent` вместе с `counter` — `details.field: "birthday.counter"`. Нет блока — подарка нет, `PATCH` с `"birthday": null` его выключает. Сохранить блок можно на любом тарифе; дату, подарок и поздравление гость получает, только если в тарифе есть функция `birthday`. Гость видит блок без `greeting`.
+
+**Гость указывает дату.** `PUT /guest/customers/{customerId}/birthday` `{ month, day, consent: { textVersion } }` → `{ month, day, setAt, changeableAt }`. Отказы по порядку:
+
+- чужой, неизвестный или удалённый клиент — `NOT_FOUND`;
+- нет функции `birthday` — `FEATURE_NOT_IN_PLAN`;
+- ни у одной активной программы бизнеса нет `birthday` — `VALIDATION_FAILED`, `details.field: "customerId"`, `details.reason: "noBirthdayProgram"`;
+- такой даты нет (31 апреля, месяц 13) — `VALIDATION_FAILED`, `details.field: "month"` или `"day"`; 29 февраля можно;
+- нет согласия — `VALIDATION_FAILED`, `details.field: "consent"`;
+- другая дата, а с прошлого изменения (`setAt`) не прошло 365 дней — `LIMIT_EXCEEDED`, `details.limit: "birthday"`, `details.retryAfterSeconds`.
+
+Та же дата ещё раз ничего не меняет. Новая дата ставит `setAt` — сейчас, `changeableAt` — через 365 дней. `DELETE /guest/customers/{customerId}/birthday` удаляет день, месяц и согласие на любом тарифе; время `setAt` остаётся без даты, поэтому удалить и сразу указать другую дату нельзя. Сервер хранит версию текста согласия и время согласия.
+
+**Окно.** День рождения в году — указанный день; 29 февраля в невисокосный год — 28 февраля. Местная дата (как у счастливых часов) в окне, если до дня рождения этого, прошлого или следующего года не больше `windowDays` дней. Начало окна — день рождения минус `windowDays`, местная полночь.
+
+**Статус подарка** в программе:
+
+| Статус | Когда |
+|---|---|
+| `available` | дата в окне, указана не позже чем за 30 дней до начала окна, подарка в этом окне ещё не было |
+| `given` | в этом окне уже есть Operation `birthday` этой программы |
+| `early` | дата в окне, но указана меньше чем за 30 дней до начала окна — подарок будет в следующем году |
+
+Вне окна или без даты статуса нет. У клиента это поле `birthdayBonus: { [programId]: статус }`, только с функцией `birthday`. Сотрудники видят только `available` и `given` — кассир показывает «🎂 подарок ко дню рождения»; гость видит и `early`. Саму дату получает только гость: в карте гостя — поле `birthday` `{ month, day, setAt, changeableAt }`. В отчётах и сегментах дня рождения нет.
+
+**Подарок.** Начисление сотрудника в программе со статусом `available` получает Operation `birthday` с тем же сотрудником и кассой: `amount` на счётчик `counter` или `floor(amount начисления × percent / 100)` на счётчик начисления. Если вышел 0, подарка нет и статус остаётся `available`. Лимиты начисления и значение уровня подарок не считают; без переноса он уменьшается до оставшегося места, как другие бонусы сервера.
+
+**Поздравление** — напоминание `reminder.birthday` («С днём рождения! Приходите за подарком: +2 отметки»). Повод — начало окна по точке последнего скана; повод свежий до конца окна. Сервер ставит поздравление, только если у программы `greeting` не `false`, в тарифе есть `birthday` и статус был бы `available`. Если `birthday` есть у нескольких программ, гость получает одно поздравление на день рождения (по самому раннему окну). Поздравление — реклама: действуют все правила напоминаний (Marketing consent и подписка, 24 часа, `broadcasts.perCustomerPerWeek`, тихие часы, повторная проверка перед доставкой). Функция `reminders` для него не нужна.
+
+**Восстановление и удаление.** При объединении карт остаётся дата той карты, которая остаётся; если у неё даты нет, переходит дата объединяемой карты вместе с её `setAt` и согласием. При удалении данных гостя дата удаляется вместе с клиентом.
 
 ## Вход через провайдеров
 
