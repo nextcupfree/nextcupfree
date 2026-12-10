@@ -43,6 +43,16 @@ describe("«Link an account» on the card", () => {
     expect(screen.getByRole("link", { name: "Manage in settings" }).getAttribute("href")).toBe("/settings#recovery");
   });
 
+  it("names the linked account and the settings link in Russian", async () => {
+    const server = fakeServer({
+      "GET /meta": () => ({ body: withProviders }),
+      "GET /guest/recovery": () => ({ body: { passkeys: [], social: [{ provider: "vk", linkedAt: "2026-12-01T10:00:00Z" }] } }),
+    });
+    renderApp({ route: "/cards/bus_1", server, cards: cardsState([card()]), locale: "ru" });
+    expect(await screen.findByText("Кабинет привязан: VK ID")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Управлять в настройках" }).getAttribute("href")).toBe("/settings#recovery");
+  });
+
   it("orders Yandex ID and VK ID first in Russian", async () => {
     const server = fakeServer({
       "GET /meta": () => ({ body: withProviders }),
