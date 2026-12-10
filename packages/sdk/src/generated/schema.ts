@@ -388,10 +388,11 @@ export interface paths {
         head?: never;
         /**
          * Change core fields of an entity
-         * @description Core fields only, by role (Owner; Cashier may not change anything).
-         *     Counters, operations, redemptions, confirmations and the plan are
-         *     never changed through CRUD, only by core commands. `feedback` accepts
-         *     only `{ "read": true }`, which sets `readAt` once (a repeat keeps the
+         * @description Core fields only, by role (Owner; Cashier may not change anything
+         *     but their own `locale`, see `StaffPatch`). Counters, operations,
+         *     redemptions, confirmations and the plan are never changed through
+         *     CRUD, only by core commands. `feedback` accepts only
+         *     `{ "read": true }`, which sets `readAt` once (a repeat keeps the
          *     first time). `survey`: see `SurveyPatch`. `partner`: see
          *     `PartnerPatch`. Attrs are changed
          *     with `PATCH .../attrs`.
@@ -479,7 +480,9 @@ export interface paths {
         put?: never;
         /**
          * Send a sign-in email link to a staff member
-         * @description Always answers 202 so the email's existence is not revealed. The link is valid for 15 minutes and once.
+         * @description Always answers 202 so the email's existence is not revealed. The
+         *     link is valid for 15 minutes and once. The email is in the staff
+         *     member's `locale`.
          */
         post: operations["authEmailLink"];
         delete?: never;
@@ -592,6 +595,8 @@ export interface paths {
          * @description The invite token comes from the link of `staff.invite`. The server
          *     sends an email link to the given address; verifying it creates the
          *     staff member with a personal account and signs them in. Always 202.
+         *     The email is in the locale of the Owner who created the invite, and
+         *     the new staff member starts with that `locale`.
          */
         post: operations["authInviteAccept"];
         delete?: never;
@@ -1528,12 +1533,14 @@ export interface paths {
          * @description The guest taps "Получить карту" on a Partner offer shown on the card
          *     of business A (`GuestCard.partnerOffers`, docs/protocol.md
          *     «Партнёры», ADR-0015). `partnerId` is the Partnership, `customerId`
-         *     is the guest's Customer at A. Refusals in this order: a foreign,
-         *     unknown or retired `customerId` → `NOT_FOUND`; an unknown or ended
-         *     Partnership, a Partnership that A is not a side of, or a partner (B)
-         *     without an offer → `VALIDATION_FAILED` (`details.field:
-         *     "partnerId"`, `details.reason: "unknown"`). Rate limited per IP
-         *     address, like `acceptReferral`.
+         *     is the guest's Customer at A. Refusals in this order: over the
+         *     per-IP rate limit (like `acceptReferral`) → `RATE_LIMITED`, before
+         *     any check of the Customer or the Partnership (a request counts even
+         *     when a later check refuses it); a foreign, unknown or retired
+         *     `customerId` → `NOT_FOUND`; an unknown or ended Partnership, a Partnership that A
+         *     is not a side of, or a partner (B) without an offer →
+         *     `VALIDATION_FAILED` (`details.field: "partnerId"`,
+         *     `details.reason: "unknown"`).
          *
          *     When the guest has no Customer at B, one is created (a new Guest
          *     marker, no register) with Welcome Stamps by the rule of a first scan
@@ -1546,6 +1553,12 @@ export interface paths {
          *     at B, nothing is created and no counter changes. Either way the
          *     response names B and lists the cards of the guest. A replay with the
          *     same `Idempotency-Key` returns the same body.
+         *
+         *     A recovery merge of two Customers at B keeps only the partner state
+         *     of the older one (by `createdAt`): its pending Partner bonus and its
+         *     mark of having come through a Partnership (which counts its first
+         *     purchase), whichever Customer survives the merge. A pending Partner
+         *     bonus of the newer Customer ends without an Operation.
          */
         post: operations["joinPartner"];
         delete?: never;
@@ -1767,7 +1780,8 @@ export interface paths {
          * @description Optional for the guest. Sends a one-time link (15 minutes). On a
          *     device whose guest has no email it links the address after
          *     verification; otherwise verifying the link recovers the guest that
-         *     owns the address. Always 202.
+         *     owns the address. Always 202. The email is in the language of
+         *     `Accept-Language`.
          */
         post: operations["guestRecoveryEmailRequest"];
         delete?: never;
@@ -2861,6 +2875,15 @@ export interface components {
         };
         /** @enum {string} */
         StaffRole: "owner" | "cashier";
+        /**
+         * @description `locale` (docs/protocol.md «Языки») is the language of the emails
+         *     to this staff member; the locale of the earliest active Owner of the
+         *     business is also the language of the texts the server writes for the business
+         *     (Reminders, the birthday greeting, `referral.rewarded`,
+         *     `redemption.confirm`). Like `email`, it is shown only to the Owner
+         *     and to the staff member. Only the staff member changes it
+         *     (`StaffPatch.locale`).
+         */
         StaffMember: {
             id: components["schemas"]["Id"];
             role: components["schemas"]["StaffRole"];
@@ -2872,6 +2895,7 @@ export interface components {
              * @description Visible to the Owner and to the staff member only.
              */
             email?: string;
+            locale?: components["schemas"]["Locale"];
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
         };
@@ -3172,7 +3196,12 @@ export interface components {
             kind: components["schemas"]["SurveyQuestionKind"];
             /** @description Responses that answered this question. */
             answered: number;
-            /** @description Only for `rating`; absent when nobody answered. */
+            /**
+             * Format: double
+             * @description Only for `rating`: the exact mean of the ratings, not rounded (a
+             *     64-bit float, e.g. `4.333333333333333`); absent when nobody
+             *     answered.
+             */
             average?: number;
             /**
              * @description `rating`: 5 numbers for ratings 1–5; `single` and `multi`: one
@@ -3217,8 +3246,10 @@ export interface components {
         /**
          * @description What a business offers to the guests of its partner, written by its
          *     Owner (docs/protocol.md «Партнёры»). The server trims `text` and
-         *     `address`; control characters → `VALIDATION_FAILED`
-         *     (`details.field: "myOffer.text"` or `"myOffer.address"`).
+         *     `address`. Any control character (U+0000–U+001F, U+007F), line
+         *     breaks and tabs included, or a value that is empty after trimming →
+         *     `VALIDATION_FAILED` (`details.field: "myOffer.text"` or
+         *     `"myOffer.address"`).
          */
         PartnerOffer: {
             text: string;
@@ -3227,7 +3258,10 @@ export interface components {
         };
         /**
          * @description The partner's offer as the other business sees it: the bonus size
-         *     without the partner's program id.
+         *     without the partner's program id. `bonus` is absent when the offer
+         *     has none or its program is no longer an active program of the
+         *     partner, as on the guest's card (the partner's own `myOffer` keeps
+         *     the bonus as stored).
          */
         PublicPartnerOffer: {
             text: string;
@@ -3249,7 +3283,11 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @description The partner business (the other side). */
             business: components["schemas"]["PublicBusiness"];
-            /** @description What my business offers to the partner's guests; absent when none. */
+            /**
+             * @description What my business offers to the partner's guests, as stored
+             *     (`bonus` stays even when its program is no longer active); absent
+             *     when none.
+             */
             myOffer?: components["schemas"]["PartnerOffer"];
             /** @description What the partner offers to my guests; absent when none. */
             theirOffer?: components["schemas"]["PublicPartnerOffer"];
@@ -3428,10 +3466,22 @@ export interface components {
             /** @description Issue a new Register code; the old QR stops working. */
             regenerateCode?: boolean;
         };
+        /**
+         * @description `role`, `locationIds` and `displayName` are changed by the Owner.
+         *     `locale` is changed only by the staff member themselves, Owner or
+         *     Cashier (docs/protocol.md «Языки»). Refusals in this order: a
+         *     Cashier's patch with any field but `locale` → `FORBIDDEN`; a value
+         *     that is not a `Locale` → `VALIDATION_FAILED` (`details.field:
+         *     "locale"`); an unknown staff member → `NOT_FOUND` (a Cashier
+         *     patching another staff member → `FORBIDDEN`); `locale` in a patch of
+         *     another staff member, also from the Owner → `FORBIDDEN`, and nothing
+         *     of that patch is changed.
+         */
         StaffPatch: {
             role?: components["schemas"]["StaffRole"];
             locationIds?: components["schemas"]["Id"][];
             displayName?: string;
+            locale?: components["schemas"]["Locale"];
         };
         /** @description Replaces the given top-level fields. */
         ProgramPatch: {
@@ -3532,8 +3582,21 @@ export interface components {
         EmailInput: {
             email: components["schemas"]["Email"];
         };
-        /** @enum {string} */
-        Locale: "ru" | "en";
+        /**
+         * @description A language of the apps and of the texts the server writes
+         *     (docs/protocol.md «Языки»): `ru` Russian, `en` English, `kk` Kazakh
+         *     (Cyrillic script), `uz` Uzbek (Latin script), `de` German. Any other
+         *     value in a body → `VALIDATION_FAILED`. Owner-written texts
+         *     (broadcasts, offers, surveys, names) are never translated.
+         * @enum {string}
+         */
+        Locale: "ru" | "en" | "kk" | "uz" | "de";
+        /**
+         * @description `locale` is the language of the sign-up email and the new Owner's
+         *     `StaffMember.locale`; absent → `ru`. When the address already
+         *     belongs to a staff member, the sign-in email goes in that staff
+         *     member's locale instead.
+         */
         SignUpInput: {
             email: components["schemas"]["Email"];
             businessName: string;
@@ -4048,6 +4111,18 @@ export interface components {
     parameters: {
         /** @description Client-generated key (8–128 chars); retries reuse it. */
         IdempotencyKey: string;
+        /**
+         * @description Language of the email this request sends (docs/protocol.md
+         *     «Языки»); the SDK sends the app's locale on every request. The
+         *     server takes the supported tag with the highest q-value (list order
+         *     breaks ties; `q=0` and `*` are skipped). A tag matches by its first
+         *     subtag, case-insensitively: `uz`, `uz-Latn`, `uz-UZ`, `uz-Latn-UZ` →
+         *     `uz`; `kk-KZ` → `kk`; `de-AT` → `de`; `en-GB` → `en`. No supported
+         *     tag, a malformed header or no header → `ru`. The header never makes
+         *     the request fail.
+         * @example uz-Latn-UZ, ru;q=0.8
+         */
+        AcceptLanguage: string;
         /** @description Social provider, one of `Meta.socialProviders`. */
         SocialProvider: components["schemas"]["SocialProviderId"];
         /**
@@ -6231,6 +6306,18 @@ export interface operations {
             header?: {
                 /** @description Client-generated key (8–128 chars); retries reuse it. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description Language of the email this request sends (docs/protocol.md
+                 *     «Языки»); the SDK sends the app's locale on every request. The
+                 *     server takes the supported tag with the highest q-value (list order
+                 *     breaks ties; `q=0` and `*` are skipped). A tag matches by its first
+                 *     subtag, case-insensitively: `uz`, `uz-Latn`, `uz-UZ`, `uz-Latn-UZ` →
+                 *     `uz`; `kk-KZ` → `kk`; `de-AT` → `de`; `en-GB` → `en`. No supported
+                 *     tag, a malformed header or no header → `ru`. The header never makes
+                 *     the request fail.
+                 * @example uz-Latn-UZ, ru;q=0.8
+                 */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
             };
             path?: never;
             cookie?: never;

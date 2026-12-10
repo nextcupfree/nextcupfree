@@ -432,6 +432,17 @@ describe("representative documents", () => {
     expect(protocolDoc).toContain("/partners/accept?token=<token>");
   });
 
+  it("keeps the survey average a double and spells out the partner clarifications", () => {
+    const result = spec.components.schemas["SurveyQuestionResult"]?.["properties"] as Record<string, Schema>;
+    expect(result["average"]).toMatchObject({ type: "number", format: "double" });
+    const join = operations.find((o) => o.key === "POST /guest/partner-offers/{partnerId}/join")?.op as Operation & { description?: string };
+    const text = String(join.description);
+    expect(text.indexOf("RATE_LIMITED")).toBeGreaterThan(-1);
+    expect(text.indexOf("RATE_LIMITED")).toBeLessThan(text.indexOf("NOT_FOUND"));
+    expect(text).toMatch(/older one/);
+    expect(String(spec.components.schemas["PublicPartnerOffer"]?.["description"])).toMatch(/no longer an active program/);
+  });
+
   it("rejects unknown counter options", () => {
     const validate = componentValidator("ProgramConfig");
     const bad = { mechanic: "stamps", counters: { stamps: { welcom: 1 } }, rewards: [] };
@@ -670,6 +681,80 @@ describe("representative documents", () => {
     for (const q of [definition.query, definition.denominator].filter((v) => v !== undefined)) {
       expect(query(q), JSON.stringify(query.errors)).toBe(true);
     }
+  });
+});
+
+describe("languages", () => {
+  const locales = ["ru", "en", "kk", "uz", "de"];
+
+  it("lists five locales in the spec and in docs/protocol.md «Языки»", () => {
+    expect(spec.components.schemas["Locale"]?.["enum"]).toEqual(locales);
+    const section = protocolDoc.slice(protocolDoc.indexOf("## Языки"), protocolDoc.indexOf("## Тестовое расширение"));
+    expect(section.length).toBeGreaterThan(100);
+    const rows = [...section.matchAll(/^\| `([a-z]{2})` \|/gm)].map((m) => m[1]);
+    expect(rows).toEqual(locales);
+    for (const source of ["StaffMember.locale", "Accept-Language", "LocalizedText", "язык владельца бизнеса"]) expect(section).toContain(source);
+  });
+
+  it("takes a locale at sign-up and refuses unknown ones", () => {
+    const signUp = componentValidator("SignUpInput");
+    for (const locale of locales) expect(signUp({ email: "owner@example.com", businessName: "Кофейня", locale }), JSON.stringify(signUp.errors)).toBe(true);
+    expect(signUp({ email: "owner@example.com", businessName: "Кофейня", locale: "fr" })).toBe(false);
+    expect(signUp({ email: "owner@example.com", businessName: "Кофейня", locale: "uz-Latn" })).toBe(false);
+    const social = componentValidator("SocialStaffStartInput");
+    expect(social({ intent: "signUp", businessName: "Кофейня", locale: "kk" }), JSON.stringify(social.errors)).toBe(true);
+  });
+
+  it("shows the staff locale and lets a staff member patch their own", () => {
+    const member = componentValidator("StaffMember");
+    const row = { id: "stf_1", role: "cashier", displayName: "Аня", createdAt: "2026-12-10T10:00:00Z" };
+    expect(member({ ...row, locale: "uz" }), JSON.stringify(member.errors)).toBe(true);
+    expect(member(row), JSON.stringify(member.errors)).toBe(true);
+    expect(member({ ...row, locale: "fr" })).toBe(false);
+    const patch = componentValidator("StaffPatch");
+    expect(patch({ locale: "de" }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ displayName: "Аня", locale: "kk" }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ locale: "fr" })).toBe(false);
+    expect(patch({ locale: null })).toBe(false);
+    const entityPatch = componentValidator("EntityPatch");
+    expect(entityPatch({ locale: "kk" }), JSON.stringify(entityPatch.errors)).toBe(true);
+    const rules = String(spec.components.schemas["StaffPatch"]?.["description"]);
+    expect(rules).toMatch(/only by the staff member themselves/);
+    expect(rules).toMatch(/another staff member, also from the Owner → `FORBIDDEN`/);
+    expect(rules).toMatch(/`VALIDATION_FAILED` \(`details.field:\s+"locale"`\)/);
+    const update = operations.find((o) => o.key === "PATCH /entities/{kind}/{id}")?.op as Operation & { description?: string };
+    expect(update.description).toMatch(/their own `locale`/);
+  });
+
+  it("documents Accept-Language on the guest operations that send email", () => {
+    const param = spec.components.parameters["AcceptLanguage"] as { name?: string; in?: string; required?: boolean; description?: string };
+    expect(param).toMatchObject({ name: "Accept-Language", in: "header", required: false });
+    expect(param.description).toMatch(/`uz-Latn`, `uz-UZ`/);
+    expect(param.description).toMatch(/→\s+`ru`/);
+    const sendsEmail = ["POST /guest/recovery/email"];
+    for (const key of sendsEmail) {
+      const op = operations.find((o) => o.key === key)?.op;
+      expect(op?.parameters?.some((p) => p.$ref === "#/components/parameters/AcceptLanguage"), key).toBe(true);
+    }
+    // Every other email kind goes to a staff member, in their own locale.
+    const emails = spec.components.schemas["TestEmails"] as { properties: { items: { items: { properties: { kind: { enum: string[] } } } } } };
+    expect(emails.properties.items.items.properties.kind.enum.filter((kind) => kind.startsWith("guest-"))).toEqual(["guest-recovery"]);
+  });
+
+  it.each(["asset-pack.schema.json", "report-definition.schema.json"])("keeps kk, uz and de optional in the localized texts of %s", (file) => {
+    const localized = (JSON.parse(read(`packages/protocol/schemas/${file}`)) as { $defs: Record<string, Schema> }).$defs["localized"];
+    expect(localized?.["required"]).toEqual(["ru", "en"]);
+    expect(Object.keys(localized?.["properties"] as Record<string, Schema>)).toEqual(locales);
+    const validate = schemaValidator(file);
+    const base = file === "asset-pack.schema.json"
+      ? (JSON.parse(read("packages/assets/packs/coffee-classic/pack.json")) as Record<string, unknown>)
+      : (JSON.parse(read("packages/reports/customers.json")) as Record<string, unknown>);
+    const withTitle = (title: Record<string, string>) => ({ ...base, title });
+    expect(validate(withTitle({ ru: "Кофе", en: "Coffee" })), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate(withTitle({ ru: "Кофе", en: "Coffee", kk: "Кофе", uz: "Qahva", de: "Kaffee" })), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate(withTitle({ ru: "Кофе", de: "Kaffee" }))).toBe(false);
+    expect(validate(withTitle({ ru: "Кофе", en: "Coffee", de: "" }))).toBe(false);
+    expect(validate(withTitle({ ru: "Кофе", en: "Coffee", fr: "Café" }))).toBe(false);
   });
 });
 
