@@ -1,6 +1,6 @@
 import { Button, Field, Notice, Spinner, Stack, TextField, useFormatters, useT, type Translate } from "@nextcupfree/ui";
 import { useCallback, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useSession, useSignedIn } from "../../app/session.tsx";
 import { useConfirm } from "../../shared/ConfirmDialog.tsx";
@@ -9,9 +9,9 @@ import { detailNumber, detailString, protocolCode } from "../../shared/error-det
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { errorCode } from "../../shared/errors.ts";
 import { useIdempotencyKeys } from "../../shared/idempotency.ts";
-import { broadcastScheduled, broadcastSegments, broadcastsFeature, hasFeature } from "../../shared/plan.ts";
+import { broadcastScheduled, broadcastSegments, broadcastsFeature, hasFeature, surveysFeature } from "../../shared/plan.ts";
 import { PlanLink, PlanLock } from "../../shared/PlanLock.tsx";
-import type { Broadcast, Segment } from "../../shared/types.ts";
+import type { Broadcast, Segment, Survey } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
 import { broadcastsMessages } from "./messages.ts";
 import { StatusBadge } from "./StatusBadge.tsx";
@@ -22,7 +22,7 @@ const bodyMax = 240;
 /** Select value of "All customers": the filterless Segment, made on save when there is none. */
 const allValue = "all";
 
-type Loaded = { broadcastId: string | undefined; broadcast: Broadcast | undefined; segments: Segment[] };
+type Loaded = { broadcastId: string | undefined; broadcast: Broadcast | undefined; segments: Segment[]; surveys: Survey[] };
 
 /** Navigation state after creating a draft: the new page shows "Saved.". */
 type EditorNavigationState = { saved?: boolean } | null;
@@ -31,19 +31,23 @@ type EditorNavigationState = { saved?: boolean } | null;
 export function BroadcastEditorPage() {
   const { broadcastId } = useParams();
   const sdk = useSdk();
+  const { business } = useSignedIn();
+  // Survey invitations need the plan feature surveys: without it no survey is offered (or asked for).
+  const withSurveys = hasFeature(business, surveysFeature);
   const load = useCallback(async (): Promise<Loaded> => {
-    const [broadcast, segments] = await Promise.all([
+    const [broadcast, segments, surveys] = await Promise.all([
       broadcastId ? sdk.entities.get("broadcast", broadcastId).then((b) => b as Broadcast) : Promise.resolve(undefined),
       listAll<Segment>(sdk, "segment"),
+      withSurveys ? listAll<Survey>(sdk, "survey").then((r) => r.items) : Promise.resolve([]),
     ]);
-    return { broadcastId, broadcast, segments: segments.items };
-  }, [sdk, broadcastId]);
+    return { broadcastId, broadcast, segments: segments.items, surveys };
+  }, [sdk, broadcastId, withSurveys]);
   const { state, reload } = useLoad(load, "broadcast");
   if (state.status === "loading") return <Spinner />;
   if (state.status === "error") return <ErrorNotice error={state.error} onRetry={reload} />;
   // useLoad keeps the previous data while it reloads: wait for the data of this route.
   if (state.data.broadcastId !== broadcastId) return <Spinner />;
-  return <BroadcastEditor key={broadcastId ?? "new"} broadcast={state.data.broadcast} segments={state.data.segments} />;
+  return <BroadcastEditor key={broadcastId ?? "new"} broadcast={state.data.broadcast} segments={state.data.segments} surveys={state.data.surveys} />;
 }
 
 const filtered = (s: Segment) => (s.query.filters ?? []).length > 0;
@@ -71,14 +75,19 @@ function isLink(value: string): boolean {
   }
 }
 
-type Form = { title: string; body: string; url: string; imageUrl: string; segment: string; sendAt: string };
+type Form = { title: string; body: string; url: string; imageUrl: string; segment: string; sendAt: string; surveyId: string };
 
 function formOf(b: Broadcast | undefined, all: Segment | undefined): Form {
   const segment = b ? (all && b.segmentId === all.id ? allValue : b.segmentId) : allValue;
-  return { title: b?.title ?? "", body: b?.body ?? "", url: b?.url ?? "", imageUrl: b?.imageUrl ?? "", segment, sendAt: toLocalInput(b?.scheduledAt) };
+  return { title: b?.title ?? "", body: b?.body ?? "", url: b?.url ?? "", imageUrl: b?.imageUrl ?? "", segment, sendAt: toLocalInput(b?.scheduledAt), surveyId: b?.surveyId ?? "" };
 }
 
-function BroadcastEditor({ broadcast, segments }: { broadcast: Broadcast | undefined; segments: Segment[] }) {
+/** A new broadcast opened from a survey (`?survey=<id>`): a Survey invitation with its title and a short text. */
+function invitationOf(form: Form, survey: Survey | undefined, body: string): Form {
+  return survey ? { ...form, surveyId: survey.id, title: survey.title.slice(0, titleMax), body } : form;
+}
+
+function BroadcastEditor({ broadcast, segments, surveys }: { broadcast: Broadcast | undefined; segments: Segment[]; surveys: Survey[] }) {
   const t = useT(broadcastsMessages);
   const sdk = useSdk();
   const navigate = useNavigate();
@@ -89,7 +98,15 @@ function BroadcastEditor({ broadcast, segments }: { broadcast: Broadcast | undef
   const keys = useIdempotencyKeys();
   const [all, setAll] = useState(() => segments.find((s) => !filtered(s)));
   const [current, setCurrent] = useState(broadcast);
-  const [form, setForm] = useState<Form>(() => formOf(broadcast, all));
+  const [searchParams] = useSearchParams();
+  // Active surveys can be invited to; the draft's own survey stays listed even if it is no longer active.
+  const offered = surveys.filter((s) => s.status === "active" || s.id === broadcast?.surveyId);
+  const [form, setForm] = useState<Form>(() => {
+    const base = formOf(broadcast, all);
+    if (broadcast) return base;
+    const asked = searchParams.get("survey");
+    return invitationOf(base, offered.find((s) => s.id === asked && s.status === "active"), t("editor.surveyBody"));
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ cause: unknown; retry?: () => void } | null>(null);
   const [notice, setNotice] = useState<ReactNode>(() => (broadcast !== undefined && navigationState?.saved === true ? t("editor.saved") : null));
@@ -151,9 +168,10 @@ function BroadcastEditor({ broadcast, segments }: { broadcast: Broadcast | undef
       ...(form.url ? { url: form.url } : {}),
       ...(form.imageUrl ? { imageUrl: form.imageUrl } : {}),
     };
+    const survey = form.surveyId ? { surveyId: form.surveyId } : {};
     const at = paidSchedule ? fromLocalInput(form.sendAt) : undefined;
     if (!current) {
-      const created = await run("save", async () => sdk.entities.create("broadcast", { ...fields, segmentId: (await chooseSegment()).id, ...(at ? { scheduledAt: at } : {}) }));
+      const created = await run("save", async () => sdk.entities.create("broadcast", { ...fields, ...survey, segmentId: (await chooseSegment()).id, ...(at ? { scheduledAt: at } : {}) }));
       if (created) void navigate(`/broadcasts/${encodeURIComponent(created.id)}`, { replace: true, state: { saved: true } satisfies EditorNavigationState });
       return;
     }
@@ -162,7 +180,8 @@ function BroadcastEditor({ broadcast, segments }: { broadcast: Broadcast | undef
     const updated = await run("save", async () => {
       const chosen = await chooseSegment();
       nextAll = chosen.all;
-      return sdk.entities.update("broadcast", current.id, { ...fields, segmentId: chosen.id, ...schedule });
+      const surveyPatch = form.surveyId ? survey : current.surveyId ? { surveyId: null } : {};
+      return sdk.entities.update("broadcast", current.id, { ...fields, ...surveyPatch, segmentId: chosen.id, ...schedule });
     });
     if (!updated) return;
     const next = updated as Broadcast;
@@ -279,6 +298,20 @@ function BroadcastEditor({ broadcast, segments }: { broadcast: Broadcast | undef
               </select>
             )}
           </Field>
+          {offered.length > 0 ? (
+            <Field label={t("editor.survey")} hint={t("editor.surveyHint")}>
+              {(control) => (
+                <select {...control} className="ncf-input" value={form.surveyId} onChange={(e) => edit({ surveyId: e.target.value })}>
+                  <option value="">{t("editor.noSurvey")}</option>
+                  {offered.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          ) : null}
           <Field label={paidSchedule ? t("editor.sendAt") : `${t("editor.sendAt")} 🔒`} hint={
               paidSchedule ? (
                 t("editor.sendAtHint")
@@ -328,6 +361,7 @@ function describeRefusal(cause: unknown, t: Translate<(typeof broadcastsMessages
     if (feature === broadcastsFeature) return t("refused.broadcasts");
     if (feature === broadcastSegments) return t("refused.segments");
     if (feature === broadcastScheduled) return t("refused.scheduled");
+    if (feature === surveysFeature) return t("refused.surveys");
   }
   if (code === "QUOTA_EXCEEDED") {
     const count = detailNumber(cause, "limit") ?? 0;
@@ -336,6 +370,7 @@ function describeRefusal(cause: unknown, t: Translate<(typeof broadcastsMessages
     if (quota === "broadcasts.perCustomerPerWeek") return t("refused.quotaWeek", { count });
   }
   if (code === "VALIDATION_FAILED" && detailString(cause, "field") === "segmentId") return t("refused.empty");
+  if (code === "VALIDATION_FAILED" && detailString(cause, "field") === "surveyId") return t("refused.surveyNotActive");
   return undefined;
 }
 

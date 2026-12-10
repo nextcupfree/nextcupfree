@@ -258,3 +258,32 @@ describe("CardPage: points and expiry", () => {
     expect(await screen.findByText("Сгорят 8 марта")).toBeTruthy();
   });
 });
+
+describe("CardPage: survey", () => {
+  const reward = { programId: "prg_1", counter: "stamps", amount: 2 };
+  const survey = { id: "srv_1", title: "Как вам у нас?", showAfterAccrual: false, questions: [{ id: "taste", kind: "rating" as const, text: "Оцените вкус", required: true }] };
+
+  it("shows the pending Survey reward", async () => {
+    const { unmount } = renderApp({ route: "/cards/bus_1", cards: cardsState([card({ surveyReward: reward })]) });
+    expect(await screen.findByText("With your next purchase: +2 stamps for the survey")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Take the survey" })).toBeNull();
+    unmount();
+    renderApp({ route: "/cards/bus_1", cards: cardsState([card({ surveyReward: reward })]), locale: "ru" });
+    expect(await screen.findByText("При следующей покупке: +2 отметки за опрос")).toBeTruthy();
+  });
+
+  it("offers the survey while the card has one", async () => {
+    renderApp({ route: "/cards/bus_1", cards: cardsState([card({ survey })]), locale: "ru" });
+    expect(await screen.findByRole("button", { name: "Пройти опрос" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens the survey from ?survey=<id> of the card's survey only", async () => {
+    const { unmount } = renderApp({ route: "/cards/bus_1?survey=srv_1", cards: cardsState([card({ survey })]) });
+    expect(await screen.findByRole("dialog", { name: "Как вам у нас?" })).toBeTruthy();
+    unmount();
+    renderApp({ route: "/cards/bus_1?survey=srv_old", cards: cardsState([card({ survey })]) });
+    await screen.findByRole("button", { name: "Take the survey" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

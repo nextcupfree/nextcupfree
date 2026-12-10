@@ -2,6 +2,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { card, cardsState, customer, fakeServer, renderWithProviders, sseResponse } from "../test-utils.tsx";
 import { useCard } from "./cards-store.tsx";
+import { eventActions } from "./useGuestEvents.ts";
 
 function Balance() {
   const current = useCard("bus_1");
@@ -31,5 +32,14 @@ describe("guest events", () => {
     renderWithProviders(<Balance />, { server, cards: cardsState([card()]) });
     await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
     expect(server.find("GET /guest/events")).toHaveLength(1);
+  });
+
+  it("maps a Survey reward operation to its settlement, not to a staff accrual", () => {
+    const guest = customer();
+    const event = { type: "accrual.created", data: { operation: { kind: "survey", programId: "prg_1" }, balance: 5, customer: guest } } as never;
+    expect(eventActions(event)).toEqual([
+      { type: "customer", customer: guest },
+      { type: "surveyRewarded", customerId: "cus_1", programId: "prg_1" },
+    ]);
   });
 });

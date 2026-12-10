@@ -139,6 +139,20 @@ describe("Customer panel: tiers and bonuses", () => {
     expect(screen.getByText("+3 birthday gift")).toBeTruthy();
   });
 
+  it("names the survey and partner bonuses", async () => {
+    const reply: Handler = () => ({
+      body: {
+        operation: operation({ id: "op_acc", amount: 1 }),
+        balance: 9,
+        bonuses: [operation({ id: "op_sv", kind: "survey", amount: 2 }), operation({ id: "op_pt", kind: "partner", amount: 1 })],
+      },
+    });
+    await openPanel(panelServer({ "POST /commands/accrual.create": reply }));
+    await userEvent.click(screen.getByRole("button", { name: "Add 1" }));
+    expect(await screen.findByText("+2 for a survey")).toBeTruthy();
+    expect(screen.getByText("+1 from a partner")).toBeTruthy();
+  });
+
   it("shows the Customer's tier", async () => {
     const panel = await openPanel(tieredServer());
     expect(within(panel).getByText("“Серебро” level: +50% on every accrual")).toBeTruthy();

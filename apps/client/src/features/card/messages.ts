@@ -56,6 +56,10 @@ export const cardMessages = defineMessages({
     "birthday.deleteCancel": "Отмена",
     "birthday.limit": "Дату можно менять раз в год.",
     "birthday.unavailable": "Подарок ко дню рождения сейчас недоступен.",
+    "survey.label": "Опрос",
+    "survey.open": "Пройти опрос",
+    "survey.reward": "За ответы: +{units} при следующей покупке",
+    "survey.pending": "При следующей покупке: +{units} за опрос",
   },
   en: {
     "card.markerCaption": "Show this to the cashier",
@@ -112,5 +116,9 @@ export const cardMessages = defineMessages({
     "birthday.deleteCancel": "Cancel",
     "birthday.limit": "The date can be changed once a year.",
     "birthday.unavailable": "The birthday gift is not available right now.",
+    "survey.label": "Survey",
+    "survey.open": "Take the survey",
+    "survey.reward": "For your answers: +{units} with your next purchase",
+    "survey.pending": "With your next purchase: +{units} for the survey",
   },
 });

@@ -13,6 +13,8 @@ export const tiersFeature = "tiers";
 export const happyHoursFeature = "happyHours";
 /** The birthday bonus and greeting; guests set their birthday (the settings can be saved on any plan). */
 export const birthdayFeature = "birthday";
+/** Surveys: create and start them, guests answer, Survey rewards and Survey invitations (drafts can be edited on any plan). */
+export const surveysFeature = "surveys";
 /** Segments with conditions (filters) may be sent to. */
 export const broadcastSegments = "broadcasts.segments";
 /** Broadcasts may have a `scheduledAt`. */

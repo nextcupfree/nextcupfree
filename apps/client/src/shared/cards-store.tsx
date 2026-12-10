@@ -25,6 +25,7 @@ export type CardsAction =
   | { type: "customer"; customer: Customer }
   | { type: "redemption"; redemption: Redemption }
   | { type: "accrued"; customerId: string; at: number }
+  | { type: "surveyRewarded"; customerId: string; programId: string }
   | { type: "birthday"; businessId: string; birthday: GuestBirthday | undefined }
   | { type: "removed" };
 
@@ -61,6 +62,8 @@ export function cardsReducer(state: CardsState, action: CardsAction): CardsState
         programs,
         marketingConsent: previous?.marketingConsent ?? false,
         ...(previous?.birthday ? { birthday: previous.birthday } : {}),
+        ...(previous?.survey ? { survey: previous.survey } : {}),
+        ...(previous?.surveyReward ? { surveyReward: previous.surveyReward } : {}),
       };
       return { ...state, cards: { ...state.cards, [business.id]: card } };
     }
@@ -71,6 +74,13 @@ export function cardsReducer(state: CardsState, action: CardsAction): CardsState
     case "accrued":
       // A staff accrual settles a pending referral of the friend (the server wrote or skipped the bonus).
       return { ...state, cards: withoutPendingReferral(state.cards, action.customerId), accruals: { ...state.accruals, [action.customerId]: action.at } };
+    case "surveyRewarded": {
+      // The server wrote the Survey reward with a staff accrual in its program.
+      const entry = Object.entries(state.cards).find(([, card]) => card.customer.id === action.customerId && card.surveyReward?.programId === action.programId);
+      if (!entry) return state;
+      const [businessId, { surveyReward: _given, ...card }] = entry;
+      return { ...state, cards: { ...state.cards, [businessId]: card } };
+    }
     case "birthday": {
       const previous = state.cards[action.businessId];
       if (!previous) return state;

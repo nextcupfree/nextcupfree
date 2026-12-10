@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { broadcast, cashierSession, errorBody, fakeServer, ownerSession, renderApp, segment, sessionWithFeatures, type Handler } from "../../test-utils.tsx";
+import { broadcast, cashierSession, errorBody, fakeServer, ownerSession, renderApp, segment, sessionWithFeatures, survey, type Handler } from "../../test-utils.tsx";
 
 /** An Owner whose plan has Broadcasts (and the given features). */
 const paid = (extra: string[] = []) => sessionWithFeatures(["broadcasts", ...extra]);
@@ -247,6 +247,8 @@ describe("BroadcastEditorPage", () => {
     [errorBody("QUOTA_EXCEEDED", { quota: "broadcasts.perCustomerPerYear", limit: 1 }), 422, "Plan limit: 1 broadcast per customer a year. Every customer of the segment has reached it."],
     [errorBody("QUOTA_EXCEEDED", { quota: "broadcasts.perCustomerPerWeek", limit: 2 }), 422, "Plan limit: 2 broadcasts per customer a week. Every customer of the segment has reached it."],
     [errorBody("VALIDATION_FAILED", { field: "segmentId" }), 400, "No customer in this segment can receive broadcasts yet."],
+    [errorBody("FEATURE_NOT_IN_PLAN", { feature: "surveys" }), 403, "🔒 Not on your plan: survey invitations."],
+    [errorBody("VALIDATION_FAILED", { field: "surveyId", reason: "notActive" }), 400, "The survey is not active: start it or choose another one."],
   ])("explains a refused send (%#)", async (body, status, text) => {
     const s = server({ "POST /commands/broadcast.send": () => ({ status, body }) });
     await openDraft(s);
@@ -283,5 +285,48 @@ describe("BroadcastEditorPage", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/broadcasts"));
     expect(s.find("DELETE /entities/broadcast/brc_1")).toHaveLength(1);
+  });
+});
+
+describe("Survey invitation", () => {
+  const activeSurvey = survey({ status: "active" });
+  const withSurveys = () => paid(["surveys"]);
+
+  it("prefills an invitation from the survey page and saves the survey", async () => {
+    const s = server({
+      "GET /entities/survey": () => ({ body: { items: [survey({ id: "srv_0", title: "Черновик" }), activeSurvey] } }),
+      "POST /entities/broadcast": () => ({ body: broadcast({ id: "brc_9", surveyId: "srv_1" }) }),
+    });
+    renderApp({ route: "/broadcasts/new?survey=srv_1", session: withSurveys(), server: s });
+    await screen.findByRole("form", { name: "New broadcast" });
+    const select = screen.getByLabelText("Survey") as HTMLSelectElement;
+    expect(select.value).toBe("srv_1");
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(["No survey", "Как вам у нас?"]);
+    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Как вам у нас?");
+    expect((screen.getByLabelText("Text") as HTMLTextAreaElement).value).toBe("Answer a few questions, it takes a minute.");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(s.find("POST /entities/broadcast")).toHaveLength(1));
+    expect(s.find("POST /entities/broadcast")[0]?.body).toMatchObject({ title: "Как вам у нас?", surveyId: "srv_1" });
+  });
+
+  it("removes the survey of a draft", async () => {
+    const s = server({
+      "GET /entities/survey": () => ({ body: { items: [activeSurvey] } }),
+      "GET /entities/broadcast/brc_1": () => ({ body: broadcast({ surveyId: "srv_1" }) }),
+      "PATCH /entities/broadcast/brc_1": () => ({ body: broadcast() }),
+    });
+    await openDraft(s, withSurveys());
+    await userEvent.selectOptions(screen.getByLabelText("Survey"), "");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Saved.");
+    expect(s.find("PATCH /entities/broadcast/brc_1")[0]?.body).toMatchObject({ surveyId: null });
+  });
+
+  it("offers no survey without the plan feature surveys", async () => {
+    const s = server({ "GET /entities/survey": () => ({ body: { items: [activeSurvey] } }) });
+    renderApp({ route: "/broadcasts/new?survey=srv_1", session: paid(), server: s });
+    await screen.findByRole("form", { name: "New broadcast" });
+    expect(screen.queryByLabelText("Survey")).toBeNull();
+    expect(s.find("GET /entities/survey")).toHaveLength(0);
   });
 });

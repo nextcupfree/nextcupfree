@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { business } from "../test-utils.tsx";
-import { broadcastScheduled, broadcastSegments, broadcastsFeature, formatPrice, hasFeature, offerPeriod, paidDaysLeft, remindersFeature, trialDaysLeft } from "./plan.ts";
+import { broadcastScheduled, broadcastSegments, broadcastsFeature, formatPrice, hasFeature, offerPeriod, paidDaysLeft, remindersFeature, surveysFeature, trialDaysLeft } from "./plan.ts";
 
 describe("hasFeature", () => {
   it("is false on the free plan", () => {
@@ -17,6 +17,7 @@ describe("hasFeature", () => {
   it("names the paid Broadcasts and Reminders", () => {
     expect(broadcastsFeature).toBe("broadcasts");
     expect(remindersFeature).toBe("reminders");
+    expect(surveysFeature).toBe("surveys");
   });
 });
 
