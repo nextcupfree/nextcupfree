@@ -451,17 +451,23 @@ paths:
         Staff only, own business. Read rights follow the role: Cashier sees
         registers and customers of their locations, programs, locations;
         Owner sees everything (`segment`, `broadcast`, `image`,
-        `card-import`, `plan-payment` and `feedback` are Owner-only).
+        `card-import`, `plan-payment`, `feedback`, `survey` and
+        `survey-response` are Owner-only).
         `operation`, `redemption`, `image`, `card-import` and `plan-payment`
         are read-only kinds (images are created with `POST /images`, Card
         imports with `cardImport.create`, Plan payments with
         `planPayment.create`); `feedback` is created only by a guest
-        (`createFeedback`) and changed only with `{ "read": true }`. Filter
+        (`createFeedback`) and changed only with `{ "read": true }`;
+        `survey-response` is created only by a guest
+        (`createSurveyResponse`) and never changed. Filter
         fields of `card-import`: `status`, `programId`, `label` (`contains`),
         `createdAt`; of `plan-payment`: `status`, `createdAt`; of `feedback`:
         `readAt` (`exists`), `rating`, `locationId`, `customerId`,
-        `createdAt`. Attrs are returned only in scopes the caller may read.
-        Pages are oldest first, except `feedback`, which is newest first.
+        `createdAt`; of `survey`: `status`, `createdAt`; of
+        `survey-response`: `surveyId`, `customerId`, `createdAt`. Attrs are
+        returned only in scopes the caller may read (`survey` and
+        `survey-response` have no attrs). Pages are oldest first, except
+        `feedback`, `survey` and `survey-response`, which are newest first.
       security:
         - staffSession: []
       parameters:
@@ -471,7 +477,7 @@ paths:
         - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: One page of entities, oldest first (`feedback` newest first).
+          description: One page of entities, oldest first (`feedback`, `survey` and `survey-response` newest first).
           content:
             application/json:
               schema:
@@ -490,9 +496,11 @@ paths:
       summary: Create an entity
       description: |
         Owner only. Creatable kinds: `location`, `register`, `program`,
-        `segment`, `broadcast` (as `draft`) and custom `x-*` kinds. Business,
+        `segment`, `broadcast` (as `draft`), `survey` (as `draft`; needs the
+        plan feature `surveys`, `FEATURE_NOT_IN_PLAN` checked first) and
+        custom `x-*` kinds. Business,
         staff, customers, operations, redemptions, Card imports, Plan
-        payments and Feedback are created by sign-up, invites, scans
+        payments, Feedback and Survey responses are created by sign-up, invites, scans
         (customers also by a Guest code lookup, a Card import claim or a
         Referral link), commands and guest requests. Quotas (`locations.max`, `registers.max`,
         `programs.max`, `attrs.maxBytes`) are checked; a registered entity
@@ -559,7 +567,7 @@ paths:
         Counters, operations, redemptions, confirmations and the plan are
         never changed through CRUD, only by core commands. `feedback` accepts
         only `{ "read": true }`, which sets `readAt` once (a repeat keeps the
-        first time). Attrs are changed
+        first time). `survey`: see `SurveyPatch`. Attrs are changed
         with `PATCH .../attrs`.
       security:
         - staffSession: []
@@ -601,8 +609,10 @@ paths:
         `draft`, `staff` (a Cashier; the Owner cannot delete themselves) and
         `x-*`, `image` (a logo that uses it is cleared), `card-import` in any
         status (a waiting Claim link stops working; the Operation of a claimed
-        one stays), `feedback`. Customers are deleted only by the guest
-        (`DELETE /guest`).
+        one stays), `feedback`, `survey` in `draft` or `closed` (its Survey
+        responses are deleted with it; an `active` one → `VALIDATION_FAILED`,
+        `details.field: "status"`), `survey-response`. Customers are deleted
+        only by the guest (`DELETE /guest`).
       security:
         - staffSession: []
       parameters:
@@ -1547,13 +1557,17 @@ paths:
         segment has at least one filter and `broadcasts.scheduled` when
         `scheduledAt` is set (`FEATURE_NOT_IN_PLAN`, `details.feature`);
         `scheduledAt` is not in the past (`VALIDATION_FAILED`,
-        `details.field: scheduledAt`).
+        `details.field: scheduledAt`); with `surveyId`: plan feature
+        `surveys` (`FEATURE_NOT_IN_PLAN`), then a survey of the business in
+        status `active` (`VALIDATION_FAILED`, `details.field: surveyId`,
+        `details.reason: notActive`).
 
         Recipients are the alive Customers of the segment that are Push-ready
         (Marketing consent of this business and a Push subscription), minus
         those over `broadcasts.perCustomerPerYear` (rolling 365 days) or the
         hard limit `broadcasts.perCustomerPerWeek` (rolling 7 days, all
-        plans). Quotas count recipients of non-cancelled broadcasts at queue
+        plans), minus, with `surveyId`, those who already answered the
+        survey. Quotas count recipients of non-cancelled broadcasts at queue
         time; the weekly limit also counts Reminders queued in those 7 days
         (see `Reminders`). No Push-ready Customer in the segment → `VALIDATION_FAILED`
         (`details.field: segmentId`); all of them over a quota →
@@ -1567,8 +1581,10 @@ paths:
         recipient again (broadcast not cancelled, Customer alive, consent
         and a subscription still present, the effective plan of the business
         still has `broadcasts` and, for a scheduled broadcast,
-        `broadcasts.scheduled`) and only then sends the notification;
-        otherwise the recipient is skipped.
+        `broadcasts.scheduled`; with `surveyId`: the plan still has
+        `surveys`, the survey is still `active` and the Customer has not
+        answered it) and only then sends the notification (with `surveyId`
+        in the payload); otherwise the recipient is skipped.
       security:
         - staffSession: []
       parameters:
@@ -2189,6 +2205,63 @@ paths:
           $ref: "#/components/responses/LimitExceeded"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /guest/customers/{customerId}/survey-responses:
+    post:
+      tags: [guest]
+      operationId: createSurveyResponse
+      summary: Answer the active Survey of the business
+      description: |
+        Stores the guest's answers to a Survey (docs/protocol.md «Опросы»,
+        ADR-0014). Refusals in this order: a foreign, unknown or retired
+        Customer, or a survey that is not of this business → `NOT_FOUND`;
+        the effective plan has no `surveys` → `FEATURE_NOT_IN_PLAN`
+        (`details.feature: "surveys"`); the survey is not `active` →
+        `VALIDATION_FAILED` (`details.field: "surveyId"`, `details.reason:
+        "notActive"`); this Customer already answered it →
+        `VALIDATION_FAILED` (`details.field: "surveyId"`, `details.reason:
+        "answered"`); then each answer → `VALIDATION_FAILED`
+        (`details.field: "answers.<i>.<field>"`): an unknown or repeated
+        `questionId`, a value that does not fit the question kind, a
+        `rating` outside 1–5, a `choice` or `choices` index outside the
+        options, repeated `choices`, an empty `choices`, a `text` over 1000
+        characters after trimming or with control characters other than line
+        breaks. A required question without an answer → `VALIDATION_FAILED`
+        (`details.field: "answers"`, `details.reason: "required"`,
+        `details.questionId`). Rate limited per Device.
+
+        When the survey has a `reward`, the answer gets a pending Survey
+        reward: the next staff accrual of this Customer in
+        `reward.programId` writes an Operation `survey` (ADR-0014).
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/CustomerId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SurveyResponseInput"
+      responses:
+        "201":
+          description: Answer accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SurveyResponseCreated"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrNotInPlan"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /guest/customers/{customerId}/birthday:
     put:
       tags: [guest]
@@ -2589,6 +2662,35 @@ paths:
           description: Deleted.
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /surveys/{surveyId}/results:
+    get:
+      tags: [entities]
+      operationId: getSurveyResults
+      summary: Results of a Survey
+      description: |
+        Owner only, on every plan (results of a survey stay readable after a
+        downgrade). Counts the stored answers of the survey; the text answers
+        are read through `GET /entities/survey-response` with the filter
+        `surveyId`. A survey of another business → `NOT_FOUND`.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/SurveyId"
+      responses:
+        "200":
+          description: Results.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SurveyResults"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "501":
           $ref: "#/components/responses/NotImplemented"
   /query:
@@ -2996,6 +3098,12 @@ components:
         $ref: "#/components/schemas/Id"
     CustomerId:
       name: customerId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+    SurveyId:
+      name: surveyId
       in: path
       required: true
       schema:
@@ -3823,7 +3931,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [accrual, welcome, redemption, adjustment, import, expiry, referral, tier, happyHour, birthday]
+          enum: [accrual, welcome, redemption, adjustment, import, expiry, referral, tier, happyHour, birthday, partner, survey]
           description: |
             `welcome` operations are created by the server and have no `staffId`
             (ADR-0009). `import` operations are created when a guest takes a
@@ -3836,7 +3944,9 @@ components:
             `registerId` of that accrual, `referral` has neither. `happyHour`
             (happy hour bonus) and `birthday` (birthday bonus) are written the
             same way and carry the `staffId` and `registerId` of the accrual
-            (ADR-0013).
+            (ADR-0013). `survey` (Survey reward, ADR-0014) and `partner`
+            (Partner bonus, ADR-0015) are written the same way with the next
+            staff accrual and carry its `staffId` and `registerId`.
 
         amount:
           type: integer
@@ -3866,7 +3976,7 @@ components:
           description: New value of the counter, bonuses on it included.
         bonuses:
           type: array
-          description: Tier and referral bonuses written with this accrual (also the referrer's); absent or empty when none.
+          description: Server bonuses written with this accrual (tier, happy hour, birthday, referral — also the referrer's —, partner, survey); absent or empty when none.
           items:
             $ref: "#/components/schemas/Operation"
     ScanCreatedEvent:
@@ -3979,7 +4089,7 @@ components:
           enum: [succeeded, canceled]
     EntityKind:
       type: string
-      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|card-import|plan-payment|feedback|x-[a-z][a-z0-9-]{0,31})$"
+      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|card-import|plan-payment|feedback|survey|survey-response|x-[a-z][a-z0-9-]{0,31})$"
       example: location
     Trial:
       type: object
@@ -4030,7 +4140,8 @@ components:
             `referrals` (Referral links and referral bonuses), `tiers` (Tier
             bonuses; guests see tiers), `happyHours` (happy hour bonuses;
             guests see the schedule), `birthday` (guests set their birthday;
-            birthday bonuses and greetings).
+            birthday bonuses and greetings), `surveys` (create and run
+            Surveys; Survey rewards; Survey invitations).
           items:
             type: string
           example: [broadcasts.segments, broadcasts.scheduled]
@@ -4287,6 +4398,10 @@ components:
           format: uri
         segmentId:
           $ref: "#/components/schemas/Id"
+        surveyId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: Survey this broadcast invites to (`Survey invitation`); see `broadcast.send`.
         scheduledAt:
           $ref: "#/components/schemas/Timestamp"
         status:
@@ -4520,6 +4635,316 @@ components:
           $ref: "#/components/schemas/Id"
         createdAt:
           $ref: "#/components/schemas/Timestamp"
+    SurveyStatus:
+      type: string
+      description: |
+        `draft` → `active` → `closed`; no other move. At most one `active`
+        Survey per Business.
+      enum: [draft, active, closed]
+    SurveyQuestionKind:
+      type: string
+      description: |
+        `rating`: a whole number 1–5; `single`: one of `options`; `multi`:
+        one or more of `options`; `text`: free text up to 1000 characters.
+      enum: [rating, single, multi, text]
+    SurveyQuestion:
+      type: object
+      required: [id, kind, text, required]
+      additionalProperties: false
+      description: |
+        `options` (2–6, each 1–60 characters) are required for `single` and
+        `multi` and forbidden for `rating` and `text`
+        (`VALIDATION_FAILED`, `details.field: "questions.<i>.options"`).
+        `id` is unique within the survey.
+      properties:
+        id:
+          type: string
+          pattern: "^[a-z0-9-]{1,32}$"
+        kind:
+          $ref: "#/components/schemas/SurveyQuestionKind"
+        text:
+          type: string
+          minLength: 1
+          maxLength: 200
+        options:
+          type: array
+          minItems: 2
+          maxItems: 6
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+        required:
+          type: boolean
+    SurveyReward:
+      type: object
+      required: [programId, counter, amount]
+      additionalProperties: false
+      description: |
+        Units added to `counter` of `programId` with the next staff accrual
+        in that program after the answer (Operation `survey`, ADR-0014).
+        The program must be an active program of the business and `counter`
+        one of its counters (`VALIDATION_FAILED`, `details.field:
+        "reward.programId"` or `"reward.counter"`).
+      properties:
+        programId:
+          $ref: "#/components/schemas/Id"
+        counter:
+          type: string
+        amount:
+          type: integer
+          minimum: 1
+          maximum: 1000
+    Survey:
+      type: object
+      required: [id, title, questions, status, showAfterAccrual, responses, createdAt]
+      description: |
+        A Survey of the Owner (docs/protocol.md «Опросы»). Owner only; no
+        attrs.
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        questions:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/SurveyQuestion"
+        status:
+          $ref: "#/components/schemas/SurveyStatus"
+        showAfterAccrual:
+          type: boolean
+          description: The guest app offers the survey right after an accrual.
+        reward:
+          $ref: "#/components/schemas/SurveyReward"
+        responses:
+          type: integer
+          description: Number of stored Survey responses.
+        activatedAt:
+          $ref: "#/components/schemas/Timestamp"
+        closedAt:
+          $ref: "#/components/schemas/Timestamp"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    SurveyInput:
+      type: object
+      required: [title, questions]
+      additionalProperties: false
+      description: Creates a `draft`. `showAfterAccrual` defaults to `true`; `required` of a question defaults to `true`.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        questions:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/SurveyQuestionInput"
+        showAfterAccrual:
+          type: boolean
+        reward:
+          $ref: "#/components/schemas/SurveyReward"
+    SurveyQuestionInput:
+      type: object
+      required: [id, kind, text]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          pattern: "^[a-z0-9-]{1,32}$"
+        kind:
+          $ref: "#/components/schemas/SurveyQuestionKind"
+        text:
+          type: string
+          minLength: 1
+          maxLength: 200
+        options:
+          type: array
+          minItems: 2
+          maxItems: 6
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+        required:
+          type: boolean
+    SurveyPatch:
+      type: object
+      additionalProperties: false
+      description: |
+        `title`, `questions` and `reward` change only in `draft`
+        (`VALIDATION_FAILED`, `details.field`, `details.reason: "notDraft"`);
+        `showAfterAccrual` changes in any status. `status` moves `draft` →
+        `active` (needs the plan feature `surveys`; another `active` survey
+        of the business → `VALIDATION_FAILED`, `details.field: "status"`,
+        `details.reason: "anotherActive"`) or `active` → `closed`; any other
+        move → `VALIDATION_FAILED` (`details.field: "status"`). Other fields
+        in the same patch are applied first. `reward: null` removes the
+        reward.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        questions:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/SurveyQuestionInput"
+        showAfterAccrual:
+          type: boolean
+        reward:
+          type: object
+          nullable: true
+          required: [programId, counter, amount]
+          additionalProperties: false
+          description: A `SurveyReward`; `null` removes the reward.
+          properties:
+            programId:
+              $ref: "#/components/schemas/Id"
+            counter:
+              type: string
+            amount:
+              type: integer
+              minimum: 1
+              maximum: 1000
+        status:
+          type: string
+          enum: [active, closed]
+    SurveyAnswer:
+      type: object
+      required: [questionId]
+      additionalProperties: false
+      description: |
+        Exactly one value that fits the kind of the question: `rating`
+        (`rating`), `choice` (`single`, index into `options`), `choices`
+        (`multi`, unique indexes), `text` (`text`). A question without an
+        answer is left out; an empty `text` after trimming counts as no
+        answer.
+      properties:
+        questionId:
+          type: string
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        choice:
+          type: integer
+          minimum: 0
+        choices:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+        text:
+          type: string
+          maxLength: 2000
+    SurveyResponseInput:
+      type: object
+      required: [surveyId, answers]
+      additionalProperties: false
+      properties:
+        surveyId:
+          $ref: "#/components/schemas/Id"
+        answers:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/SurveyAnswer"
+    SurveyResponseCreated:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        reward:
+          $ref: "#/components/schemas/SurveyReward"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    SurveyResponse:
+      type: object
+      required: [id, surveyId, customerId, answers, createdAt]
+      description: |
+        Answers of one Customer to a Survey. Owner only; no attrs.
+        `customerId` is the effective Customer after a recovery merge;
+        responses of a deleted guest are deleted.
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        surveyId:
+          $ref: "#/components/schemas/Id"
+        customerId:
+          $ref: "#/components/schemas/Id"
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/SurveyAnswer"
+        rewardStatus:
+          type: string
+          enum: [pending, given]
+          description: Absent when the survey had no reward at answer time.
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    SurveyQuestionResult:
+      type: object
+      required: [questionId, kind, answered]
+      properties:
+        questionId:
+          type: string
+        kind:
+          $ref: "#/components/schemas/SurveyQuestionKind"
+        answered:
+          type: integer
+          description: Responses that answered this question.
+        average:
+          type: number
+          description: Only for `rating`; absent when nobody answered.
+        counts:
+          type: array
+          description: |
+            `rating`: 5 numbers for ratings 1–5; `single` and `multi`: one
+            number per option, in option order. Absent for `text`.
+          items:
+            type: integer
+    SurveyResults:
+      type: object
+      required: [surveyId, responses, questions]
+      properties:
+        surveyId:
+          $ref: "#/components/schemas/Id"
+        responses:
+          type: integer
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SurveyQuestionResult"
+    GuestSurvey:
+      type: object
+      required: [id, title, questions, showAfterAccrual]
+      description: |
+        The active Survey of the business for this guest. Present only while
+        the effective plan has `surveys` and this Customer has not answered
+        it.
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        title:
+          type: string
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SurveyQuestion"
+        showAfterAccrual:
+          type: boolean
+        reward:
+          $ref: "#/components/schemas/SurveyReward"
     ReferralLink:
       type: object
       required: [url, code]
@@ -4579,6 +5004,8 @@ components:
         - $ref: "#/components/schemas/CardImport"
         - $ref: "#/components/schemas/PlanPayment"
         - $ref: "#/components/schemas/Feedback"
+        - $ref: "#/components/schemas/Survey"
+        - $ref: "#/components/schemas/SurveyResponse"
         - $ref: "#/components/schemas/CustomEntity"
     EntityPage:
       type: object
@@ -4678,6 +5105,10 @@ components:
           format: uri
         segmentId:
           $ref: "#/components/schemas/Id"
+        surveyId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: A survey of the business; checked by `broadcast.send`.
         scheduledAt:
           $ref: "#/components/schemas/Timestamp"
         attrs:
@@ -4697,6 +5128,7 @@ components:
         - $ref: "#/components/schemas/ProgramInput"
         - $ref: "#/components/schemas/SegmentInput"
         - $ref: "#/components/schemas/BroadcastInput"
+        - $ref: "#/components/schemas/SurveyInput"
         - $ref: "#/components/schemas/CustomEntityInput"
     BusinessPatch:
       type: object
@@ -4896,6 +5328,10 @@ components:
           format: uri
         segmentId:
           $ref: "#/components/schemas/Id"
+        surveyId:
+          type: string
+          nullable: true
+          description: "`null` removes the survey."
         scheduledAt:
           type: string
           format: date-time
@@ -4914,6 +5350,7 @@ components:
         - $ref: "#/components/schemas/SegmentPatch"
         - $ref: "#/components/schemas/BroadcastPatch"
         - $ref: "#/components/schemas/FeedbackPatch"
+        - $ref: "#/components/schemas/SurveyPatch"
     AttrsScope:
       type: string
       enum: [client, staff, owner, public]
@@ -5406,6 +5843,14 @@ components:
               enum: [pending]
         birthday:
           $ref: "#/components/schemas/GuestBirthday"
+        survey:
+          $ref: "#/components/schemas/GuestSurvey"
+        surveyReward:
+          allOf:
+            - $ref: "#/components/schemas/SurveyReward"
+          description: |
+            Present while a Survey reward of this Customer is pending: the
+            next staff accrual in `programId` adds `amount` to `counter`.
     GuestCards:
       type: object
       required: [cards]
@@ -5524,6 +5969,10 @@ components:
           $ref: "#/components/schemas/Id"
         redemptionId:
           $ref: "#/components/schemas/Id"
+        surveyId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: Only in a `broadcast` that invites to a Survey; the app opens the card with that survey.
         confirmToken:
           type: string
           description: One-time token for `POST /guest/redemptions/{redemptionId}/confirm`; only in `redemption.confirm`.

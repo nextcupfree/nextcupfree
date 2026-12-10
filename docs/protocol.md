@@ -75,11 +75,13 @@
 | `program` | `mechanic`, `counters`, `rewards`, `reminders?`, `referral?`, `tiers?`, `happyHours?`, `birthday?`, `locationIds?`, `assetPack`, `active` |
 | `customer` | `marker`, `pushReady`, `balances: { [programId]: { [counter]: number } }`, `balanceExpiresAt?: { [programId]: { [counter]: время } }` (когда сгорит баланс, см. «Баллы, чеки и сгорание»), `tiers?: { [programId]: { level, value, next? } }` (уровень, см. «Уровни»), `birthdayBonus?: { [programId]: статус }` (подарок ко дню рождения, без самой даты, см. «День рождения»), `lastSeenAt` |
 | `segment` | `query` (язык отчётов, набор данных `customers`) |
-| `broadcast` | `title`, `body`, `imageUrl?`, `url?`, `segmentId`, `scheduledAt?`, `status` |
+| `broadcast` | `title`, `body`, `imageUrl?`, `url?`, `segmentId`, `surveyId?` (приглашение пройти опрос), `scheduledAt?`, `status` |
 | `image` | `contentType`, `bytes`, `width`, `height`, `url` (загружается через `POST /images`, см. «Картинки и брендинг») |
 | `card-import` | `programId`, `counter`, `amount`, `label?`, `status`, `expiresAt`, `claimedAt?`, `customerId?` (создаётся командой `cardImport.create`, см. «Перенос карт») |
 | `plan-payment` | `offerId`, `days`, `price`, `status`, `confirmationUrl?`, `paidFrom?`, `paidUntil?`, `staffId`, `settledAt?` (создаётся командой `planPayment.create`, см. «Оплата тарифа») |
 | `feedback` | `customerId`, `rating`, `text?`, `locationId?`, `readAt?` (отзыв гостя владельцу, см. «Отзывы владельцу») |
+| `survey` | `title`, `questions`, `status: draft\|active\|closed`, `showAfterAccrual`, `reward?`, `responses`, `activatedAt?`, `closedAt?` (опрос, см. «Опросы») |
+| `survey-response` | `surveyId`, `customerId`, `answers`, `rewardStatus?` (ответ гостя на опрос, см. «Опросы») |
 
 ### Пример программы
 
@@ -143,8 +145,8 @@ DELETE /entities/{kind}/{id}
 ```
 
 - `filter` — JSON-массив условий языка отчётов, например `[{"field":"locationId","op":"eq","value":"loc_…"}]`; `cursor` — `nextCursor` предыдущей страницы, `limit` — до 200.
-- Создаются через CRUD только `location`, `register`, `program`, `segment`, `broadcast` (черновиком) и `x-*`. Бизнес и владелец появляются при регистрации, сотрудники — по приглашению, клиенты — при скане (а также при поиске по Guest code, при переносе карты и по Referral link), операции, списания, переносы карт и оплаты тарифа — командами, отзывы — запросом гостя. `operation`, `redemption`, `image`, `card-import` и `plan-payment` только читаются (картинки загружаются через `POST /images`); у `feedback` можно только отметить прочтение (`PATCH` с `{ "read": true }`) и удалить отзыв. `segment`, `broadcast`, `image`, `card-import`, `plan-payment` и `feedback` видит только Owner.
-- Страницы списка идут от старых записей к новым, кроме `feedback`: отзывы — от новых к старым.
+- Создаются через CRUD только `location`, `register`, `program`, `segment`, `broadcast` (черновиком), `survey` (черновиком, нужна функция тарифа `surveys`) и `x-*`. Бизнес и владелец появляются при регистрации, сотрудники — по приглашению, клиенты — при скане (а также при поиске по Guest code, при переносе карты и по Referral link), операции, списания, переносы карт и оплаты тарифа — командами, отзывы и ответы на опросы — запросом гостя. `operation`, `redemption`, `image`, `card-import` и `plan-payment` только читаются (картинки загружаются через `POST /images`); у `feedback` можно только отметить прочтение (`PATCH` с `{ "read": true }`) и удалить отзыв; `survey-response` можно только читать и удалять. `segment`, `broadcast`, `image`, `card-import`, `plan-payment`, `feedback`, `survey` и `survey-response` видит только Owner.
+- Страницы списка идут от старых записей к новым, кроме `feedback`, `survey` и `survey-response`: они идут от новых к старым.
 - Удаление точки или кассы с историей переводит её в архив, программы — выключает (балансы и журнал остаются). Удаление картинки, которая была логотипом, убирает логотип. Перенос карты удаляется в любом статусе: ожидающая ссылка перестаёт работать, а операция уже забранного переноса остаётся. Клиента удаляет только сам гость (`DELETE /guest`).
 
 Счётчики, операции, подтверждения и тариф через CRUD **не меняются**, только командами ядра.
@@ -189,11 +191,12 @@ DELETE /entity-schemas/{kind}
 2. рассылка есть в этом бизнесе (`NOT_FOUND`) и это черновик (`VALIDATION_FAILED`, `details.field: "status"`);
 3. функции тарифа: `broadcasts.segments`, если у сегмента есть фильтры, и `broadcasts.scheduled`, если задан `scheduledAt` (`FEATURE_NOT_IN_PLAN`, `details.feature`);
 4. `scheduledAt` не в прошлом (`VALIDATION_FAILED`, `details.field: "scheduledAt"`);
-5. получатели: клиенты сегмента, готовые к уведомлениям (Marketing consent этого бизнеса и подписка на уведомления). Клиенты сверх квоты `broadcasts.perCustomerPerYear` или жёсткого предела `broadcasts.perCustomerPerWeek` (в него входят и напоминания) пропускаются. Если готовых клиентов нет — `VALIDATION_FAILED` (`details.field: "segmentId"`), если все готовые сверх квоты — `QUOTA_EXCEEDED`.
+5. если задан `surveyId` (приглашение пройти опрос): функция тарифа `surveys` (`FEATURE_NOT_IN_PLAN`), затем опрос этого бизнеса в статусе `active` (`VALIDATION_FAILED`, `details.field: "surveyId"`, `details.reason: "notActive"`);
+6. получатели: клиенты сегмента, готовые к уведомлениям (Marketing consent этого бизнеса и подписка на уведомления); для приглашения пройти опрос — кроме тех, кто уже ответил. Клиенты сверх квоты `broadcasts.perCustomerPerYear` или жёсткого предела `broadcasts.perCustomerPerWeek` (в него входят и напоминания) пропускаются. Если готовых клиентов нет — `VALIDATION_FAILED` (`details.field: "segmentId"`), если все готовые сверх квоты — `QUOTA_EXCEEDED`.
 
 Успешная отправка переводит рассылку в `queued` и записывает `recipients` — число отобранных клиентов. Дальше статус меняется сам: `sending` — пошла первая доставка, `sent` — получателей в очереди не осталось. `delivered` — сколько уведомлений передано в службу push.
 
-**Время доставки.** Каждому получателю рассылка приходит в `scheduledAt` (или сразу). Если это время попадает в тихие часы (22:00–9:00 по местному времени), доставка переносится на 9:00. Местное время — часовой пояс точки, где клиент сканировал последним; если его нет — `Europe/Moscow`. Перед доставкой сервер проверяет получателя ещё раз: рассылка не отменена, клиент не удалён, согласие и подписка на месте, в действующем тарифе бизнеса всё ещё есть `broadcasts` (и `broadcasts.scheduled` для отложенной рассылки). Иначе получатель пропускается: без согласия реклама не отправляется, а после окончания пробного периода рассылки из очереди не доставляются.
+**Время доставки.** Каждому получателю рассылка приходит в `scheduledAt` (или сразу). Если это время попадает в тихие часы (22:00–9:00 по местному времени), доставка переносится на 9:00. Местное время — часовой пояс точки, где клиент сканировал последним; если его нет — `Europe/Moscow`. Перед доставкой сервер проверяет получателя ещё раз: рассылка не отменена, клиент не удалён, согласие и подписка на месте, в действующем тарифе бизнеса всё ещё есть `broadcasts` (и `broadcasts.scheduled` для отложенной рассылки), а для приглашения пройти опрос — функция `surveys`, опрос всё ещё `active` и клиент на него не ответил. Иначе получатель пропускается: без согласия реклама не отправляется, а после окончания пробного периода рассылки из очереди не доставляются.
 
 ## Напоминания
 
@@ -246,6 +249,7 @@ DELETE /entity-schemas/{kind}
 | `tiers` | уровни: бонус уровня к начислениям, гость видит свой уровень (см. «Уровни») |
 | `happyHours` | счастливые часы: бонус к начислениям в окна расписания, гость видит расписание (см. «Счастливые часы») |
 | `birthday` | день рождения: гость указывает дату, получает подарок с покупкой и поздравление (см. «День рождения») |
+| `surveys` | опросы: создание и запуск, награда за ответ, приглашение пройти опрос рассылкой (см. «Опросы») |
 
 ## API гостя
 
@@ -264,6 +268,7 @@ PATCH /guest/customers/{id}/attrs    { patch } — только область c
 POST /guest/customers/{id}/referral-link → { url, code } — Referral link гостя (см. «Приглашение друга»)
 POST /guest/referrals/accept         { code } → { businessId, cards } — принять приглашение друга
 POST /guest/customers/{id}/feedback  { rating, text? } → { id, createdAt } — отзыв владельцу (см. «Отзывы владельцу»)
+POST /guest/customers/{id}/survey-responses { surveyId, answers } → { id, reward?, createdAt } — ответ на опрос (см. «Опросы»)
 PUT  /guest/customers/{id}/birthday  { month, day, consent } → { month, day, setAt, changeableAt } — день рождения (см. «День рождения»)
 DELETE /guest/customers/{id}/birthday удалить день рождения
 GET  /guest/recovery                 → { email? (маскированный), passkeys, social }
@@ -705,7 +710,7 @@ GET  /images/{imageId}   байты картинки, без входа
 
 **Новая карта после награды** начинается всегда: списание вычитает стоимость награды, и карта продолжается с остатка (без переноса — с нуля). Отдельной настройки нет.
 
-Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка), `import` (перенос карты: гость забрал отметки по Claim link), `expiry` (сгорание баланса, пишет сервер), `tier` (бонус уровня), `happyHour` (бонус счастливых часов), `birthday` (подарок ко дню рождения) и `referral` (бонус за приглашение друга) — их сервер пишет вместе с начислением сотрудника ([ADR-0012](adr/0012-server-bonuses.md), [ADR-0013](adr/0013-happy-hours-birthday.md)). Лимиты `maxPerOperation`, `maxPerDay`, `cooldownMinutes` и значение уровня считают только `accrual`. У `adjustment` есть поле `reason` — причина, которую указал владелец. У `import` `staffId` — владелец, создавший перенос, кассы нет. У `expiry` нет ни сотрудника, ни кассы. У начисления за чек и у списания скидкой есть `receiptAmount`.
+Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка), `import` (перенос карты: гость забрал отметки по Claim link), `expiry` (сгорание баланса, пишет сервер), `tier` (бонус уровня), `happyHour` (бонус счастливых часов), `birthday` (подарок ко дню рождения), `referral` (бонус за приглашение друга), `partner` (бонус от партнёра) и `survey` (награда за опрос) — их сервер пишет вместе с начислением сотрудника ([ADR-0012](adr/0012-server-bonuses.md), [ADR-0013](adr/0013-happy-hours-birthday.md), [ADR-0014](adr/0014-surveys.md)). Лимиты `maxPerOperation`, `maxPerDay`, `cooldownMinutes` и значение уровня считают только `accrual`. У `adjustment` есть поле `reason` — причина, которую указал владелец. У `import` `staffId` — владелец, создавший перенос, кассы нет. У `expiry` нет ни сотрудника, ни кассы. У начисления за чек и у списания скидкой есть `receiptAmount`.
 
 ## Баллы, чеки и сгорание
 
@@ -804,6 +809,56 @@ GET  /images/{imageId}   байты картинки, без входа
 - не больше одного отзыва от клиента за скользящие 24 часа — `LIMIT_EXCEEDED`, `details.limit: "feedback"`, `details.retryAfterSeconds`.
 
 Отзыв — сущность ядра `feedback`: `customerId`, `rating`, `text?`, `locationId?` (точка последнего скана клиента), `readAt?`, `createdAt`. Её видит только Owner (кассиру — `FORBIDDEN`), список идёт от новых к старым, фильтры — `readAt` (`exists`), `rating`, `locationId`, `customerId`, `createdAt`. `PATCH /entities/feedback/{id}` `{ "read": true }` один раз ставит `readAt` (повтор оставляет первое время), `DELETE` удаляет отзыв. Создать или изменить отзыв по-другому нельзя. Гость свои отзывы не читает. После объединения карт отзыв показывает действующего клиента, а при удалении данных гостя его отзывы удаляются: в тексте могут быть личные данные.
+
+## Опросы
+
+**Survey** (опрос) — несколько вопросов владельца гостям бизнеса. Ответы видит только владелец. Опросы — функция тарифа `surveys` ([ADR-0014](adr/0014-surveys.md)).
+
+**Опрос** — сущность ядра `survey`, её создаёт и видит только Owner:
+
+- `title` — 1–80 символов;
+- `questions` — 1–5 вопросов `{ id, kind, text, options?, required }`. `id` — `^[a-z0-9-]{1,32}$`, уникален в опросе. `kind`: `rating` (оценка 1–5), `single` (один вариант), `multi` (несколько вариантов), `text` (свободный текст). `text` вопроса — 1–200 символов. `options` — 2–6 вариантов по 1–60 символов, нужны для `single` и `multi` и запрещены для остальных (`details.field: "questions.<i>.options"`). `required` по умолчанию `true`;
+- `showAfterAccrual` (по умолчанию `true`) — приложение гостя предлагает опрос сразу после начисления;
+- `reward?` — награда за опрос `{ programId, counter, amount }`: `amount` 1–1000 единиц на счётчик `counter` активной программы `programId` этого бизнеса (`details.field: "reward.programId"` или `"reward.counter"`);
+- `status` — `draft` → `active` → `closed`, других переходов нет (`VALIDATION_FAILED`, `details.field: "status"`). Только черновик можно менять (`title`, `questions`, `reward`; иначе `details.reason: "notDraft"`), `showAfterAccrual` меняется в любом статусе. Активным может быть один опрос бизнеса: второй — `VALIDATION_FAILED`, `details.field: "status"`, `details.reason: "anotherActive"`. Создать и запустить опрос можно только с функцией `surveys` (`FEATURE_NOT_IN_PLAN` проверяется первым);
+- `responses` — сколько ответов сохранено, `activatedAt?`, `closedAt?`.
+
+Удалить можно черновик или закрытый опрос, вместе с ответами; активный — `VALIDATION_FAILED`, `details.field: "status"`. Список опросов идёт от новых к старым, фильтры — `status`, `createdAt`. После перехода на бесплатный тариф опрос пропадает у гостей, но владелец по-прежнему читает его и результаты.
+
+### Пример опроса
+
+```json
+{
+  "title": "Как вам у нас?",
+  "questions": [
+    { "id": "taste", "kind": "rating", "text": "Оцените вкус кофе" },
+    { "id": "drink", "kind": "single", "text": "Что берёте чаще?", "options": ["Капучино", "Латте", "Американо"] },
+    { "id": "more", "kind": "text", "text": "Что добавить в меню?", "required": false }
+  ],
+  "showAfterAccrual": true,
+  "reward": { "programId": "prg_01J…", "counter": "stamps", "amount": 1 }
+}
+```
+
+**Гость** видит активный опрос на карте (`GuestCard.survey`: `id`, `title`, `questions`, `showAfterAccrual`, `reward?`), пока в тарифе есть `surveys` и этот клиент на опрос не ответил.
+
+`POST /guest/customers/{customerId}/survey-responses` `{ surveyId, answers }` → `201 { id, reward?, createdAt }`. Ответ на вопрос — `{ questionId, … }` ровно с одним значением по виду вопроса: `rating` (1–5), `choice` (номер варианта с нуля), `choices` (номера вариантов без повторов, хотя бы один), `text` (сервер обрезает пробелы по краям, не больше 1000 символов, переносы строк можно, другие управляющие символы нельзя). Вопрос без ответа не передаётся, пустой `text` — тоже нет ответа. Отказы по порядку:
+
+1. чужой, неизвестный или удалённый клиент, опрос другого бизнеса — `NOT_FOUND`;
+2. в тарифе нет `surveys` — `FEATURE_NOT_IN_PLAN`;
+3. опрос не `active` — `VALIDATION_FAILED`, `details.field: "surveyId"`, `details.reason: "notActive"`;
+4. клиент уже ответил — `VALIDATION_FAILED`, `details.field: "surveyId"`, `details.reason: "answered"`;
+5. неверный ответ — `VALIDATION_FAILED`, `details.field: "answers.<i>.<поле>"` (неизвестный или повторный `questionId`, значение не того вида, оценка вне 1–5, номер варианта вне списка, повторные `choices`, слишком длинный текст); обязательный вопрос без ответа — `details.field: "answers"`, `details.reason: "required"`, `details.questionId`.
+
+Один клиент отвечает на опрос один раз. Запросы ограничены по устройству (`RATE_LIMITED`).
+
+**Награда за опрос.** Если у опроса есть `reward`, ответ получает ожидающую награду (`rewardStatus: "pending"`, у гостя — `GuestCard.surveyReward`). Следующее начисление сотрудника этому клиенту в программе `reward.programId` записывает операцию `survey` на `amount` единиц счётчика `reward.counter` и закрывает награду (`given`), если в тарифе ещё есть `surveys`. Срока у ожидающей награды нет. Как и другие бонусы сервера ([ADR-0012](adr/0012-server-bonuses.md)), награда урезается при выключенном `carryOver`; если не записано ни одной единицы, награда ждёт следующего начисления.
+
+**Ответы** — сущность `survey-response` (`surveyId`, `customerId`, `answers`, `rewardStatus?`). Её видит только Owner, только читает и удаляет. Список идёт от новых к старым, фильтры — `surveyId`, `customerId`, `createdAt`. После объединения карт ответ показывает действующего клиента; если оба клиента ответили на один опрос, остаётся ответ действующего клиента, а ожидающая награда переходит к нему, только если у него своей нет. При удалении данных гостя его ответы удаляются.
+
+**Результаты.** `GET /surveys/{surveyId}/results` (Owner, на любом тарифе) → `{ surveyId, responses, questions: [{ questionId, kind, answered, average?, counts? }] }`: для `rating` — средняя оценка и пять чисел для оценок 1–5, для `single` и `multi` — число ответов на каждый вариант, для `text` — только `answered`. Тексты ответов читаются списком `survey-response` с фильтром `surveyId`.
+
+**Приглашение пройти опрос** — обычная рассылка с `surveyId` (см. «Рассылки»): согласие, квоты и тихие часы те же, вид уведомления — `broadcast`, в нём есть `surveyId`. Ответившие на опрос в получатели не попадают. Нажатие открывает карту с опросом.
 
 ## Счастливые часы
 

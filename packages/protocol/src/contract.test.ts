@@ -58,6 +58,7 @@ const expected: Record<string, string> = {
   "POST /guest/customers/{customerId}/referral-link": "createReferralLink",
   "POST /guest/referrals/accept": "acceptReferral",
   "POST /guest/customers/{customerId}/feedback": "createFeedback",
+  "POST /guest/customers/{customerId}/survey-responses": "createSurveyResponse",
   "PUT /guest/customers/{customerId}/birthday": "setBirthday",
   "DELETE /guest/customers/{customerId}/birthday": "deleteBirthday",
   "GET /guest/recovery": "getGuestRecovery",
@@ -101,6 +102,7 @@ const expected: Record<string, string> = {
   "DELETE /entities/{kind}/{id}": "deleteEntity",
   "PATCH /entities/{kind}/{id}/attrs": "patchEntityAttrs",
   "GET /entity-schemas/{kind}": "getEntitySchema",
+  "GET /surveys/{surveyId}/results": "getSurveyResults",
   "PUT /entity-schemas/{kind}": "putEntitySchema",
   "DELETE /entity-schemas/{kind}": "deleteEntitySchema",
   // Commands
@@ -327,6 +329,48 @@ describe("representative documents", () => {
     expect(Object.keys(set?.op.responses ?? {})).toEqual(expect.arrayContaining(["200", "403", "404", "422"]));
     const del = operations.find((o) => o.key === "DELETE /guest/customers/{customerId}/birthday");
     expect(Object.keys(del?.op.responses ?? {})).toContain("204");
+  });
+
+  it("validates the survey example of docs/protocol.md and keeps Surveys for the Owner", () => {
+    const pattern = new RegExp(String(spec.components.schemas["EntityKind"]?.["pattern"]));
+    expect(pattern.test("survey")).toBe(true);
+    expect(pattern.test("survey-response")).toBe(true);
+    const input = componentValidator("SurveyInput");
+    const example = jsonBlockAfter("### Пример опроса") as Record<string, unknown>;
+    expect(input(example), JSON.stringify(input.errors)).toBe(true);
+    const question = { id: "taste", kind: "rating", text: "Как вкус?" };
+    expect(input({ title: "Опрос", questions: [] })).toBe(false);
+    expect(input({ title: "Опрос", questions: Array.from({ length: 6 }, (_, i) => ({ ...question, id: `q${i}` })) })).toBe(false);
+    expect(input({ title: "Опрос", questions: [{ ...question, id: "Taste" }] })).toBe(false);
+    expect(input({ title: "Опрос", questions: [{ ...question, kind: "scale" }] })).toBe(false);
+    expect(input({ title: "Опрос", questions: [question], reward: { programId: "prg_1", counter: "stamps", amount: 1001 } })).toBe(false);
+    const patch = componentValidator("SurveyPatch");
+    expect(patch({ status: "active" }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ reward: null, showAfterAccrual: false }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ status: "draft" })).toBe(false);
+    const survey = componentValidator("Survey");
+    const row = { id: "srv_1", title: "Опрос", questions: [{ ...question, required: true }], status: "active", showAfterAccrual: true, responses: 0, createdAt: "2026-12-10T10:00:00Z" };
+    expect(survey(row), JSON.stringify(survey.errors)).toBe(true);
+    const answer = componentValidator("SurveyResponseInput");
+    expect(answer({ surveyId: "srv_1", answers: [{ questionId: "taste", rating: 5 }, { questionId: "drink", choice: 0 }, { questionId: "more", text: "Сырники" }] }), JSON.stringify(answer.errors)).toBe(true);
+    expect(answer({ surveyId: "srv_1", answers: [{ questionId: "taste", rating: 6 }] })).toBe(false);
+    const response = componentValidator("SurveyResponse");
+    expect(response({ id: "srs_1", surveyId: "srv_1", customerId: "cus_1", answers: [{ questionId: "taste", rating: 4 }], rewardStatus: "pending", createdAt: "2026-12-10T10:00:00Z" }), JSON.stringify(response.errors)).toBe(true);
+    const results = componentValidator("SurveyResults");
+    expect(results({ surveyId: "srv_1", responses: 1, questions: [{ questionId: "taste", kind: "rating", answered: 1, average: 4, counts: [0, 0, 0, 1, 0] }] }), JSON.stringify(results.errors)).toBe(true);
+    const card = componentValidator("GuestCard");
+    const business = { id: "biz_1", name: "Кофейня", branding: false };
+    const reward = { programId: "prg_1", counter: "stamps", amount: 1 };
+    const guestSurvey = { id: "srv_1", title: "Опрос", questions: row.questions, showAfterAccrual: true, reward };
+    expect(card({ business, customer: { id: "cus_1", marker: "🦊 47", pushReady: false, balances: {} }, programs: [], marketingConsent: false, survey: guestSurvey, surveyReward: reward }), JSON.stringify(card.errors)).toBe(true);
+    const kinds = (spec.components.schemas["Operation"]?.["properties"] as Record<string, Schema>)["kind"]?.["enum"];
+    expect(kinds).toEqual(expect.arrayContaining(["survey", "partner"]));
+    const broadcast = componentValidator("BroadcastInput");
+    expect(broadcast({ title: "Опрос", body: "Ответьте на 3 вопроса", segmentId: "seg_1", surveyId: "srv_1" }), JSON.stringify(broadcast.errors)).toBe(true);
+    const payload = deref(spec.components.schemas["NotificationPayload"] as Schema & { $ref?: string });
+    expect(Object.keys(payload["properties"] as Record<string, Schema>)).toContain("surveyId");
+    const created = operations.find((o) => o.key === "POST /guest/customers/{customerId}/survey-responses");
+    expect(Object.keys(created?.op.responses ?? {})).toEqual(expect.arrayContaining(["201", "400", "403", "404", "429"]));
   });
 
   it("rejects unknown counter options", () => {
