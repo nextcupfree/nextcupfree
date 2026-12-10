@@ -16,7 +16,20 @@ export type Config = {
   adminAppUrl: string;
   /** What the Owner can prepay online (`/meta` `planOffers`); empty = online payment off. */
   planOffers: S["PlanOffer"][];
+  /** Enabled Social providers (`/meta` `socialProviders`), all simulated; empty = Social sign-in off. */
+  socialProviders: string[];
 };
+
+const providerId = /^[a-z][a-z0-9-]{1,31}$/;
+
+/** `MOCK_SOCIAL_PROVIDERS`: comma-separated provider ids, `off` or empty for none. */
+export function parseSocialProviders(value: string): string[] {
+  const v = value.trim();
+  if (v === "" || v === "off") return [];
+  const ids = v.split(",").map((s) => s.trim()).filter(Boolean);
+  for (const id of ids) if (!providerId.test(id)) throw new Error(`MOCK_SOCIAL_PROVIDERS: bad provider id ${JSON.stringify(id)}`);
+  return [...new Set(ids)];
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const port = Number(env["PORT"] ?? "4010");
@@ -32,5 +45,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     guestAppUrl: (env["MOCK_GUEST_APP_URL"] ?? "http://localhost:5173").replace(/\/+$/, ""),
     adminAppUrl: (env["MOCK_ADMIN_APP_URL"] ?? "http://localhost:5174").replace(/\/+$/, ""),
     planOffers: parsePlanOffers(env["MOCK_PLAN_OFFERS"] ?? defaultPlanOffers),
+    socialProviders: parseSocialProviders(env["MOCK_SOCIAL_PROVIDERS"] ?? "telegram,yandex,vk"),
   };
 }

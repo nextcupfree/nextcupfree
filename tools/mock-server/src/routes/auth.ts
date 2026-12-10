@@ -4,6 +4,7 @@ import type { S, StaffRec } from "../store/store.ts";
 import { staffOf } from "../services/access.ts";
 import { acceptInvite, currentSession, emailLink, signInPasskeyOwner, signUp, verifyEmailLink } from "../services/auth.ts";
 import { authenticationOptions, passkeyView, registrationOptions, verifyAuthentication, verifyRegistration } from "../services/passkeys.ts";
+import { completeStaff, staffIdentities, startStaff, unlinkStaff } from "../services/social.ts";
 
 export const authHandlers: Handlers = {
   authSignUp: ({ app, body }) => {
@@ -28,6 +29,13 @@ export const authHandlers: Handlers = {
     return noContent([clearCookie(staffCookie, ctx.secure)]);
   },
   getSession: (ctx) => ok(currentSession(ctx.app, staffOf(ctx))),
+  authSocialStart: (ctx) => startStaff(ctx, ctx.params["provider"] ?? "", ctx.body as S["SocialStaffStartInput"]),
+  authSocialComplete: (ctx) => completeStaff(ctx, ctx.body as S["SocialCompleteInput"]),
+  getStaffSocial: (ctx) => ok(staffIdentities(ctx)),
+  authSocialUnlink: (ctx) => {
+    unlinkStaff(ctx, ctx.params["provider"] ?? "");
+    return noContent();
+  },
   authPasskeyRegisterOptions: async (ctx) => {
     const { staff } = staffOf(ctx);
     return ok(await registrationOptions(ctx.app, "staff-register", { id: staff.id, name: staff.email ?? staff.displayName, passkeys: staff.passkeys }, ctx.origin));

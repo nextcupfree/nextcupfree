@@ -10,6 +10,7 @@ import { moveClaims } from "./card-imports.ts";
 import { normalizeEmail, sendEmail } from "./auth.ts";
 import { consumeToken, issueToken, peekToken } from "./tokens.ts";
 import { cards, imageUrl } from "./views.ts";
+import { guestIdentities, moveGuestLinks } from "./social.ts";
 import { brandingFeature, effectivePlan, hasFeature } from "../models/plan.ts";
 
 const log = logger("recovery");
@@ -63,6 +64,7 @@ export function mergeGuests(app: App, sourceId: string, targetId: string): void 
   for (const d of app.store.devicesOfGuest(sourceId)) d.guestId = targetId;
   if (target.email === undefined && source.email !== undefined) target.email = source.email;
   target.passkeys.push(...source.passkeys);
+  moveGuestLinks(source, target);
   app.store.guests.delete(sourceId);
   log.info("guests merged", { sourceId, targetId, moved, merged });
 }
@@ -147,6 +149,7 @@ export function recoveryInfo(guest: GuestRec): S["GuestRecovery"] {
   return {
     ...(guest.email !== undefined ? { email: maskEmail(guest.email) } : {}),
     passkeys: guest.passkeys.map((p) => ({ id: p.id, ...(p.name !== undefined ? { name: p.name } : {}), createdAt: new Date(p.createdAt).toISOString() })),
+    social: guestIdentities(guest),
   };
 }
 

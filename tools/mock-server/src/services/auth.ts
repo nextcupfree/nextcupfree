@@ -6,6 +6,7 @@ import { newId } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
 import type { EmailKind, S, StaffRec, TokenKind } from "../store/store.ts";
 import type { StaffCaller } from "./access.ts";
+import { linkAfterSignUp } from "./social.ts";
 import { startSession } from "./test-support.ts";
 import { consumeToken, issueToken, peekToken } from "./tokens.ts";
 import { business as businessView, staffMember } from "./views.ts";
@@ -83,6 +84,7 @@ export function verifyEmailLink(app: App, token: string, secure: boolean): { ses
       staff = { id: newId("stf"), businessId, role: "owner", displayName: email.split("@")[0] ?? email, email, attrs: {}, createdAt: now, passkeys: [] };
       app.store.staff.set(staff.id, staff);
       log.info("business signed up", { businessId, staffId: staff.id });
+      linkAfterSignUp(app, staff, rec.data);
     }
   }
 
