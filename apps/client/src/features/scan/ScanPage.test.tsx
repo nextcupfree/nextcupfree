@@ -38,6 +38,18 @@ describe("ScanPage", () => {
     expect(server.find("POST /guest/scan")[0]?.body).toEqual({ registerCode: "ABCD2345" });
   });
 
+  it("loads the full cards after a scan on a fresh start, so the card keeps its birthday", async () => {
+    const birthday = { month: 3, day: 16, setAt: "2027-01-10T09:00:00Z", changeableAt: "2028-01-10T09:00:00Z" };
+    const program = { ...docsProgram, birthday: { windowDays: 7, counter: "stamps", amount: 2 } };
+    const server = fakeServer({
+      "POST /guest/scan": () => ({ body: { ...scanResult, programs: [program] } }),
+      "GET /guest/cards": () => ({ body: { cards: [{ business, customer: scanResult.customer, programs: [program], marketingConsent: true, birthday }] } }),
+    });
+    renderApp({ route: "/q/ABCD2345", server });
+    expect(await screen.findByText("Your birthday: March 16")).toBeTruthy();
+    expect(server.find("GET /guest/cards")).toHaveLength(1);
+  });
+
   it("explains an inactive register code", async () => {
     const server = fakeServer({ "POST /guest/scan": () => ({ status: 404, body: errorBody("NOT_FOUND") }) });
     renderApp({ route: "/q/NOPE", server, routes });

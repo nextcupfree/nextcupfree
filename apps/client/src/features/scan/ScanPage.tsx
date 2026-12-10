@@ -2,7 +2,7 @@ import { Spinner, Stack, useT } from "@nextcupfree/ui";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
-import { useCardsActions } from "../../shared/cards-store.tsx";
+import { useCards, useCardsActions } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import type { GuestScanResult } from "../../shared/types.ts";
 import { scanMessages } from "./messages.ts";
@@ -18,7 +18,12 @@ export function ScanPage() {
   const t = useT(scanMessages);
   const sdk = useSdk();
   const navigate = useNavigate();
-  const { dispatch } = useCardsActions();
+  const { dispatch, refresh } = useCardsActions();
+  // On a fresh start the scan result is all the store has: the card fields it lacks (consent, the
+  // birthday, a pending referral) come with the full cards, loaded once after the scan.
+  const { status } = useCards();
+  const cardsLoaded = useRef(false);
+  cardsLoaded.current = status === "ready" || status === "loading";
   const { registerCode = "" } = useParams();
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
@@ -33,6 +38,7 @@ export function ScanPage() {
       (result) => {
         if (!active) return;
         dispatch({ type: "scanned", result });
+        if (!cardsLoaded.current) void refresh();
         const state: ScannedState = { justScanned: true };
         void navigate(`/cards/${encodeURIComponent(result.business.id)}`, { replace: true, state });
       },
@@ -43,7 +49,7 @@ export function ScanPage() {
     return () => {
       active = false;
     };
-  }, [sdk, registerCode, attempt, dispatch, navigate]);
+  }, [sdk, registerCode, attempt, dispatch, refresh, navigate]);
 
   if (error) {
     return (
