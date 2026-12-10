@@ -1,6 +1,7 @@
 import type { Schemas } from "@nextcupfree/sdk";
 import { Card, Notice, SocialButtons, Stack, useLocale, useT } from "@nextcupfree/ui";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { useMeta } from "../../app/meta-context.tsx";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
@@ -46,11 +47,14 @@ export function LinkAccount({ returnTo }: { returnTo: string }) {
       <Stack gap={3}>
         <h2 className="ncf-social-link__title">{t("social.title")}</h2>
         {linked.length > 0 ? (
-          linked.map((identity) => (
-            <Notice key={identity.provider} tone="success">
-              {t("social.linked", { provider: providerName(identity.provider, locale) })}
-            </Notice>
-          ))
+          <>
+            {linked.map((identity) => (
+              <Notice key={identity.provider} tone="success">
+                {t("social.linked", { provider: providerName(identity.provider, locale) })}
+              </Notice>
+            ))}
+            <Link to="/settings#recovery">{t("social.manage")}</Link>
+          </>
         ) : (
           <>
             <p className="ncf-muted">{t("social.why")}</p>

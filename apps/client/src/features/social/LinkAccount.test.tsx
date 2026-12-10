@@ -39,6 +39,8 @@ describe("«Link an account» on the card", () => {
     renderApp({ route: "/cards/bus_1", server, cards: cardsState([card()]) });
     expect(await screen.findByText("Account linked: Yandex ID")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Telegram" })).toBeNull();
+    // Unlinking lives in the settings.
+    expect(screen.getByRole("link", { name: "Manage in settings" }).getAttribute("href")).toBe("/settings#recovery");
   });
 
   it("orders Yandex ID and VK ID first in Russian", async () => {
