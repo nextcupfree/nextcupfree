@@ -19,6 +19,7 @@ Node runs the TypeScript sources directly; there is no build step. State lives i
 | `MOCK_TEST_SUPPORT` | on | `0` turns off `/_test/*` and the dev panels |
 | `MOCK_GUEST_APP_URL` | `http://localhost:5173` | guest app the dev panel's "Tap" links open |
 | `MOCK_ADMIN_APP_URL` | `http://localhost:5174` | admin app: base of invite links and of the emails panel's sign-in links |
+| `MOCK_WALLET_PROVIDERS` | `apple,google` | simulated Wallet providers listed in `/meta.walletProviders`, comma-separated; `off` or empty turns Wallet passes off |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 
 ## Simulated push
@@ -32,6 +33,14 @@ Nothing is delivered. Every notification the server would send (redemption confi
   - `GET /api/v1/_test/emails?to=…` — the same as JSON, for tests.
 
 `GET /api/v1/meta` returns an ephemeral VAPID public key, so the guest app can subscribe to push as usual.
+
+## Simulated Wallet passes
+
+Apple Wallet and Google Wallet are simulated (docs/protocol.md «Карты в Wallet»); nothing is sent to Apple or Google:
+
+- Apple: the `.pkpass` from the download link is a real zip with `pass.json`, `manifest.json` and images, but its `signature` file is the bytes `simulated`, so a real iPhone does not accept it. The Apple Wallet web service (`/api/v1/wallet/apple/v1/…`) works as described in the protocol.
+- Google: the save link opens `GET /_dev/wallet/google/<jwt>`, an HTML page with the card from the JWT. «Сохранить» marks the pass saved, as Google would after the guest confirms.
+- Pass updates (Apple pushes, Google object and class updates) are recorded instead of being sent: `GET /api/v1/_test/wallet-updates?customerId=…`.
 
 ## Broadcasts
 

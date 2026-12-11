@@ -3834,9 +3834,10 @@ export interface components {
         /** @enum {string} */
         WalletProviderId: "apple" | "google";
         /**
-         * @description Where the Location is, for Apple Wallet passes shown near it.
-         *     `VALIDATION_FAILED` (`details.field: "coordinates"`, `details.reason:
-         *     "range"`) outside the ranges.
+         * @description Where the Location is, for Apple Wallet passes shown near it. The
+         *     server checks the ranges (`lat` −90…90, `lng` −180…180):
+         *     `VALIDATION_FAILED`, `details.field: "coordinates"`, `details.reason:
+         *     "range"` otherwise.
          */
         Coordinates: {
             lat: number;
@@ -3948,7 +3949,10 @@ export interface components {
             };
         };
         LookupInput: {
-            /** @description A Guest code (12 characters) or a Pass code (26 characters). */
+            /**
+             * @description A Guest code (12 characters) or a Pass code (26 characters). A Pass
+             *     code is matched regardless of letter case and surrounding spaces.
+             */
             guestCode: string;
         };
         /** @enum {string} */

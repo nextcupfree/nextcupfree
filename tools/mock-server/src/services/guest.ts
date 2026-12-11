@@ -66,8 +66,11 @@ export function guestCode(app: App, caller: GuestCaller): S["GuestCode"] {
  */
 export function lookup(app: App, caller: StaffCaller, registerId: string, code: string): S["CustomerEntity"] {
   const register = registerFor(app, caller, registerId);
-  if (code.length === passCodeLength) {
-    const customer = customerByPassCode(app, code, caller.business.id);
+  // A Pass code is matched regardless of case and surrounding spaces (it is typed by hand too).
+  const passCode = code.trim().toLowerCase();
+  if (passCode.length === passCodeLength) {
+    log.debug("lookup by pass code", { registerId: register.id, normalized: passCode !== code });
+    const customer = customerByPassCode(app, passCode, caller.business.id);
     if (!customer) throw notFound("pass code");
     customer.lastSeenAt = app.clock.now();
     log.info("customer found by pass code", { customerId: customer.id, registerId: register.id });

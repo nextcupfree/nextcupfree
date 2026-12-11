@@ -50,6 +50,9 @@ describe("guest", () => {
       const reg = loc(w.a, 0);
       const found = await w.cashierA.client.registers.lookup(reg.registerId, { guestCode: code });
       expect(found.id).toBe(cid);
+      // A typed code may differ in case and carry spaces around it.
+      const otherCase = code === code.toUpperCase() ? code.toLowerCase() : code.toUpperCase();
+      expect((await w.cashierA.client.registers.lookup(reg.registerId, { guestCode: ` ${otherCase} ` })).id).toBe(cid);
       expect((await w.cashierA.client.registers.scans(reg.registerId)).items.some((s) => s.customer.id === cid)).toBe(true);
 
       await scanIn(w.b, w.guest);

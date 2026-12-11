@@ -3949,7 +3949,10 @@ export interface components {
             };
         };
         LookupInput: {
-            /** @description A Guest code (12 characters) or a Pass code (26 characters). */
+            /**
+             * @description A Guest code (12 characters) or a Pass code (26 characters). A Pass
+             *     code is matched regardless of letter case and surrounding spaces.
+             */
             guestCode: string;
         };
         /** @enum {string} */
