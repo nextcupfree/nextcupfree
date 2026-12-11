@@ -58,8 +58,6 @@ export const programsMessages = defineMessages({
     "reminders.expiring.days": "«Скоро сгорят» за, дней",
     "reminders.range": "Целое число от {min} до {max}",
     "form.range": "Целое число от {min} до {max}",
-    "counter.stamps": "Отметки",
-    "counter.points": "Баллы",
     "referral.title": "Приглашение друга",
     "referral.locked": "Приглашение друга работает на платном тарифе и в пробном периоде. Настройки видны, но не меняются.",
     "referral.hint":
@@ -199,8 +197,6 @@ export const programsMessages = defineMessages({
     "reminders.expiring.days": "“Expiring soon” before, days",
     "reminders.range": "A whole number from {min} to {max}",
     "form.range": "A whole number from {min} to {max}",
-    "counter.stamps": "Stamps",
-    "counter.points": "Points",
     "referral.title": "Invite a friend",
     "referral.locked": "Invite a friend works on the paid plan and in the Trial. The settings are shown but cannot be changed.",
     "referral.hint": "A guest sends friends their Referral link. When a friend buys for the first time and the cashier accrues to them, both get a bonus.",
@@ -339,8 +335,6 @@ export const programsMessages = defineMessages({
     "reminders.expiring.days": "«Жақында жойылады» — неше күн бұрын",
     "reminders.range": "{min} мен {max} аралығындағы бүтін сан",
     "form.range": "{min} мен {max} аралығындағы бүтін сан",
-    "counter.stamps": "Белгілер",
-    "counter.points": "Ұпайлар",
     "referral.title": "Досты шақыру",
     "referral.locked": "Досты шақыру ақылы тарифте және сынақ кезеңінде жұмыс істейді. Баптаулар көрінеді, бірақ өзгертілмейді.",
     "referral.hint":
@@ -480,8 +474,6 @@ export const programsMessages = defineMessages({
     "reminders.expiring.days": "«Muddati tez orada tugaydi» — necha kun oldin",
     "reminders.range": "{min} dan {max} gacha butun son",
     "form.range": "{min} dan {max} gacha butun son",
-    "counter.stamps": "Belgilar",
-    "counter.points": "Ballar",
     "referral.title": "Doʻstni taklif qilish",
     "referral.locked": "Doʻstni taklif qilish pullik tarifda va sinov davrida ishlaydi. Sozlamalar koʻrinadi, lekin oʻzgartirilmaydi.",
     "referral.hint":
@@ -621,8 +613,6 @@ export const programsMessages = defineMessages({
     "reminders.expiring.days": "„Verfällt bald“ vorher, Tage",
     "reminders.range": "Ganze Zahl von {min} bis {max}",
     "form.range": "Ganze Zahl von {min} bis {max}",
-    "counter.stamps": "Stempel",
-    "counter.points": "Punkte",
     "referral.title": "Freunde einladen",
     "referral.locked": "Freunde einladen funktioniert im kostenpflichtigen Tarif und im Testzeitraum. Die Einstellungen sind sichtbar, aber nicht änderbar.",
     "referral.hint":

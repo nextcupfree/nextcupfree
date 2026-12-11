@@ -2,6 +2,7 @@ import type { ProgramLike } from "@nextcupfree/mechanics";
 import { Field, NumberField, Stack, Switch, useT } from "@nextcupfree/ui";
 import { programsMessages } from "./messages.ts";
 import { cheapestReward, referralErrors, referralRanges, type ReferralField, type ReferralForm, type ReferralNumber } from "./referral.ts";
+import { useCounterLabel } from "../../shared/counter-label.ts";
 
 export type ReferralSectionProps = {
   value: ReferralForm;
@@ -17,6 +18,7 @@ export type ReferralSectionProps = {
 /** Referrals of a program: a switch, the counter, both bonuses and the referrer's cap. */
 export function ReferralSection({ value, onChange, program, refused, locked = false }: ReferralSectionProps) {
   const t = useT(programsMessages);
+  const counterLabel = useCounterLabel();
   const errors = referralErrors(value, program);
   const counters = Object.keys(program.counters);
   const counter = counters.includes(value.counter) ? value.counter : (counters[0] ?? "");
@@ -46,7 +48,7 @@ export function ReferralSection({ value, onChange, program, refused, locked = fa
                 <select {...control} className="ncf-input" value={counter} disabled={locked} onChange={(event) => set({ counter: event.target.value })}>
                   {counters.map((id) => (
                     <option key={id} value={id}>
-                      {id === "stamps" || id === "points" ? t(`counter.${id}`) : id}
+                      {counterLabel(id)}
                     </option>
                   ))}
                 </select>

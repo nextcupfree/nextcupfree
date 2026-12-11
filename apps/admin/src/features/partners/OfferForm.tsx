@@ -7,6 +7,7 @@ import { errorCode } from "../../shared/errors.ts";
 import { programLabel } from "../../shared/programs.ts";
 import type { Partner, ProgramEntity } from "../../shared/types.ts";
 import { partnersMessages } from "./messages.ts";
+import { useCounterLabel } from "../../shared/counter-label.ts";
 import {
   addressMax,
   cheapestReward,
@@ -36,6 +37,7 @@ type Refusal = { cause: unknown; code: string | undefined; field: OfferField | u
 /** My Partner offer for one partnership: text, address and an optional bonus with the first purchase. */
 export function OfferForm({ partner, programs, onSaved, onCancel }: OfferFormProps) {
   const t = useT(partnersMessages);
+  const counterLabel = useCounterLabel();
   const sdk = useSdk();
   const [form, setForm] = useState<Form>(() => offerFormOf(partner.myOffer, programs));
   const [tried, setTried] = useState(false);
@@ -137,7 +139,7 @@ export function OfferForm({ partner, programs, onSaved, onCancel }: OfferFormPro
                     <select {...control} className="ncf-input" value={form.counter} onChange={(e) => edit({ counter: e.target.value })}>
                       {counters.map((c) => (
                         <option key={c} value={c}>
-                          {c === "stamps" || c === "points" ? t(`counter.${c}`) : c}
+                          {counterLabel(c)}
                         </option>
                       ))}
                     </select>

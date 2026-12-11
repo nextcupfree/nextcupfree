@@ -60,8 +60,6 @@ export const partnersMessages = defineMessages({
     "offer.save": "Сохранить предложение",
     "offer.cancel": "Отмена",
     "offer.remove": "Убрать предложение",
-    "counter.stamps": "Отметки",
-    "counter.points": "Баллы",
 
     "accept.title": "Приглашение в партнёры",
     "accept.intro": "{name} приглашает вас стать партнёрами: каждый покажет своим гостям предложение другого. Данные гостей не передаются, каждый видит только счётчики.",
@@ -135,8 +133,6 @@ export const partnersMessages = defineMessages({
     "offer.save": "Save offer",
     "offer.cancel": "Cancel",
     "offer.remove": "Remove offer",
-    "counter.stamps": "Stamps",
-    "counter.points": "Points",
 
     "accept.title": "Partner invitation",
     "accept.intro": "{name} invites you to become partners: each of you shows the other's offer to your guests. Guest data is never shared; each side sees only counts.",
@@ -210,8 +206,6 @@ export const partnersMessages = defineMessages({
     "offer.save": "Ұсынысты сақтау",
     "offer.cancel": "Болдырмау",
     "offer.remove": "Ұсынысты алып тастау",
-    "counter.stamps": "Белгілер",
-    "counter.points": "Ұпайлар",
 
     "accept.title": "Серіктестікке шақыру",
     "accept.intro": "{name} сізді серіктес болуға шақырады: әрқайсыңыз өз қонақтарыңызға екіншісінің ұсынысын көрсетесіз. Қонақтардың деректері берілмейді, әр тарап тек санауыштарды көреді.",
@@ -285,8 +279,6 @@ export const partnersMessages = defineMessages({
     "offer.save": "Taklifni saqlash",
     "offer.cancel": "Bekor qilish",
     "offer.remove": "Taklifni olib tashlash",
-    "counter.stamps": "Belgilar",
-    "counter.points": "Ballar",
 
     "accept.title": "Hamkorlikka taklif",
     "accept.intro": "{name} sizni hamkor boʻlishga taklif qiladi: har biringiz oʻz mehmonlaringizga ikkinchisining taklifini koʻrsatasiz. Mehmonlar maʼlumotlari berilmaydi, har bir tomon faqat hisoblagichlarni koʻradi.",
@@ -360,8 +352,6 @@ export const partnersMessages = defineMessages({
     "offer.save": "Angebot speichern",
     "offer.cancel": "Abbrechen",
     "offer.remove": "Angebot entfernen",
-    "counter.stamps": "Stempel",
-    "counter.points": "Punkte",
 
     "accept.title": "Partnereinladung",
     "accept.intro": "{name} lädt Sie zu einer Partnerschaft ein: Jeder zeigt seinen Gästen das Angebot des anderen. Gästedaten werden nicht weitergegeben, jede Seite sieht nur Zahlen.",

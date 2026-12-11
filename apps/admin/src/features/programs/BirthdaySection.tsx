@@ -2,6 +2,7 @@ import { Field, NumberField, Stack, Switch, useT } from "@nextcupfree/ui";
 import { useId } from "react";
 import { amountRange, birthdayErrors, percentRange, windowRange, type BirthdayForm, type BirthdayMode } from "./birthday.ts";
 import { programsMessages } from "./messages.ts";
+import { useCounterLabel } from "../../shared/counter-label.ts";
 
 export type BirthdaySectionProps = {
   value: BirthdayForm;
@@ -19,6 +20,7 @@ const modes: readonly BirthdayMode[] = ["fixed", "percent"];
 /** The birthday bonus of a program: the window, a fixed gift or a percent of the purchase, the greeting. */
 export function BirthdaySection({ value, onChange, counters, refused, locked = false }: BirthdaySectionProps) {
   const t = useT(programsMessages);
+  const counterLabel = useCounterLabel();
   const name = useId();
   const errors = birthdayErrors(value);
   const set = (patch: Partial<BirthdayForm>) => onChange({ ...value, ...patch });
@@ -57,7 +59,7 @@ export function BirthdaySection({ value, onChange, counters, refused, locked = f
                       <select {...control} value={value.counter} disabled={locked} onChange={(e) => set({ counter: e.target.value })}>
                         {counters.map((c) => (
                           <option key={c} value={c}>
-                            {c}
+                            {counterLabel(c)}
                           </option>
                         ))}
                       </select>
