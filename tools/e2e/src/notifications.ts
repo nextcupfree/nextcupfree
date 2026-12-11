@@ -8,7 +8,7 @@ import { guestUrl } from "./urls.ts";
 
 /** Where tapping each recorded notification leads, newest first (absolute guest app URLs or https links). */
 export async function tapLinks(page: Page, customerId?: string): Promise<string[]> {
-  const sdk = sdkOver(page.context().request, guestUrl);
+  const sdk = sdkOver(page.context().request, guestUrl, "app");
   const { items } = await sdk.testSupport.notifications(customerId ? { customerId } : {});
   return items.map((item) => new URL(clickUrl(item.payload, guestUrl), guestUrl).href);
 }

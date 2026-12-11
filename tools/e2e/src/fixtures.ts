@@ -90,7 +90,7 @@ export const test = base.extend<Fixtures>({
       const seedBusiness: Mock["seedBusiness"] = (input = {}) => sdk.testSupport.createBusiness({ program: seededProgram, ...input });
       const signInStaff: Mock["signInStaff"] = async (context, businessId, role, locationIds) => {
         // Through the admin app's proxy, so the cookie is set for `localhost` in this context.
-        const staffSdk = sdkOver(context.request, adminUrl);
+        const staffSdk = sdkOver(context.request, adminUrl, "app");
         await staffSdk.testSupport.createStaffSession({ businessId, role, ...(locationIds ? { locationIds } : {}) });
       };
       await use({
