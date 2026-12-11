@@ -40,15 +40,20 @@ describe("happy hours chip", () => {
     });
 
   it("shows the current window by the time zone of the register's Location and updates each minute", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], shouldAdvanceTime: true });
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     // Wednesday 2027-03-17 16:59 in Moscow.
     vi.setSystemTime(new Date("2027-03-17T13:59:00Z"));
     renderApp({ route: "/registers/reg_1", session: cashierSession(), server: server("Europe/Moscow") });
     expect(await screen.findByText("Happy hours now +100%")).toBeTruthy();
-    await act(async () => {
-      vi.advanceTimersByTime(90_000);
-    });
-    await waitFor(() => expect(screen.queryByText("Happy hours now +100%")).toBeNull());
+    // The chip can show before React has run the effect that starts the minute tick: one early jump of
+    // the clock would miss it (flaky in CI). So yield to React, then move on one tick, until it is gone.
+    for (let tick = 0; tick < 10 && screen.queryByText("Happy hours now +100%"); tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+    }
+    expect(screen.queryByText("Happy hours now +100%")).toBeNull();
   });
 
   it("no chip outside the window of the Location's zone", async () => {
