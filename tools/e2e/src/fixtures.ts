@@ -40,20 +40,32 @@ export type Mock = {
   signInStaff(context: BrowserContext, businessId: string, role: StaffRole, locationIds?: string[]): Promise<void>;
 };
 
+/** A guest's phone: Android (Pixel 7) by default; an iPhone, another browser or the installed app on request. */
+export type GuestOptions = {
+  device?: "Pixel 7" | "iPhone 15";
+  /** Replaces the device's user agent, e.g. an in-app browser of a messenger. */
+  userAgent?: string;
+  /** Runs as the app installed to the Home Screen (iOS `navigator.standalone`). */
+  standalone?: boolean;
+};
+
 type Fixtures = {
   mock: Mock;
-  /** Opens a new guest browser (Android phone) with notifications allowed and push stubbed. */
-  newGuest: () => Promise<Page>;
+  /** Opens a new guest browser (Android phone unless `options` say otherwise) with notifications allowed and push stubbed. */
+  newGuest: (options?: GuestOptions) => Promise<Page>;
   /** Opens a new staff browser (desktop). */
   newStaff: () => Promise<Page>;
   guest: Page;
   staff: Page;
 };
 
-async function guestContext(browser: Browser): Promise<BrowserContext> {
-  const { defaultBrowserType: _ignored, ...pixel } = devices["Pixel 7"];
-  const context = await browser.newContext({ ...pixel, locale: "en-US", baseURL: guestUrl });
+async function guestContext(browser: Browser, options: GuestOptions = {}): Promise<BrowserContext> {
+  const { defaultBrowserType: _ignored, ...profile } = devices[options.device ?? "Pixel 7"];
+  const context = await browser.newContext({ ...profile, ...(options.userAgent ? { userAgent: options.userAgent } : {}), locale: "en-US", baseURL: guestUrl });
   await context.grantPermissions(["notifications"], { origin: guestUrl });
+  if (options.standalone) {
+    await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true, configurable: true }));
+  }
   await installPushStub(context);
   return context;
 }
@@ -110,8 +122,8 @@ export const test = base.extend<Fixtures>({
 
   newGuest: async ({ browser }, use) => {
     const contexts: BrowserContext[] = [];
-    await use(async () => {
-      const context = await guestContext(browser);
+    await use(async (options) => {
+      const context = await guestContext(browser, options);
       contexts.push(context);
       return context.newPage();
     });

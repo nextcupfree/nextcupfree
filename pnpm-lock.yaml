@@ -528,6 +528,9 @@ importers:
       typescript:
         specifier: 7.0.2
         version: 7.0.2
+      uqr:
+        specifier: 0.1.3
+        version: 0.1.3
 
   tools/mock-server:
     dependencies:
