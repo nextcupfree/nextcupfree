@@ -7,6 +7,8 @@ export const socialCookie = "ncf_social";
 const socialMaxAge = 600;
 
 const deviceMaxAge = 400 * 24 * 3600;
+/** A staff session lasts 30 days from sign-in and is not extended by use (protocol `staffSession`). */
+export const staffSessionMaxAge = 30 * 24 * 3600;
 
 export function parseCookies(header: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
@@ -19,7 +21,8 @@ export function parseCookies(header: string | undefined): Record<string, string>
 }
 
 export function setCookie(name: string, value: string, secure: boolean): string {
-  const maxAge = name === deviceCookie ? `; Max-Age=${deviceMaxAge}` : "";
+  const seconds = name === deviceCookie ? deviceMaxAge : name === staffCookie ? staffSessionMaxAge : undefined;
+  const maxAge = seconds === undefined ? "" : `; Max-Age=${seconds}`;
   return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax${maxAge}${secure ? "; Secure" : ""}`;
 }
 

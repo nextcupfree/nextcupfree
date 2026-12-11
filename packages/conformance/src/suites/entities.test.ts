@@ -9,6 +9,15 @@ describe("entities", () => {
     w = await world();
   });
 
+  it("names the Locations and Registers of a test business in creation order", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const names = async (owner: typeof w.ownerA, kind: "location" | "register", ids: string[]) =>
+        Promise.all(ids.map(async (id) => ((await owner.client.entities.get(kind, id)) as Item)["name"]));
+      expect(await names(w.ownerA, "location", w.a.locations.map((l) => l.locationId))).toEqual(["Location 1", "Location 2"]);
+      expect(await names(w.ownerA, "register", w.a.locations.map((l) => l.registerId))).toEqual(["Register 1", "Register 2"]);
+      expect(await names(w.ownerB, "register", w.b.locations.map((l) => l.registerId))).toEqual(["Register 1"]);
+    }));
+
   it("round-trips custom x-* entities", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       const created = (await w.ownerA.client.entities.create("x-menu", { attrs: { public: { items: ["латте"] }, owner: { cost: 90 } } })) as Item;

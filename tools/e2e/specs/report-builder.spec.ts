@@ -3,17 +3,12 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "../src/fixtures.ts";
 import { scan } from "../src/guest.ts";
-import { sdkOver } from "../src/request-fetch.ts";
-import { adminUrl } from "../src/urls.ts";
 
 test("the Owner builds, saves, edits, deletes and exports a report", async ({ mock, staff, guest, newGuest }) => {
   const { business } = await mock.seedOwner(staff, { locations: 2, plan: { features: ["reports.builder", "export"] } });
   const [first, second] = business.locations;
   if (!first || !second) throw new Error("the mock seeded fewer than two Locations");
-  // Default Register names are not part of the protocol: name them here.
-  const owner = sdkOver(staff.context().request, adminUrl, "app");
-  await owner.entities.update("register", first.registerId, { name: "Register 1" });
-  await owner.entities.update("register", second.registerId, { name: "Register 2" });
+  // `/_test/businesses` names the Registers "Register 1", "Register 2" (protocol TestBusinessInput.locations).
   await scan(guest, first.registerCode);
   await scan(await newGuest(), second.registerCode);
 

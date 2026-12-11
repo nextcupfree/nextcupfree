@@ -47,7 +47,7 @@ describe("social sign-in", () => {
 
   it("types the providers of the metadata and the Linked accounts", async () => {
     const identity: SocialIdentity = { provider: "telegram", linkedAt: "2026-12-10T10:00:00Z" };
-    const f = fakeFetch([json(200, { protocol: "0.1.0-beta.1", supports: ">=0.1.0-beta.1 <0.2.0", socialProviders: ["vk"] }), json(200, { identities: [identity] })]);
+    const f = fakeFetch([json(200, { protocol: "0.1.0", supports: ">=0.1.0 <0.2.0", socialProviders: ["vk"] }), json(200, { identities: [identity] })]);
     const c = createClient({ baseUrl: base, fetch: f.fetch });
     const meta = await c.meta();
     const providers: string[] = meta.socialProviders ?? [];

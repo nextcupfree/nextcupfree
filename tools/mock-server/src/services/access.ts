@@ -1,10 +1,13 @@
 // Who is calling: staff session, guest device, and what they may touch.
 import type { App } from "../app.ts";
 import type { Viewer } from "../models/attrs.ts";
-import { deviceCookie, staffCookie } from "../platform/cookies.ts";
+import { deviceCookie, staffCookie, staffSessionMaxAge } from "../platform/cookies.ts";
 import { forbidden, notFound, unauthenticated } from "../platform/errors.ts";
 import type { Ctx } from "../platform/http.ts";
+import { logger } from "../platform/log.ts";
 import type { BusinessRec, CustomerRec, DeviceRec, GuestRec, ProgramRec, RegisterRec, StaffRec } from "../store/store.ts";
+
+const log = logger("access");
 
 export type StaffCaller = { staff: StaffRec; business: BusinessRec; viewer: Viewer };
 export type GuestCaller = { guest: GuestRec; device: DeviceRec };
@@ -13,6 +16,11 @@ export function maybeStaff(ctx: Ctx): StaffCaller | undefined {
   const token = ctx.cookies[staffCookie];
   if (token === undefined) return undefined;
   const session = ctx.app.store.sessions.get(token);
+  if (session && ctx.app.clock.now() - session.createdAt >= staffSessionMaxAge * 1000) {
+    ctx.app.store.sessions.delete(token);
+    log.debug("staff session expired", { staffId: session.staffId });
+    return undefined;
+  }
   const staff = session && ctx.app.store.staff.get(session.staffId);
   const business = staff && ctx.app.store.businesses.get(staff.businessId);
   if (!staff || !business) return undefined;

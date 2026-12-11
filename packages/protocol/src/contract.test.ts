@@ -610,7 +610,7 @@ describe("representative documents", () => {
 
   it("lists Social providers in the metadata and Linked accounts in the guest recovery", () => {
     const meta = componentValidator("Meta");
-    const base = { protocol: "0.1.0-beta.1", supports: ">=0.1.0-beta.1 <0.2.0" };
+    const base = { protocol: "0.1.0", supports: ">=0.1.0 <0.2.0" };
     expect(meta({ ...base, socialProviders: ["telegram", "yandex", "vk"] }), JSON.stringify(meta.errors)).toBe(true);
     expect(meta({ ...base, socialProviders: ["Yandex ID"] })).toBe(false);
     const recovery = componentValidator("GuestRecovery");
@@ -768,17 +768,43 @@ describe("languages", () => {
 });
 
 describe("version", () => {
-  it("is 0.1.0-beta.1 in the spec and the package constant", () => {
-    expect(spec.info.version).toBe("0.1.0-beta.1");
+  it("is 0.1.0 in the spec and the package constant", () => {
+    expect(spec.info.version).toBe("0.1.0");
     expect(PROTOCOL_VERSION).toBe(spec.info.version);
+  });
+});
+
+describe("behaviour fixed for 0.1.0", () => {
+  type Described = { description?: string };
+  const schemes = (spec.components as unknown as { securitySchemes: Record<string, Described> }).securitySchemes;
+
+  it("gives a staff session a fixed lifetime of 30 days", () => {
+    const text = String(schemes["staffSession"]?.description);
+    expect(text).toMatch(/30 days/);
+    expect(text).toMatch(/not extended/);
+    expect(text).toContain("Max-Age=2592000");
+    expect(protocolDoc).toMatch(/Сессия сотрудника действует 30 дней/);
+  });
+
+  it("names the Locations and Registers of a test business", () => {
+    const locations = (spec.components.schemas["TestBusinessInput"]?.["properties"] as Record<string, Described>)["locations"];
+    expect(String(locations?.description)).toMatch(/`Location 1`.*`Register 1`/s);
+    expect(String(locations?.description)).toMatch(/across the business/);
+    expect(protocolDoc).toContain("`Register 1`");
+  });
+
+  it("keeps the push subscription expiration time a double", () => {
+    const input = spec.components.schemas["PushSubscriptionInput"]?.["properties"] as Record<string, Schema>;
+    const subscription = input["subscription"]?.["properties"] as Record<string, Schema>;
+    expect(subscription["expirationTime"]).toMatchObject({ type: "number", format: "double", nullable: true });
   });
 });
 
 describe("Wallet passes", () => {
   it("knows the Wallet providers, the pass input and link", () => {
     const meta = componentValidator("Meta");
-    expect(meta({ protocol: "0.1.0-beta.1", supports: ">=0.1.0-beta.1", walletProviders: ["apple", "google"] }), JSON.stringify(meta.errors)).toBe(true);
-    expect(meta({ protocol: "0.1.0-beta.1", supports: ">=0.1.0-beta.1", walletProviders: ["samsung"] })).toBe(false);
+    expect(meta({ protocol: "0.1.0", supports: ">=0.1.0", walletProviders: ["apple", "google"] }), JSON.stringify(meta.errors)).toBe(true);
+    expect(meta({ protocol: "0.1.0", supports: ">=0.1.0", walletProviders: ["samsung"] })).toBe(false);
     const input = componentValidator("WalletPassInput");
     expect(input({ programId: "prg_1", provider: "apple" }), JSON.stringify(input.errors)).toBe(true);
     expect(input({ programId: "prg_1" })).toBe(false);
