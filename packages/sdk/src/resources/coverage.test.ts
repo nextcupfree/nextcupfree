@@ -22,6 +22,7 @@ type Row = {
 
 const ok = () => json(200, {});
 const empty = (status: number) => new Response(null, { status });
+const pkpass = () => new Response(new Uint8Array([0x50, 0x4b, 3, 4]), { status: 200, headers: { "content-type": "application/vnd.apple.pkpass" } });
 
 /** Every protocol operation: SDK method → HTTP request. Streams are covered in events.test.ts. */
 const rows: Row[] = [
@@ -59,6 +60,10 @@ const rows: Row[] = [
   {
     operationId: "patchGuestCustomerAttrs", call: (c) => c.guest.patchAttrs("cus_1", { patch: { nickname: "Аня" } }),
     method: "PATCH", path: "/guest/customers/cus_1/attrs", body: { patch: { nickname: "Аня" } },
+  },
+  {
+    operationId: "createWalletPass", call: (c) => c.guest.addWalletPass("cus_1", { programId: "prg_1", provider: "apple" }),
+    method: "POST", path: "/guest/customers/cus_1/wallet-passes", body: { programId: "prg_1", provider: "apple" },
   },
   { operationId: "createReferralLink", call: (c) => c.guest.referralLink("cus_1"), method: "POST", path: "/guest/customers/cus_1/referral-link" },
   {
@@ -235,6 +240,26 @@ const rows: Row[] = [
     method: "POST", path: "/_test/plan-payments/pay_1/settle", body: { result: "canceled" },
   },
   { operationId: "testListNotifications", call: (c) => c.testSupport.notifications({ customerId: "cus_1" }), method: "GET", path: "/_test/notifications?customerId=cus_1" },
+  // Wallet passes: the Apple Wallet web service is called by devices; the SDK covers it for conformance.
+  { operationId: "downloadApplePass", call: (c) => c.walletApple.download("tok/1"), method: "GET", path: "/wallet/apple/download/tok%2F1", response: pkpass },
+  {
+    operationId: "registerApplePassDevice", call: (c) => c.walletApple.register({ device: "dev1", passType: "pass.test", serial: "wps_1", authToken: "a".repeat(32) }, { pushToken: "p1" }),
+    method: "POST", path: "/wallet/apple/v1/devices/dev1/registrations/pass.test/wps_1", body: { pushToken: "p1" }, response: () => empty(201),
+  },
+  {
+    operationId: "unregisterApplePassDevice", call: (c) => c.walletApple.unregister({ device: "dev1", passType: "pass.test", serial: "wps_1", authToken: "a".repeat(32) }),
+    method: "DELETE", path: "/wallet/apple/v1/devices/dev1/registrations/pass.test/wps_1", response: () => empty(200),
+  },
+  {
+    operationId: "listApplePassSerials", call: (c) => c.walletApple.serials("dev1", "pass.test", { passesUpdatedSince: "42" }),
+    method: "GET", path: "/wallet/apple/v1/devices/dev1/registrations/pass.test?passesUpdatedSince=42",
+  },
+  {
+    operationId: "getApplePass", call: (c) => c.walletApple.pass({ passType: "pass.test", serial: "wps_1", authToken: "a".repeat(32) }),
+    method: "GET", path: "/wallet/apple/v1/passes/pass.test/wps_1", response: pkpass,
+  },
+  { operationId: "logApplePass", call: (c) => c.walletApple.log({ logs: ["x"] }), method: "POST", path: "/wallet/apple/v1/log", body: { logs: ["x"] }, response: () => empty(200) },
+  { operationId: "testListWalletUpdates", call: (c) => c.testSupport.walletUpdates({ customerId: "cus_1" }), method: "GET", path: "/_test/wallet-updates?customerId=cus_1" },
   { operationId: "testListEmails", call: (c) => c.testSupport.emails({ to: "a@b.ru" }), method: "GET", path: "/_test/emails?to=a%40b.ru" },
 ];
 

@@ -64,6 +64,13 @@ export function guest(ctx: Context) {
     /** Delete the guest's birthday in one business; the yearly change limit keeps counting. */
     deleteBirthday: (customerId: string, o: CommandOptions = {}): Promise<void> =>
       t.request("DELETE", `/guest/customers/${enc(customerId)}/birthday`, o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}),
+    /**
+     * Add the card of one Customer and Program to Apple Wallet or Google Wallet (`Meta.walletProviders`).
+     * Returns where to send the guest: the `.pkpass` download path (`apple`, valid until `expiresAt`) or the
+     * Google save link. Repeats return the same pass; reuse the key to retry.
+     */
+    addWalletPass: (customerId: string, input: Body<"createWalletPass">, o: CommandOptions = {}): Promise<Ok<"createWalletPass">> =>
+      t.request("POST", `/guest/customers/${enc(customerId)}/wallet-passes`, { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
     /** Delete the guest and every Customer, consent and subscription. */
     deleteData: (): Promise<void> => t.request("DELETE", "/guest"),
 

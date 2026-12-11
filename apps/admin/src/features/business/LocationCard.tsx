@@ -4,6 +4,7 @@ import { useSdk } from "../../app/sdk-context.tsx";
 import type { ConfirmOptions } from "../../shared/ConfirmDialog.tsx";
 import type { Location, Register } from "../../shared/types.ts";
 import { AddForm } from "./AddForm.tsx";
+import { formatCoordinates, parseCoordinates } from "./coordinates.ts";
 import { businessMessages } from "./messages.ts";
 import { RegisterRow } from "./RegisterRow.tsx";
 import { SetupError, useFieldError } from "./setup-errors.tsx";
@@ -31,11 +32,16 @@ export function LocationCard(props: LocationCardProps) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(location.name);
   const [address, setAddress] = useState(location.address ?? "");
+  const [coordinatesText, setCoordinatesText] = useState(formatCoordinates(location.coordinates));
+  const [coordinatesInvalid, setCoordinatesInvalid] = useState(false);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (name.trim() === "") return;
-    const updated = await action.run(() => sdk.entities.update("location", location.id, { name: name.trim(), address: address.trim() }));
+    const coordinates = parseCoordinates(coordinatesText);
+    setCoordinatesInvalid(coordinates === "invalid");
+    if (coordinates === "invalid") return;
+    const updated = await action.run(() => sdk.entities.update("location", location.id, { name: name.trim(), address: address.trim(), coordinates }));
     if (!updated) return;
     props.onLocationChanged(updated as Location);
     setEditing(false);
@@ -56,6 +62,16 @@ export function LocationCard(props: LocationCardProps) {
               <Stack gap={2}>
                 <TextField label={t("location.name")} value={name} onChange={setName} maxLength={120} required error={name.trim() === "" ? t("field.required") : fieldError("name")} />
                 <TextField label={t("location.address")} value={address} onChange={setAddress} maxLength={300} error={fieldError("address")} />
+                <TextField
+                  label={t("location.coordinates")}
+                  value={coordinatesText}
+                  onChange={setCoordinatesText}
+                  inputMode="decimal"
+                  maxLength={60}
+                  placeholder="55.755864, 37.617698"
+                  hint={t("location.coordinatesHint")}
+                  error={coordinatesInvalid ? t("location.coordinatesInvalid") : fieldError("coordinates")}
+                />
                 <Stack direction="row" gap={2}>
                   <Button type="submit" loading={action.busy}>
                     {t("location.save")}
@@ -71,6 +87,7 @@ export function LocationCard(props: LocationCardProps) {
               <div>
                 <h3>{location.name}</h3>
                 {location.address ? <p className="ncf-muted">{location.address}</p> : null}
+                {location.coordinates ? <p className="ncf-muted">{formatCoordinates(location.coordinates)}</p> : null}
               </div>
               <Stack direction="row" gap={1} wrap>
                 <Button variant="ghost" disabled={action.busy} onClick={() => setEditing(true)}>

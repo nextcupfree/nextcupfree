@@ -67,6 +67,16 @@ describe("Guest code lookup", () => {
     expect(await screen.findByText("Code not found or expired — ask the guest to refresh it.")).toBeTruthy();
   });
 
+  it("sends a Wallet Pass code as is and says the Wallet card works too", async () => {
+    const server = lookupServer(found);
+    await openLookup(server);
+    expect(screen.getByText(/QR code on the guest's card in Apple Wallet or Google Wallet works too/)).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Or enter the code by hand"), "0123456789ABCDEFGHJKMNPQRS");
+    await userEvent.click(screen.getByRole("button", { name: "Find" }));
+    await screen.findByRole("region", { name: "Customer 🐙 07" });
+    expect(server.find("POST /registers/reg_1/lookup")[0]?.body).toEqual({ guestCode: "0123456789ABCDEFGHJKMNPQRS" });
+  });
+
   it("asks for a code before looking up", async () => {
     const server = lookupServer(found);
     await openLookup(server);

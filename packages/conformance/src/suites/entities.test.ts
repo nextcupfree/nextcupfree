@@ -88,6 +88,22 @@ describe("entities", () => {
       expect(await w.ownerA.client.entities.update("location", locationId, { timezone: "Asia/Vladivostok" })).toMatchObject({ timezone: "Asia/Vladivostok" });
     }));
 
+  it("keeps Location coordinates in range and clears them with null", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const created = await w.ownerA.client.entities.update("location", w.a.locations[0]?.locationId ?? "", { coordinates: { lat: 59.9386, lng: 30.3141 } });
+      expect(created).toMatchObject({ coordinates: { lat: 59.9386, lng: 30.3141 } });
+      expect(await w.ownerA.client.entities.get("location", created.id)).toMatchObject({ coordinates: { lat: 59.9386, lng: 30.3141 } });
+      for (const coordinates of [{ lat: 90.5, lng: 0 }, { lat: 0, lng: -180.5 }]) {
+        expect(await refusal(ctx, () => w.ownerA.client.entities.update("location", created.id, { coordinates }))).toMatchObject({
+          code: "VALIDATION_FAILED",
+          details: { field: "coordinates", reason: "range" },
+        });
+      }
+      expect(await w.ownerA.client.entities.update("location", created.id, { coordinates: { lat: -90, lng: 180 } })).toMatchObject({ coordinates: { lat: -90, lng: 180 } });
+      const cleared = await w.ownerA.client.entities.update("location", created.id, { coordinates: null });
+      expect((cleared as { coordinates?: unknown }).coordinates).toBeUndefined();
+    }));
+
   it("keeps operations and redemptions read-only", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       const cid = await scanIn(w.a, w.guest);

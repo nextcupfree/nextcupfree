@@ -32,6 +32,17 @@ export function PolicyEn({ operator }: { operator: OperatorDetails }) {
         business. The businesses learn only that one more guest came through the partnership: a number, with no data about you. You can hide the offers on the card and bring them back
         in settings; this choice is kept only on your device.
       </p>
+      <h2 id="wallet">Wallet cards</h2>
+      <p>
+        You can add a business's card to Apple Wallet or Google Wallet — only yourself, by tapping the button on the card. The Wallet card holds the business name, your balance, the card
+        code for the cashier and the addresses of the business's locations; it has no name, phone number or purchase history. Through Wallet we send only card updates, no advertising.
+        You can remove the card in Wallet itself.
+      </p>
+      <p>
+        Apple Wallet keeps the card on your device. To update it, we store a technical device number and an update address while the card is in Wallet. Google Wallet keeps the card in
+        your Google account and stores it outside Russia: Google receives the card's contents when you add it and whenever your balance changes.
+      </p>
+      <p>When you delete your data, your Wallet cards are voided: the card code stops working and the Wallet card shows that it is no longer valid.</p>
       <h2>What we do not ask</h2>
       <p>We do not ask for your name, phone number or year of birth, and we do not use geolocation. Your birthday (day and month) only if you enter it yourself for a gift. The email is used only to restore cards, and only if you enter it yourself.</p>
       <h2>Why</h2>
@@ -41,6 +52,7 @@ export function PolicyEn({ operator }: { operator: OperatorDetails }) {
         The data is stored on servers in Russia. Notifications are delivered by your browser's notification service (for example Apple, Google or Mozilla), which receives only the
         encrypted notification content.
       </p>
+      <p>Google Wallet cards are stored by Google, see “Wallet cards”.</p>
       <h2>How long we keep it</h2>
       <p>While you use your cards or until you delete your data. Your birthday: until you delete it. After deletion, operations stay in business reports without any link to you.</p>
       <h2>Your rights</h2>

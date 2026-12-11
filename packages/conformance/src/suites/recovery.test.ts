@@ -1,5 +1,22 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { Actor, admin, freshEmail, lastEmail, origin, refusal, scanIn, serverUrl, skipIfNotImplemented, world, type World } from "../support.ts";
+import {
+  Actor,
+  addWalletPass,
+  admin,
+  freshEmail,
+  lastEmail,
+  loc,
+  origin,
+  passCodeOf,
+  protocolError,
+  refusal,
+  scanIn,
+  serverUrl,
+  skipIfNotImplemented,
+  walletProviders,
+  world,
+  type World,
+} from "../support.ts";
 import { SoftAuthenticator } from "../webauthn.ts";
 
 const tokenOf = (manifestUrl: string) => manifestUrl.split("/").pop() ?? "";
@@ -130,5 +147,38 @@ describe("guest recovery", () => {
       expect(await refusal(ctx, () => phone.client.guest.cards())).toMatchObject({ code: "UNAUTHENTICATED" });
       const { items } = await w.ownerA.client.entities.list("customer");
       expect(items.map((c) => (c as { id: string }).id)).not.toContain(cid);
+    }));
+
+  it("moves Wallet passes to the remaining Customer and voids a pass that clashes", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const providers = await walletProviders();
+      if (!providers.includes("apple") || !providers.includes("google")) ctx.skip("needs both Apple and Google Wallet on this server");
+      const email = freshEmail("wallet");
+      const oldCid = await scanIn(w.a, w.guest);
+      const oldGoogle = await passCodeOf(await addWalletPass(w.guest, oldCid, w.a.programId, "google"));
+      await w.guest.client.guest.recovery.requestEmail({ email });
+      await w.guest.client.guest.recovery.verifyEmail({ token: (await lastEmail(email, "guest-recovery")).token });
+
+      const phone = new Actor("phone");
+      const newCid = await scanIn(w.a, phone);
+      const newGoogle = await passCodeOf(await addWalletPass(phone, newCid, w.a.programId, "google"));
+      const newApple = await passCodeOf(await addWalletPass(phone, newCid, w.a.programId, "apple"));
+      await phone.client.guest.recovery.requestEmail({ email });
+      const merged = await phone.client.guest.recovery.verifyEmail({ token: (await lastEmail(email, "guest-recovery")).token });
+      const kept = merged.cards[0]?.customer.id ?? "";
+
+      const cashier = w.cashierA.client.registers;
+      const registerId = loc(w.a, 0).registerId;
+      expect((await cashier.lookup(registerId, { guestCode: newApple })).id).toBe(kept);
+      const outcomes = await Promise.all(
+        [oldGoogle, newGoogle].map(async (guestCode) => {
+          try {
+            return (await cashier.lookup(registerId, { guestCode })).id;
+          } catch {
+            return (await protocolError(() => cashier.lookup(registerId, { guestCode }))).code;
+          }
+        }),
+      );
+      expect(outcomes.sort()).toEqual([kept, "NOT_FOUND"].sort());
     }));
 });

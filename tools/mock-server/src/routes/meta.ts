@@ -11,5 +11,6 @@ export const metaHandlers: Handlers = {
       limits: { queryMaxRows },
       ...(app.config.planOffers.length > 0 ? { planOffers: structuredClone(app.config.planOffers) } : {}),
       ...(app.config.socialProviders.length > 0 ? { socialProviders: [...app.config.socialProviders] } : {}),
+      ...(app.config.walletProviders.length > 0 ? { walletProviders: [...app.config.walletProviders] } : {}),
     }),
 };

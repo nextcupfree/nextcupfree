@@ -53,8 +53,13 @@ export type RequestOptions = {
   /** Body sent as is (an image upload); its `type` becomes `Content-Type`. Not combined with `body`. */
   rawBody?: Blob;
   query?: Record<string, QueryValue>;
-  /** `text` returns the body as a string (CSV export); default parses JSON. */
-  responseType?: "json" | "text";
+  /**
+   * `text` returns the body as a string (CSV export); `bytes` as a `Uint8Array` (an Apple Wallet pass);
+   * `raw` returns a {@link RawResponse} and also accepts `304 Not Modified`. Default parses JSON.
+   */
+  responseType?: "json" | "text" | "bytes" | "raw";
+  /** Extra headers of this request only (e.g. `Authorization` of the Apple Wallet web service). */
+  headers?: Record<string, string>;
   signal?: AbortSignal;
   /** Called with the response headers of a successful request. */
   onHeaders?: (headers: Headers) => void;
@@ -66,6 +71,9 @@ export type RequestOptions = {
 };
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/** A successful (or `304`) response read as bytes, with its status and headers. */
+export type RawResponse = { status: number; headers: Headers; bytes: Uint8Array };
 
 /** HTTP transport: JSON, error envelope, idempotent retries of mutations. */
 export class Transport {
@@ -101,7 +109,8 @@ export class Transport {
   }
 
   async request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
-    const headers: Record<string, string> = { Accept: "application/json", ...this.requestHeaders() };
+    const binary = opts.responseType === "bytes" || opts.responseType === "raw";
+    const headers: Record<string, string> = { Accept: binary ? "*/*" : "application/json", ...this.requestHeaders(), ...opts.headers };
     let body: string | Blob | undefined;
     if (opts.rawBody !== undefined) {
       headers["Content-Type"] = opts.rawBody.type || "application/octet-stream";
@@ -136,8 +145,16 @@ export class Transport {
         delay *= 2;
         continue;
       }
+      if (opts.responseType === "raw" && res.status === 304) {
+        await res.body?.cancel();
+        return { status: 304, headers: res.headers, bytes: new Uint8Array() } as T;
+      }
       if (!res.ok) throw await toError(res);
       opts.onHeaders?.(res.headers);
+      if (binary) {
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        return (opts.responseType === "raw" ? { status: res.status, headers: res.headers, bytes } : bytes) as T;
+      }
       // 202 and 204 carry no body.
       const text = await res.text();
       if (opts.responseType === "text") return text as T;

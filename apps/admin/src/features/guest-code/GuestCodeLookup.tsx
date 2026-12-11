@@ -66,6 +66,7 @@ export function GuestCodeLookup({ registerId, onFound, onClose }: GuestCodeLooku
           </Button>
         </Stack>
         <p className="ncf-muted">{t("guestCode.hint")}</p>
+        <p className="ncf-muted">{t("guestCode.wallet")}</p>
         {cameraFailed ? <Notice tone="info">{t("guestCode.camera")}</Notice> : <QrScanner paused={busy} onResult={(text) => void lookup(text)} onError={cameraError} />}
         <form onSubmit={submit} noValidate>
           <Stack direction="row" gap={2} align="end" wrap>

@@ -60,6 +60,7 @@ const expected: Record<string, string> = {
   "POST /guest/customers/{customerId}/feedback": "createFeedback",
   "POST /guest/customers/{customerId}/survey-responses": "createSurveyResponse",
   "POST /guest/partner-offers/{partnerId}/join": "joinPartner",
+  "POST /guest/customers/{customerId}/wallet-passes": "createWalletPass",
   "PUT /guest/customers/{customerId}/birthday": "setBirthday",
   "DELETE /guest/customers/{customerId}/birthday": "deleteBirthday",
   "GET /guest/recovery": "getGuestRecovery",
@@ -121,6 +122,13 @@ const expected: Record<string, string> = {
   "POST /commands/partnerInvite.create": "createPartnerInvite",
   "POST /commands/partnerInvite.accept": "acceptPartnerInvite",
   "GET /partner-invites/{token}": "getPartnerInvite",
+  // Wallet passes (Apple Wallet web service routes are defined by Apple)
+  "GET /wallet/apple/download/{token}": "downloadApplePass",
+  "POST /wallet/apple/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}/{serialNumber}": "registerApplePassDevice",
+  "DELETE /wallet/apple/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}/{serialNumber}": "unregisterApplePassDevice",
+  "GET /wallet/apple/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}": "listApplePassSerials",
+  "GET /wallet/apple/v1/passes/{passTypeIdentifier}/{serialNumber}": "getApplePass",
+  "POST /wallet/apple/v1/log": "logApplePass",
   // Reports
   "POST /query": "runQuery",
   "POST /export": "runExport",
@@ -136,6 +144,7 @@ const expected: Record<string, string> = {
   "POST /_test/social/authorize": "testSocialAuthorize",
   "GET /_test/notifications": "testListNotifications",
   "GET /_test/emails": "testListEmails",
+  "GET /_test/wallet-updates": "testListWalletUpdates",
 };
 
 /** Resolves a local `#/components/...` reference. */
@@ -762,5 +771,39 @@ describe("version", () => {
   it("is 0.1.0-beta.1 in the spec and the package constant", () => {
     expect(spec.info.version).toBe("0.1.0-beta.1");
     expect(PROTOCOL_VERSION).toBe(spec.info.version);
+  });
+});
+
+describe("Wallet passes", () => {
+  it("knows the Wallet providers, the pass input and link", () => {
+    const meta = componentValidator("Meta");
+    expect(meta({ protocol: "0.1.0-beta.1", supports: ">=0.1.0-beta.1", walletProviders: ["apple", "google"] }), JSON.stringify(meta.errors)).toBe(true);
+    expect(meta({ protocol: "0.1.0-beta.1", supports: ">=0.1.0-beta.1", walletProviders: ["samsung"] })).toBe(false);
+    const input = componentValidator("WalletPassInput");
+    expect(input({ programId: "prg_1", provider: "apple" }), JSON.stringify(input.errors)).toBe(true);
+    expect(input({ programId: "prg_1" })).toBe(false);
+    const link = componentValidator("WalletPassLink");
+    expect(link({ provider: "apple", url: "/api/v1/wallet/apple/download/t", expiresAt: "2026-12-11T10:10:00Z" }), JSON.stringify(link.errors)).toBe(true);
+  });
+
+  it("keeps Location coordinates in range and lets a patch clear them", () => {
+    const input = componentValidator("LocationInput");
+    expect(input({ name: "Центр", coordinates: { lat: 55.755864, lng: 37.617698 } }), JSON.stringify(input.errors)).toBe(true);
+    // Ranges are checked by the server (details.reason "range"), like IANA time zones.
+    expect(input({ name: "Центр", coordinates: { lat: "55", lng: 37 } })).toBe(false);
+    expect(input({ name: "Центр", coordinates: { lat: 0 } })).toBe(false);
+    const patch = componentValidator("LocationPatch");
+    expect(patch({ coordinates: null }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ coordinates: { lat: -33.8688, lng: 151.2093 } }), JSON.stringify(patch.errors)).toBe(true);
+  });
+
+  it("describes the Apple Wallet web service with the ApplePass scheme", () => {
+    const authorized = ["registerApplePassDevice", "unregisterApplePassDevice", "getApplePass"];
+    for (const o of operations.filter((x) => x.path.startsWith("/wallet/apple/v1/"))) {
+      const schemes = (o.op.security ?? []).flatMap((s) => Object.keys(s as object));
+      expect(schemes, o.key).toEqual(authorized.includes(String(o.op.operationId)) ? ["applePass"] : []);
+    }
+    const pass = operations.find((o) => o.op.operationId === "getApplePass");
+    expect(Object.keys(pass?.op.responses ?? {})).toEqual(expect.arrayContaining(["200", "304", "401"]));
   });
 });

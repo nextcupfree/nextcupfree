@@ -50,6 +50,8 @@ export type LocationRec = {
   name: string;
   address?: string;
   timezone?: string;
+  /** For Wallet passes nearby (Apple); ranges are checked by the service. */
+  coordinates?: { lat: number; lng: number };
   attrs: Attrs;
   createdAt: number;
   archived: boolean;
@@ -313,7 +315,7 @@ export type ReminderRec = {
 export type CustomRec = { id: string; businessId: string; kind: string; attrs: Attrs; createdAt: number; updatedAt: number };
 export type EntitySchemaRec = { businessId: string; kind: string; scopes: Partial<Record<Scope, Record<string, unknown>>>; updatedAt: number };
 export type SessionRec = { token: string; staffId: string; createdAt: number };
-export type TokenKind = "sign-in" | "sign-up" | "invite" | "invite-email" | "guest-recovery" | "install" | "guest-code";
+export type TokenKind = "sign-in" | "sign-up" | "invite" | "invite-email" | "guest-recovery" | "install" | "guest-code" | "wallet-apple";
 export type TokenRec = { token: string; kind: TokenKind; expiresAt: number; used: boolean; data: Record<string, string | undefined> };
 export type ChallengePurpose = "staff-register" | "staff-login" | "guest-register" | "guest-login";
 export type ChallengeRec = { id: string; challenge: string; purpose: ChallengePurpose; subjectId?: string; rpID: string; expiresAt: number };
@@ -349,6 +351,46 @@ export type NotificationRec = {
   broadcastId?: string;
   payload: S["NotificationPayload"];
   sentAt: number;
+};
+
+/**
+ * A Wallet pass of a Customer and Program (ADR-0016). `fingerprint` is the content last rendered:
+ * the scanner bumps `updatedAt` and records updates when it changes.
+ */
+export type WalletPassRec = {
+  /** `wps_…`: the Apple serial number and the Google object id suffix. */
+  id: string;
+  provider: S["WalletProviderId"];
+  businessId: string;
+  customerId: string;
+  programId: string;
+  code: string;
+  /** Apple `authenticationToken`. */
+  authToken: string;
+  locale: S["Locale"];
+  state: "active" | "voided";
+  voidedAt?: number;
+  /** Google: the guest pressed «Сохранить» on the simulated save page. */
+  saved?: boolean;
+  fingerprint: string;
+  classFingerprint: string;
+  rewardReady: boolean;
+  createdAt: number;
+  updatedAt: number;
+};
+/** An Apple device subscribed to a pass. */
+export type AppleRegistrationRec = { device: string; passId: string; pushToken: string; createdAt: number };
+/** A pass update the server would have sent (`/_test/wallet-updates`). */
+export type WalletUpdateRec = {
+  provider: S["WalletProviderId"];
+  kind: "apns" | "object" | "class";
+  passId: string;
+  customerId: string;
+  programId: string;
+  balance?: Record<string, number>;
+  state: "active" | "voided";
+  notify?: boolean;
+  at: number;
 };
 
 export class Store {
@@ -390,6 +432,10 @@ export class Store {
   socialStates = new Map<string, SocialStateRec>();
   /** By code of the simulated provider. */
   socialCodes = new Map<string, SocialCodeRec>();
+  walletPasses = new Map<string, WalletPassRec>();
+  /** By `${device}:${passId}`. */
+  appleRegistrations = new Map<string, AppleRegistrationRec>();
+  walletUpdates: WalletUpdateRec[] = [];
   emails: EmailRec[] = [];
   notifications: NotificationRec[] = [];
 
@@ -399,6 +445,7 @@ export class Store {
     }
     this.emails = [];
     this.notifications = [];
+    this.walletUpdates = [];
     log.info("store reset");
   }
 

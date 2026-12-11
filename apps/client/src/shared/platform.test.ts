@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inAppBrowser, isIos, pushSupport, type PlatformEnv } from "./platform.ts";
+import { inAppBrowser, isAndroid, isAppleWalletPlatform, isIos, pushSupport, type PlatformEnv } from "./platform.ts";
 
 const ua = {
   iosSafari: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
@@ -60,5 +60,28 @@ describe("pushSupport", () => {
     [ua.telegramAndroid, {}, "unsupported"],
   ])("%s %o → %s", (userAgent, overrides, expected) => {
     expect(pushSupport(env(userAgent, overrides))).toBe(expected);
+  });
+});
+
+describe("Wallet platforms", () => {
+  const macSafari = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15";
+
+  it.each([
+    [ua.androidChrome, true],
+    [ua.telegramAndroid, true],
+    [ua.iosSafari, false],
+    [ua.desktopChrome, false],
+  ])("isAndroid(%s) = %s", (userAgent, want) => {
+    expect(isAndroid(env(userAgent))).toBe(want);
+  });
+
+  it.each([
+    [env(ua.iosSafari), true],
+    [env(ua.ipados, { maxTouchPoints: 5 }), true],
+    [env(macSafari), true],
+    [env(ua.androidChrome), false],
+    [env(ua.desktopChrome), false],
+  ])("isAppleWalletPlatform #%#", (platform, want) => {
+    expect(isAppleWalletPlatform(platform)).toBe(want);
   });
 });

@@ -10,6 +10,7 @@ import { PushPanel } from "../push/index.ts";
 import { PendingRedemption } from "../redemption/index.ts";
 import { LinkAccount, SocialNotice } from "../social/index.ts";
 import { GuestCodeButton } from "../../shared/GuestCode.tsx";
+import { AddToWallet } from "../wallet/index.ts";
 import type { CustomerTier, GuestCard, Program } from "../../shared/types.ts";
 import { brandingOf, customImageSlot, type Branding, type ImageSlot } from "./brand.ts";
 import { BirthdayBlock } from "./BirthdayBlock.tsx";
@@ -117,6 +118,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
         <PartnerOffers key={business.id} card={card} />
 
         <GuestCodeButton />
+
+        <AddToWallet card={card} />
 
         {justScanned ? <InstalledAppHint /> : null}
 

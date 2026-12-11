@@ -10,6 +10,7 @@ import { reports } from "./resources/reports.ts";
 import { surveys } from "./resources/surveys.ts";
 import { partners } from "./resources/partners.ts";
 import { testSupport } from "./resources/test-support.ts";
+import { walletApple } from "./resources/wallet-apple.ts";
 import { Transport, type TransportOptions } from "./transport/http.ts";
 
 export type * from "./resources/types.ts";
@@ -37,6 +38,7 @@ export function createClient(opts: ClientOptions) {
     surveys: surveys(ctx),
     partners: partners(ctx),
     images: images(ctx),
+    walletApple: walletApple(ctx),
     testSupport: testSupport(ctx),
   };
 }

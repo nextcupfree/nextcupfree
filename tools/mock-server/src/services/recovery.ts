@@ -18,6 +18,7 @@ import { cards, imageUrl } from "./views.ts";
 import { guestIdentities, moveGuestLinks } from "./social.ts";
 import { preferredLocale } from "../models/locale.ts";
 import { brandingFeature, effectivePlan, hasFeature } from "../models/plan.ts";
+import { moveWalletPasses } from "./wallet.ts";
 
 const log = logger("recovery");
 const installTtlMs = 3600 * 1000;
@@ -47,6 +48,7 @@ export function mergeGuests(app: App, sourceId: string, targetId: string): void 
     moveClaims(app, c.id, t.id);
     moveFeedback(app, c.id, t.id);
     moveResponses(app, c.id, t.id);
+    moveWalletPasses(app, c.id, t.id);
     mergeReferrals(app, c.id, t.id);
     mergePartner(c, t);
     if (t.referralCode === undefined && c.referralCode !== undefined) t.referralCode = c.referralCode;

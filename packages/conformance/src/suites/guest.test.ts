@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { Actor, advance, freshEmail, lastEmail, loc, origin, refusal, scanIn, serverUrl, skipIfNotImplemented, world, type World } from "../support.ts";
+import { Actor, addWalletPass, advance, freshEmail, lastEmail, loc, origin, passCodeOf, refusal, scanIn, serverUrl, skipIfNotImplemented, walletProviders, world, type World } from "../support.ts";
 import { SoftAuthenticator } from "../webauthn.ts";
 
 describe("guest", () => {
@@ -14,6 +14,8 @@ describe("guest", () => {
     const card = (await guest.client.guest.cards()).cards.find((c) => c.programs.some((p) => p.id === programId));
     return card?.customer.balances[programId]?.["stamps"];
   };
+  const scansOf = async (registerId: string, cid: string) =>
+    (await w.cashierA.client.registers.scans(registerId)).items.filter((s) => s.customer.id === cid).length;
 
   it("lists one card per business", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
@@ -33,11 +35,53 @@ describe("guest", () => {
       const customer = await w.cashierA.client.registers.lookup(registerId, { guestCode: code });
       expect(customer.id).toBeTruthy();
       expect((await w.guest.client.guest.cards()).cards.map((c) => c.business.id)).toContain(w.a.businessId);
+      expect(await scansOf(registerId, customer.id)).toBe(1);
+      // Every lookup is a visit: a known Customer gets a new scan in the feed too.
       expect((await w.cashierA.client.registers.lookup(registerId, { guestCode: code })).id).toBe(customer.id);
+      expect(await scansOf(registerId, customer.id)).toBe(2);
 
       expect(await refusal(ctx, () => w.ownerB.client.registers.lookup(registerId, { guestCode: code }))).toMatchObject({ code: "NOT_FOUND" });
       await advance(5 * 60 + 1);
       expect(await refusal(ctx, () => w.cashierA.client.registers.lookup(registerId, { guestCode: code }))).toMatchObject({ code: "NOT_FOUND" });
+    }));
+
+  it("keeps a guest scan right after a lookup apart from the lookup's scan", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await scanIn(w.b, w.guest);
+      const { code } = await w.guest.client.guest.code();
+      const reg = loc(w.a, 0);
+      const customer = await w.cashierA.client.registers.lookup(reg.registerId, { guestCode: code });
+      const lookupScans = (await w.cashierA.client.registers.scans(reg.registerId)).items.filter((s) => s.customer.id === customer.id).map((s) => s.id);
+      expect(lookupScans).toHaveLength(1);
+      // A lookup has no device, so the guest's own scan within 60 seconds is a new scan, not a repeat of it.
+      const own = await w.guest.client.guest.scan({ registerCode: reg.registerCode });
+      expect(own.customer.id).toBe(customer.id);
+      expect(lookupScans).not.toContain(own.scan.id);
+      expect(await scansOf(reg.registerId, customer.id)).toBe(2);
+    }));
+
+  it("finds a guest by the Pass code of a Wallet pass only in its business, until the pass is voided", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const [provider] = await walletProviders();
+      if (!provider) return ctx.skip("Wallet passes are off on this server: /meta has no walletProviders");
+      const cid = await scanIn(w.a, w.guest);
+      const code = await passCodeOf(await addWalletPass(w.guest, cid, w.a.programId, provider));
+      expect(code).toHaveLength(26);
+      const reg = loc(w.a, 0);
+      const before = await scansOf(reg.registerId, cid);
+      const found = await w.cashierA.client.registers.lookup(reg.registerId, { guestCode: code });
+      expect(found.id).toBe(cid);
+      expect(await scansOf(reg.registerId, cid)).toBe(before + 1);
+      // A typed code may differ in case and carry spaces around it.
+      const otherCase = code === code.toUpperCase() ? code.toLowerCase() : code.toUpperCase();
+      expect((await w.cashierA.client.registers.lookup(reg.registerId, { guestCode: ` ${otherCase} ` })).id).toBe(cid);
+      expect(await scansOf(reg.registerId, cid)).toBe(before + 2);
+
+      await scanIn(w.b, w.guest);
+      expect(await refusal(ctx, () => w.ownerB.client.registers.lookup(loc(w.b, 0).registerId, { guestCode: code }))).toMatchObject({ code: "NOT_FOUND" });
+      expect(await refusal(ctx, () => w.cashierA.client.registers.lookup(reg.registerId, { guestCode: "z".repeat(26) }))).toMatchObject({ code: "NOT_FOUND" });
+      await w.guest.client.guest.deleteData();
+      expect(await refusal(ctx, () => w.cashierA.client.registers.lookup(reg.registerId, { guestCode: code }))).toMatchObject({ code: "NOT_FOUND" });
     }));
 
   it("joins a second device by an Install link", (ctx) =>
