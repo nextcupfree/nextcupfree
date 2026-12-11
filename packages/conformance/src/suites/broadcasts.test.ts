@@ -253,6 +253,66 @@ describe("broadcasts", () => {
       }));
   });
 
+  describe("draft changes", () => {
+    const image = "https://example.com/menu.png";
+
+    it("keeps the link and the image when a patch does not name them", (ctx) =>
+      skipIfNotImplemented(ctx, async () => {
+        const b = await draft(w.ownerA, (await segment(w.ownerA)).id);
+        await w.ownerA.client.entities.update("broadcast", b.id, { imageUrl: image });
+        expect(await w.ownerA.client.entities.update("broadcast", b.id, { title: "Осеннее меню" })).toMatchObject({
+          title: "Осеннее меню",
+          url: "https://example.com/menu",
+          imageUrl: image,
+        });
+      }));
+
+    it("removes the link with url: null and keeps the image", (ctx) =>
+      skipIfNotImplemented(ctx, async () => {
+        const b = await draft(w.ownerA, (await segment(w.ownerA)).id);
+        await w.ownerA.client.entities.update("broadcast", b.id, { imageUrl: image });
+        await w.ownerA.client.entities.update("broadcast", b.id, { url: null });
+        const read = (await w.ownerA.client.entities.get("broadcast", b.id)) as Broadcast;
+        expect(read).not.toHaveProperty("url");
+        expect(read.imageUrl).toBe(image);
+      }));
+
+    it("removes the image with imageUrl: null and sets it again with a string", (ctx) =>
+      skipIfNotImplemented(ctx, async () => {
+        const b = await draft(w.ownerA, (await segment(w.ownerA)).id);
+        await w.ownerA.client.entities.update("broadcast", b.id, { imageUrl: image });
+        await w.ownerA.client.entities.update("broadcast", b.id, { imageUrl: null });
+        const cleared = (await w.ownerA.client.entities.get("broadcast", b.id)) as Broadcast;
+        expect(cleared).not.toHaveProperty("imageUrl");
+        expect(cleared.url).toBe("https://example.com/menu");
+        await w.ownerA.client.entities.update("broadcast", b.id, { imageUrl: "https://example.com/new.png" });
+        expect(await w.ownerA.client.entities.get("broadcast", b.id)).toMatchObject({ imageUrl: "https://example.com/new.png" });
+      }));
+
+    it("refuses to remove the link of a queued broadcast", (ctx) =>
+      skipIfNotImplemented(ctx, async () => {
+        await readyGuest(w, "g1");
+        await advanceToLocal(23, 0);
+        const b = await draft(w.ownerA, (await segment(w.ownerA)).id);
+        await w.ownerA.client.commands.broadcastSend({ broadcastId: b.id });
+        expect(await refusal(ctx, () => w.ownerA.client.entities.update("broadcast", b.id, { url: null }))).toMatchObject({
+          code: "VALIDATION_FAILED",
+          details: { field: "status" },
+        });
+        expect(await w.ownerA.client.entities.get("broadcast", b.id)).toMatchObject({ url: "https://example.com/menu" });
+      }));
+
+    it("refuses to cancel and remove the link in one patch", (ctx) =>
+      skipIfNotImplemented(ctx, async () => {
+        const b = await draft(w.ownerA, (await segment(w.ownerA)).id);
+        expect(await refusal(ctx, () => w.ownerA.client.entities.update("broadcast", b.id, { status: "cancelled", url: null }))).toMatchObject({
+          code: "VALIDATION_FAILED",
+          details: { field: "status" },
+        });
+        expect(await w.ownerA.client.entities.get("broadcast", b.id)).toMatchObject({ status: "draft", url: "https://example.com/menu" });
+      }));
+  });
+
   describe("cancel and consent", () => {
     it("cancels a queued broadcast and frees the quota", (ctx) =>
       skipIfNotImplemented(ctx, async () => {

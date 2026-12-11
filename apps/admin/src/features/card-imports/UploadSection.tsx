@@ -9,6 +9,7 @@ import { mainCounter, programLabel } from "../../shared/programs.ts";
 import type { CardImportLink, ProgramEntity } from "../../shared/types.ts";
 import { amountLimit, maxRows, parseCardImportCsv, resultCsv, sampleCsv, type ParsedRow, type RowError } from "./csv.ts";
 import { cardImportsMessages } from "./messages.ts";
+import { useCounterLabel } from "../../shared/counter-label.ts";
 
 const maxFileBytes = 1024 * 1024;
 const csvType = "text/csv;charset=utf-8";
@@ -37,6 +38,7 @@ function serverMark(error: unknown): ServerMark | undefined {
 /** Upload block: Program and counter, the file, the preview with row errors, sending and the result file. */
 export function UploadSection({ programs, onImported }: { programs: ProgramEntity[]; onImported: () => void }) {
   const t = useT(cardImportsMessages);
+  const counterLabel = useCounterLabel();
   const sdk = useSdk();
   const keys = useIdempotencyKeys();
   const { formatNumber } = useFormatters();
@@ -162,7 +164,7 @@ export function UploadSection({ programs, onImported }: { programs: ProgramEntit
                   <select {...control} className="ncf-input" value={counter} onChange={(event) => setCounter(event.target.value)}>
                     {counters.map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {counterLabel(c)}
                       </option>
                     ))}
                   </select>

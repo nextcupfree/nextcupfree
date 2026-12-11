@@ -768,8 +768,8 @@ describe("languages", () => {
 });
 
 describe("version", () => {
-  it("is 0.1.0 in the spec and the package constant", () => {
-    expect(spec.info.version).toBe("0.1.0");
+  it("is 0.1.1 in the spec and the package constant", () => {
+    expect(spec.info.version).toBe("0.1.1");
     expect(PROTOCOL_VERSION).toBe(spec.info.version);
   });
 });
@@ -831,5 +831,24 @@ describe("Wallet passes", () => {
     }
     const pass = operations.find((o) => o.op.operationId === "getApplePass");
     expect(Object.keys(pass?.op.responses ?? {})).toEqual(expect.arrayContaining(["200", "304", "401"]));
+  });
+});
+
+describe("behaviour added in 0.1.1", () => {
+  it("lets a broadcast patch remove the link and the image with null", () => {
+    const patch = componentValidator("BroadcastPatch");
+    expect(patch({ url: null }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ imageUrl: null }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ url: "https://example.com/menu", imageUrl: null }), JSON.stringify(patch.errors)).toBe(true);
+    expect(String(spec.components.schemas["BroadcastPatch"]?.["description"])).toMatch(/`url: null`.*`imageUrl: null`/s);
+    expect(protocolDoc).toMatch(/`url: null` и `imageUrl: null`/);
+  });
+
+  it("keeps null out of a new broadcast", () => {
+    const create = componentValidator("BroadcastInput");
+    const base = { title: "Новое меню", body: "Заходите попробовать", segmentId: "seg_1" };
+    expect(create(base), JSON.stringify(create.errors)).toBe(true);
+    expect(create({ ...base, url: null })).toBe(false);
+    expect(create({ ...base, imageUrl: null })).toBe(false);
   });
 });

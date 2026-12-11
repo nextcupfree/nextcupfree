@@ -142,7 +142,9 @@ describe("CardImportsPage upload", () => {
     const two = docsProgram({ counters: { stamps: {}, points: { carryOver: true } } as never });
     const s = server({ "GET /entities/program": () => ({ body: { items: [two] } }) });
     await open(s);
-    await userEvent.selectOptions(screen.getByLabelText("Counter"), "points");
+    const select = screen.getByLabelText("Counter") as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(["Stamps", "Points"]);
+    await userEvent.selectOptions(select, "points");
     await upload("Карта 1;500\n");
     await userEvent.click(await screen.findByRole("button", { name: "Import 1 card" }));
     await screen.findByText(/Links are shown only now/);

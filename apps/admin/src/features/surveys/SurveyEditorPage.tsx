@@ -38,6 +38,7 @@ import {
   type SurveyForm,
 } from "./survey-form.ts";
 import { SurveyStatusBadge } from "./SurveyStatusBadge.tsx";
+import { useCounterLabel } from "../../shared/counter-label.ts";
 import "./surveys.css";
 
 type Loaded = { surveyId: string | undefined; survey: Survey | undefined; programs: ProgramEntity[] };
@@ -69,6 +70,7 @@ type Refusal = { target: FieldTarget; reason: string | undefined; code: string |
 
 function SurveyEditor({ survey, programs }: { survey: Survey | undefined; programs: ProgramEntity[] }) {
   const t = useT(surveysMessages);
+  const counterLabel = useCounterLabel();
   const sdk = useSdk();
   const navigate = useNavigate();
   const navigationState = useLocation().state as EditorNavigationState;
@@ -280,7 +282,7 @@ function SurveyEditor({ survey, programs }: { survey: Survey | undefined; progra
                       <select {...control} className="ncf-input" disabled={!draft} value={form.counter} onChange={(e) => edit({ counter: e.target.value })}>
                         {counters.map((c) => (
                           <option key={c} value={c}>
-                            {c}
+                            {counterLabel(c)}
                           </option>
                         ))}
                       </select>

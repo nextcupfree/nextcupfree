@@ -2,7 +2,7 @@
 
 # Протокол v0.1 — черновик
 
-> **Статус: v0.1 (`0.1.0`), контракт закреплён.** Транспорт: REST + SSE. Весь протокол формально описан в [`packages/protocol/openapi/openapi.yaml`](../packages/protocol/openapi/openapi.yaml), документы вне HTTP — в [`packages/protocol/schemas`](../packages/protocol/schemas). Сервер реализует весь контракт. Этот документ задаёт смысл протокола.
+> **Статус: v0.1 (`0.1.1`), контракт закреплён.** Транспорт: REST + SSE. Весь протокол формально описан в [`packages/protocol/openapi/openapi.yaml`](../packages/protocol/openapi/openapi.yaml), документы вне HTTP — в [`packages/protocol/schemas`](../packages/protocol/schemas). Сервер реализует весь контракт. Этот документ задаёт смысл протокола.
 
 ## Общее
 
@@ -33,7 +33,7 @@
 
 `GET /meta` → 
 ```json
-{ "protocol": "0.1.0", "supports": ">=0.1.0 <0.2.0", "vapidPublicKey": "B...", "limits": { "queryMaxRows": 10000 } }
+{ "protocol": "0.1.1", "supports": ">=0.1.0 <0.2.0", "vapidPublicKey": "B...", "limits": { "queryMaxRows": 10000 } }
 ```
 
 `vapidPublicKey` есть, только когда на сервере настроены уведомления. `planOffers` — что владелец может оплатить онлайн (см. «Оплата тарифа»); нет поля или пустой список — онлайн-оплата выключена. `socialProviders` — включённые на сервере провайдеры входа (`telegram`, `yandex`, `vk`, `google`, `apple`), см. «Вход через провайдеров»; нет поля или пустой список — вход через провайдеров выключен. `walletProviders` — включённые кошельки (`apple`, `google`), см. «Карты в Wallet»; нет поля или пустой список — карты в Wallet выключены.
@@ -196,7 +196,7 @@ DELETE /entity-schemas/{kind}
 
 **Сегмент** — сохранённое правило отбора клиентов: `query` с `dataset: "customers"` и фильтрами `filters` по полям списка клиентов (`id`, `marker`, `pushReady`, `marketingConsent`, `lastSeenAt`, `createdAt`, `attrs.<область>.<путь>`). Другой набор данных или поле — `VALIDATION_FAILED`. Относительное время (`-30d`) считается от момента отправки рассылки. Остальные части запроса сегмент не использует. Сегмент без фильтров — все клиенты бизнеса. Сегмент, на который ссылается хоть одна рассылка, удалить нельзя (`VALIDATION_FAILED`).
 
-**Рассылка** создаётся черновиком (`draft`). Черновик можно менять и удалять, `scheduledAt: null` снимает отложенную отправку. `PATCH {"status":"cancelled"}` без других полей отменяет черновик или рассылку в очереди.
+**Рассылка** создаётся черновиком (`draft`). Черновик можно менять и удалять, `scheduledAt: null` снимает отложенную отправку, а `url: null` и `imageUrl: null` убирают ссылку и картинку. `PATCH {"status":"cancelled"}` без других полей отменяет черновик или рассылку в очереди.
 
 `broadcast.send` проверяет по порядку:
 

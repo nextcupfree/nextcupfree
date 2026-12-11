@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: nextcupfree protocol
-  version: 0.1.0
+  version: 0.1.1
   description: |
     Contract between nextcupfree frontends and any server. Semantics: docs/protocol.md.
 
@@ -6130,7 +6130,8 @@ components:
       description: |
         Only for broadcasts in `draft`. `{ "status": "cancelled" }` alone
         cancels a `draft` or `queued` broadcast; combined with other fields it
-        is `VALIDATION_FAILED`. `scheduledAt: null` removes the schedule.
+        is `VALIDATION_FAILED`. `scheduledAt: null` removes the schedule;
+        `url: null` and `imageUrl: null` remove the link and the image.
       properties:
         title:
           type: string
@@ -6143,9 +6144,13 @@ components:
         imageUrl:
           type: string
           format: uri
+          nullable: true
+          description: "`null` removes the image."
         url:
           type: string
           format: uri
+          nullable: true
+          description: "`null` removes the link."
         segmentId:
           $ref: "#/components/schemas/Id"
         surveyId:
