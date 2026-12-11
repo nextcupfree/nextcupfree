@@ -71,8 +71,8 @@
 | `business` | `name`, `plan: { id?, features: string[], quotas: {…} }` (действующий тариф, см. «Тариф и пробный период»), `trial: { status, endsAt? }` (пробный период), `paidPeriod: { status, endsAt? }` (оплаченный период, см. «Оплата тарифа»), `logoImageId?` (логотип, см. «Картинки и брендинг») |
 | `location` | `name`, `address`, `timezone?` (часовой пояс IANA, например `Europe/Moscow`, для тихих часов; сервер проверяет имя), `coordinates?: { lat, lng }` (где точка, для карт в Wallet; см. «Карты в Wallet») |
 | `register` | `locationId`, `name`, `code` (Register code, выдаёт сервер) |
-| `staff` | `role: owner\|cashier`, `locationIds?`, `displayName`, `email?`, `locale?` (язык сотрудника; `email` и `locale` видят только сам сотрудник и Owner, см. «Языки») |
-| `program` | `mechanic`, `counters`, `rewards`, `reminders?`, `referral?`, `tiers?`, `happyHours?`, `birthday?`, `locationIds?`, `assetPack`, `active` |
+| `staff` | `role: owner\|cashier`, `locationIds?` (точки кассира, см. «Точки программы и кассира»), `displayName`, `email?`, `locale?` (язык сотрудника; `email` и `locale` видят только сам сотрудник и Owner, см. «Языки») |
+| `program` | `mechanic`, `counters`, `rewards`, `reminders?`, `referral?`, `tiers?`, `happyHours?`, `birthday?`, `locationIds?` (точки программы, см. «Точки программы и кассира»), `assetPack`, `active` |
 | `customer` | `marker`, `pushReady`, `balances: { [programId]: { [counter]: number } }`, `balanceExpiresAt?: { [programId]: { [counter]: время } }` (когда сгорит баланс, см. «Баллы, чеки и сгорание»), `tiers?: { [programId]: { level, value, next? } }` (уровень, см. «Уровни»), `birthdayBonus?: { [programId]: статус }` (подарок ко дню рождения, без самой даты, см. «День рождения»), `lastSeenAt` |
 | `segment` | `query` (язык отчётов, набор данных `customers`) |
 | `broadcast` | `title`, `body`, `imageUrl?`, `url?`, `segmentId`, `surveyId?` (приглашение пройти опрос), `scheduledAt?`, `status` |
@@ -152,6 +152,16 @@ DELETE /entities/{kind}/{id}
 
 Счётчики, операции, подтверждения и тариф через CRUD **не меняются**, только командами ядра.
 
+### Точки программы и кассира
+
+`locationIds` у программы и у кассира задаёт, в каких точках они действуют:
+
+- поля нет — все точки бизнеса, в том числе добавленные позже;
+- список — только эти точки бизнеса (чужая точка — `NOT_FOUND`);
+- пустой список `[]` — `VALIDATION_FAILED` (`details.field: "locationIds"`), и при создании, и в `PATCH`.
+
+В `PATCH` поле без значения ничего не меняет, а `"locationIds": null` возвращает программу или кассира ко всем точкам: после этого поля в ответе нет.
+
 ### Схемы attrs
 
 ```
@@ -173,7 +183,7 @@ DELETE /entity-schemas/{kind}
 | `redemption.resend` `{redemptionId}` | гость, Cashier | повторно отправляет уведомление с новым `confirmToken` (старый перестаёт действовать), срок не продлевает |
 | `redemption.cancel` `{redemptionId}` | Cashier, Owner | отменяет ожидающее списание: статус `cancelled`, касса и гость получают `redemption.expired` |
 | `operation.adjust` `{customerId, programId, counter, amount, reason}` | Owner | ручная корректировка. Создаёт Operation `adjustment`. Лимиты и `carryOver` не действуют, баланс не может стать отрицательным (`INSUFFICIENT_BALANCE`) |
-| `staff.invite` `{role, locationIds?}` | Owner | возвращает одноразовую ссылку-приглашение на 7 дней |
+| `staff.invite` `{role, locationIds?}` | Owner | возвращает одноразовую ссылку-приглашение на 7 дней (`locationIds` — как в «Точки программы и кассира») |
 | `broadcast.send` `{broadcastId}` | Owner | проверяет функцию тарифа, квоты, тихие часы и согласия, ставит рассылку в очередь (см. «Рассылки») |
 | `cardImport.create` `{programId, counter, rows}` | Owner | создаёт переносы карт с личными ссылками, на любом тарифе (см. «Перенос карт») |
 | `cardImport.link` `{cardImportId}` | Owner | выдаёт переносу новую ссылку на 90 дней, прежняя перестаёт работать (см. «Перенос карт») |

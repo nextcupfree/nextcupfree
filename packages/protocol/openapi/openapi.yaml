@@ -4247,6 +4247,7 @@ components:
               type: boolean
             locationIds:
               type: array
+              description: Locations the Program applies at; absent means all.
               items:
                 $ref: "#/components/schemas/Id"
             attrs:
@@ -4577,6 +4578,7 @@ components:
           enum: [owner, cashier]
         locationIds:
           type: array
+          minItems: 1
           items:
             $ref: "#/components/schemas/Id"
     TestStaffSession:
@@ -5839,6 +5841,8 @@ components:
               default: true
             locationIds:
               type: array
+              minItems: 1
+              description: Locations the Program applies at; absent means all. An empty list is refused (`VALIDATION_FAILED`).
               items:
                 $ref: "#/components/schemas/Id"
             attrs:
@@ -5983,6 +5987,9 @@ components:
           $ref: "#/components/schemas/StaffRole"
         locationIds:
           type: array
+          nullable: true
+          minItems: 1
+          description: "Replaces the Cashier's Locations; `null` = all Locations, including ones added later. An empty list is refused (`VALIDATION_FAILED`)."
           items:
             $ref: "#/components/schemas/Id"
         displayName:
@@ -6094,6 +6101,9 @@ components:
           type: boolean
         locationIds:
           type: array
+          nullable: true
+          minItems: 1
+          description: "Replaces the Program's Locations; `null` = all Locations, including ones added later. An empty list is refused (`VALIDATION_FAILED`)."
           items:
             $ref: "#/components/schemas/Id"
     SegmentPatch:
@@ -6657,6 +6667,8 @@ components:
           $ref: "#/components/schemas/StaffRole"
         locationIds:
           type: array
+          minItems: 1
+          description: Locations the Cashier will work in; absent means all. An empty list is refused (`VALIDATION_FAILED`).
           items:
             $ref: "#/components/schemas/Id"
     StaffInvite:
