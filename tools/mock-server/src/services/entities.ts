@@ -4,6 +4,7 @@ import { isSegmentField } from "../models/broadcast.ts";
 import { isTimeZone } from "../models/zoned-time.ts";
 import { brandingFeature, effectivePlan, hasFeature, quotaOf } from "../models/plan.ts";
 import { storedHappyHours } from "../models/happy-hours.ts";
+import { locationScopeChange } from "../models/location-scope.ts";
 import { validateProgramConfig } from "../models/program.ts";
 import { type Coordinates, coordinatesInRange } from "../models/wallet.ts";
 import { Failure, featureNotInPlan, forbidden, invalid, notFound, quotaExceeded } from "../platform/errors.ts";
@@ -67,7 +68,20 @@ function locationOf(app: App, businessId: string, id: unknown, field: string): s
 
 function locationIdsOf(app: App, businessId: string, ids: unknown, field: string): string[] | undefined {
   if (ids === undefined) return undefined;
+  if (Array.isArray(ids) && ids.length === 0) throw invalid(field, `${field} must name at least one Location; omit it for all Locations`);
   return (ids as string[]).map((id, i) => locationOf(app, businessId, id, `${field}.${i}`));
+}
+
+/** Applies a PATCH `locationIds` to a Program or Staff record: absent keeps, `null` = all Locations, a list replaces. */
+function patchLocationIds(app: App, businessId: string, rec: { locationIds?: string[] }, patch: Record<string, unknown>, kind: string): void {
+  const change = locationScopeChange(patch);
+  log.debug("locations patch", { kind, result: change.kind });
+  if (change.kind === "keep") return;
+  if (change.kind === "all") {
+    delete rec.locationIds;
+    return;
+  }
+  rec.locationIds = change.ids.map((id, i) => locationOf(app, businessId, id, `locationIds.${i}`));
 }
 
 function registerHasHistory(app: App, registerId: string): boolean {
@@ -308,7 +322,7 @@ const kinds: Record<string, Kind> = {
         throw forbidden("only the staff member changes their own locale");
       }
       if (s.id === c.staff.id && patch["role"] !== undefined && patch["role"] !== s.role) throw invalid("role", "the Owner cannot change their own role");
-      if (patch["locationIds"] !== undefined) s.locationIds = locationIdsOf(app, c.business.id, patch["locationIds"], "locationIds") ?? [];
+      patchLocationIds(app, c.business.id, s, patch, "staff");
       set(s, patch, ["role", "displayName", "locale"]);
     },
     remove: (app, c, rec) => {
@@ -367,7 +381,7 @@ const kinds: Record<string, Kind> = {
       const birthday = "birthday" in patch ? ((patch["birthday"] as S["BirthdayConfig"] | null) ?? undefined) : p.birthday;
       validateProgramConfig({ counters, rewards, ...(reminders === undefined ? {} : { reminders }), referral, tiers, happyHours, birthday });
       if (patch["active"] === true && !p.active) quota(app, c.business, "programs.max", app.store.activePrograms(c.business.id).length);
-      if (patch["locationIds"] !== undefined) p.locationIds = locationIdsOf(app, c.business.id, patch["locationIds"], "locationIds") ?? [];
+      patchLocationIds(app, c.business.id, p, patch, "program");
       p.counters = structuredClone(counters);
       p.rewards = structuredClone(rewards);
       if (reminders !== undefined) p.reminders = structuredClone(reminders);
