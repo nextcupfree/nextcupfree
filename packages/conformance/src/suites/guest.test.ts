@@ -14,6 +14,8 @@ describe("guest", () => {
     const card = (await guest.client.guest.cards()).cards.find((c) => c.programs.some((p) => p.id === programId));
     return card?.customer.balances[programId]?.["stamps"];
   };
+  const scansOf = async (registerId: string, cid: string) =>
+    (await w.cashierA.client.registers.scans(registerId)).items.filter((s) => s.customer.id === cid).length;
 
   it("lists one card per business", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
@@ -33,7 +35,10 @@ describe("guest", () => {
       const customer = await w.cashierA.client.registers.lookup(registerId, { guestCode: code });
       expect(customer.id).toBeTruthy();
       expect((await w.guest.client.guest.cards()).cards.map((c) => c.business.id)).toContain(w.a.businessId);
+      expect(await scansOf(registerId, customer.id)).toBe(1);
+      // Every lookup is a visit: a known Customer gets a new scan in the feed too.
       expect((await w.cashierA.client.registers.lookup(registerId, { guestCode: code })).id).toBe(customer.id);
+      expect(await scansOf(registerId, customer.id)).toBe(2);
 
       expect(await refusal(ctx, () => w.ownerB.client.registers.lookup(registerId, { guestCode: code }))).toMatchObject({ code: "NOT_FOUND" });
       await advance(5 * 60 + 1);
@@ -48,12 +53,14 @@ describe("guest", () => {
       const code = await passCodeOf(await addWalletPass(w.guest, cid, w.a.programId, provider));
       expect(code).toHaveLength(26);
       const reg = loc(w.a, 0);
+      const before = await scansOf(reg.registerId, cid);
       const found = await w.cashierA.client.registers.lookup(reg.registerId, { guestCode: code });
       expect(found.id).toBe(cid);
+      expect(await scansOf(reg.registerId, cid)).toBe(before + 1);
       // A typed code may differ in case and carry spaces around it.
       const otherCase = code === code.toUpperCase() ? code.toLowerCase() : code.toUpperCase();
       expect((await w.cashierA.client.registers.lookup(reg.registerId, { guestCode: ` ${otherCase} ` })).id).toBe(cid);
-      expect((await w.cashierA.client.registers.scans(reg.registerId)).items.some((s) => s.customer.id === cid)).toBe(true);
+      expect(await scansOf(reg.registerId, cid)).toBe(before + 2);
 
       await scanIn(w.b, w.guest);
       expect(await refusal(ctx, () => w.ownerB.client.registers.lookup(loc(w.b, 0).registerId, { guestCode: code }))).toMatchObject({ code: "NOT_FOUND" });
