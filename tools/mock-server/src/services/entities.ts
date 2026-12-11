@@ -486,8 +486,9 @@ const kinds: Record<string, Kind> = {
       }
       if (patch["surveyId"] !== null) surveyOf(app, c.business.id, patch["surveyId"]);
       set(b, patch, ["title", "body", "imageUrl", "url", "segmentId", "scheduledAt", "surveyId"]);
-      if (patch["scheduledAt"] === null) delete b.scheduledAt;
-      if (patch["surveyId"] === null) delete b.surveyId;
+      const cleared = (["imageUrl", "url", "scheduledAt", "surveyId"] as const).filter((k) => patch[k] === null);
+      for (const k of cleared) delete b[k];
+      log.debug("broadcast updated", { id: b.id, fields: Object.keys(patch), cleared });
     },
     remove: (app, _c, rec) => {
       const b = app.store.broadcasts.get(rec.id);

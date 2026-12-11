@@ -3727,15 +3727,22 @@ export interface components {
         /**
          * @description Only for broadcasts in `draft`. `{ "status": "cancelled" }` alone
          *     cancels a `draft` or `queued` broadcast; combined with other fields it
-         *     is `VALIDATION_FAILED`. `scheduledAt: null` removes the schedule.
+         *     is `VALIDATION_FAILED`. `scheduledAt: null` removes the schedule;
+         *     `url: null` and `imageUrl: null` remove the link and the image.
          */
         BroadcastPatch: {
             title?: string;
             body?: string;
-            /** Format: uri */
-            imageUrl?: string;
-            /** Format: uri */
-            url?: string;
+            /**
+             * Format: uri
+             * @description `null` removes the image.
+             */
+            imageUrl?: string | null;
+            /**
+             * Format: uri
+             * @description `null` removes the link.
+             */
+            url?: string | null;
             segmentId?: components["schemas"]["Id"];
             /** @description `null` removes the survey. */
             surveyId?: string | null;
