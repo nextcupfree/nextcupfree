@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { advance, loc, refusal, scanIn, skipIfNotImplemented, world, type World } from "../support.ts";
+import { advance, exampleProgram, loc, refusal, scanIn, skipIfNotImplemented, world, type World } from "../support.ts";
 
 type Item = { id: string; [k: string]: unknown };
 
@@ -166,6 +166,52 @@ describe("entities", () => {
       await w.ownerA.client.entities.delete("staff", cashierId);
       expect(await refusal(ctx, () => w.ownerA.client.entities.get("staff", cashierId))).toMatchObject({ code: "NOT_FOUND" });
       expect(((await w.ownerA.client.entities.list("staff")).items as Item[]).map((s) => s.id)).toEqual([ownerId]);
+    }));
+
+  it("returns a Cashier and a Program to all Locations with null and refuses empty lists", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const cashierId = (await w.cashierA.client.auth.session()).staff.id;
+      const elsewhere = loc(w.a, 1);
+      const before = await refusal(ctx, () => w.cashierA.client.entities.get("register", elsewhere.registerId));
+      expect(["FORBIDDEN", "NOT_FOUND"]).toContain(before.code);
+      expect(await refusal(ctx, () => w.ownerA.client.entities.update("staff", cashierId, { locationIds: [] }))).toMatchObject({
+        code: "VALIDATION_FAILED",
+        details: { field: "locationIds" },
+      });
+      expect(await w.ownerA.client.entities.update("staff", cashierId, { displayName: "Касса" })).toMatchObject({ locationIds: [loc(w.a, 0).locationId] });
+      const all = (await w.ownerA.client.entities.update("staff", cashierId, { locationIds: null })) as Item;
+      expect(all["locationIds"]).toBeUndefined();
+      expect((await w.cashierA.client.auth.session()).staff.locationIds).toBeUndefined();
+      await expect(w.cashierA.client.entities.get("register", elsewhere.registerId)).resolves.toMatchObject({ id: elsewhere.registerId });
+
+      expect(await refusal(ctx, () => w.ownerA.client.entities.create("program", { ...exampleProgram(), active: false, locationIds: [] } as never))).toMatchObject({
+        code: "VALIDATION_FAILED",
+        details: { field: "locationIds" },
+      });
+      const programId = w.a.programId;
+      await w.ownerA.client.entities.update("program", programId, { locationIds: [elsewhere.locationId] });
+      const scanHere = async () => (await w.guest.client.guest.scan({ registerCode: loc(w.a, 0).registerCode })).programs.map((p) => p.id);
+      expect(await scanHere()).not.toContain(programId);
+      expect(await refusal(ctx, () => w.ownerA.client.entities.update("program", programId, { locationIds: [] }))).toMatchObject({
+        code: "VALIDATION_FAILED",
+        details: { field: "locationIds" },
+      });
+      expect(await w.ownerA.client.entities.get("program", programId)).toMatchObject({ locationIds: [elsewhere.locationId] });
+      const everywhere = (await w.ownerA.client.entities.update("program", programId, { locationIds: null })) as Item;
+      expect(everywhere["locationIds"]).toBeUndefined();
+      expect(await scanHere()).toContain(programId);
+    }));
+
+  it("applies a Program back on all Locations at a Location created afterwards", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      w = await world(exampleProgram(), { planA: { quotas: { "locations.max": 5, "registers.max": 5 } } });
+      const programId = w.a.programId;
+      await w.ownerA.client.entities.update("program", programId, { locationIds: [loc(w.a, 0).locationId] });
+      await w.ownerA.client.entities.update("program", programId, { locationIds: null });
+      const later = (await w.ownerA.client.entities.create("location", { name: "Новая точка" })) as Item;
+      const register = (await w.ownerA.client.entities.create("register", { locationId: later["id"] as string, name: "Касса новой точки" })) as Item;
+      const { programs } = await w.guest.client.guest.scan({ registerCode: register["code"] as string });
+      expect(programs.map((p) => p.id)).toContain(programId);
     }));
 
   it("updates the business, locations and registers", (ctx) =>

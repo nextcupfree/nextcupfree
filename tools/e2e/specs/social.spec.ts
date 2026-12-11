@@ -5,7 +5,7 @@ import { scan, stamps } from "../src/guest.ts";
 import { signInAtProvider } from "../src/social.ts";
 import { adminUrl } from "../src/urls.ts";
 
-test("a guest links Telegram on the card and restores the card with it on a new phone", async ({ mock, staff, guest, newGuest }) => {
+test("a guest links Telegram on the card and restores the card with it on a new phone", { tag: "@mock-only" }, async ({ mock, staff, guest, newGuest }) => {
   const { business, registerId, registerCode } = await mock.seedOwner(staff);
   await openRegister(staff, registerId);
   const { marker } = await scan(guest, registerCode);
@@ -32,7 +32,7 @@ test("a guest links Telegram on the card and restores the card with it on a new 
   await expect(phone.locator(".ncf-card-page__marker .ncf-guest-marker")).toHaveText(marker);
 });
 
-test("an Owner links Yandex ID, signs out and signs in with it", async ({ mock, staff }) => {
+test("an Owner links Yandex ID, signs out and signs in with it", { tag: "@mock-only" }, async ({ mock, staff }) => {
   await mock.seedOwner(staff);
   await staff.goto("/account");
   await staff.getByRole("group", { name: "Link an account" }).getByRole("button", { name: "Yandex ID" }).click();
@@ -49,7 +49,7 @@ test("an Owner links Yandex ID, signs out and signs in with it", async ({ mock, 
   await expect(staff.getByText("Account linked: Yandex ID")).toBeVisible();
 });
 
-test("a Business signs up through Yandex ID with the provider's email", async ({ staff }) => {
+test("a Business signs up through Yandex ID with the provider's email", { tag: "@mock-only" }, async ({ staff }) => {
   await staff.goto("/sign-up");
   await staff.getByLabel("Business name").fill("Yandex Coffee");
   await staff.getByRole("group", { name: "Sign up with" }).getByRole("button", { name: "Yandex ID" }).click();
@@ -57,7 +57,7 @@ test("a Business signs up through Yandex ID with the provider's email", async ({
   await staff.waitForURL("**/setup");
 });
 
-test("a Business signs up through Telegram and confirms the typed email", async ({ mock, staff }) => {
+test("a Business signs up through Telegram and confirms the typed email", { tag: "@mock-only" }, async ({ mock, staff }) => {
   const email = testEmail("tg-owner");
   await staff.goto("/sign-up");
   await staff.getByLabel("Business name").fill("Telegram Coffee");
@@ -72,7 +72,7 @@ test("a Business signs up through Telegram and confirms the typed email", async 
   await expect(staff.getByText("Account linked: Telegram")).toBeVisible();
 });
 
-test("a Business signs up through Apple, back through the server's form return", async ({ staff }) => {
+test("a Business signs up through Apple, back through the server's form return", { tag: "@mock-only" }, async ({ staff }) => {
   await staff.goto("/sign-up");
   await staff.getByLabel("Business name").fill("Apple Coffee");
   await staff.getByRole("group", { name: "Sign up with" }).getByRole("button", { name: "Apple" }).click();
@@ -82,7 +82,7 @@ test("a Business signs up through Apple, back through the server's form return",
   await expect(staff.getByText("Account linked: Apple")).toBeVisible();
 });
 
-test("a guest links Google on the card and restores the card with it on a new phone", async ({ mock, staff, guest, newGuest }) => {
+test("a guest links Google on the card and restores the card with it on a new phone", { tag: "@mock-only" }, async ({ mock, staff, guest, newGuest }) => {
   const { business, registerId, registerCode } = await mock.seedOwner(staff);
   await openRegister(staff, registerId);
   const { marker } = await scan(guest, registerCode);
@@ -104,7 +104,7 @@ test("a guest links Google on the card and restores the card with it on a new ph
   await expect(stamps(phone, 3)).toBeVisible();
 });
 
-test("the admin orders providers by the interface language", async ({ staff, browser }) => {
+test("the admin orders providers by the interface language", { tag: "@mock-only" }, async ({ staff, browser }) => {
   const names = (page: typeof staff, group: string) => page.getByRole("group", { name: group }).locator(".ncf-social__name");
   await staff.goto("/sign-in");
   await expect(names(staff, "Sign in with")).toHaveText(["Google", "Apple", "Telegram", "Yandex ID", "VK ID"]);

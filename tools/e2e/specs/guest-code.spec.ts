@@ -1,5 +1,6 @@
-// Guest code lookup by manual entry, the fallback to the camera (roadmap "Admin app (MVP)").
+// Guest code lookup by camera and by manual entry, its fallback (roadmap "Admin app (MVP)").
 import { customerPanel, openRegister } from "../src/admin.ts";
+import { installCameraStub, showToCamera } from "../src/camera.ts";
 import { expect, test } from "../src/fixtures.ts";
 import { scan } from "../src/guest.ts";
 
@@ -26,6 +27,30 @@ test("an unknown Guest code is explained", async ({ mock, staff }) => {
   await openRegister(staff, registerId);
   await staff.getByRole("button", { name: "Guest code" }).click();
   const lookup = staff.getByRole("region", { name: "Find a customer by Guest code" });
+  await lookup.getByLabel("Or enter the code by hand").fill("no-such-code");
+  await lookup.getByRole("button", { name: "Find" }).click();
+  await expect(lookup.getByText("Code not found or expired — ask the guest to refresh it.")).toBeVisible();
+});
+
+test("staff opens a Customer by the Guest code shown to the camera", async ({ mock, staff, guest }) => {
+  await installCameraStub(staff.context());
+  await staff.context().grantPermissions(["camera"]);
+  const { registerId, registerCode } = await mock.seedOwner(staff);
+  await openRegister(staff, registerId);
+  const { marker } = await scan(guest, registerCode);
+
+  const codeResponse = guest.waitForResponse((response) => response.url().endsWith("/api/v1/guest/code") && response.ok());
+  await guest.getByRole("button", { name: "Show my code" }).click();
+  const { code } = (await (await codeResponse).json()) as { code: string };
+
+  await staff.getByRole("button", { name: "Guest code" }).click();
+  const lookup = staff.getByRole("region", { name: "Find a customer by Guest code" });
+  await expect(lookup.locator("video")).toBeVisible();
+  await showToCamera(staff, code);
+  await expect(customerPanel(staff, marker)).toBeVisible();
+
+  // The manual field still works after the camera: an unknown code is explained.
+  await staff.getByRole("button", { name: "Guest code" }).click();
   await lookup.getByLabel("Or enter the code by hand").fill("no-such-code");
   await lookup.getByRole("button", { name: "Find" }).click();
   await expect(lookup.getByText("Code not found or expired — ask the guest to refresh it.")).toBeVisible();

@@ -171,16 +171,17 @@ describe("ProgramEditorPage", () => {
     expect(body["locationIds"]).toEqual(["loc_1"]);
   });
 
-  it("goes back to all Locations by listing every current one", async () => {
+  it("goes back to all Locations with null and shows All after saving", async () => {
     const server = programServer({
       "GET /entities/program/prg_1": () => ({ body: docsProgram({ locationIds: ["loc_1"] }) }),
-      "PATCH /entities/program/prg_1": () => ({ body: docsProgram({ locationIds: ["loc_1", "loc_2"] }) }),
+      "PATCH /entities/program/prg_1": () => ({ body: docsProgram() }),
     });
     renderApp({ route: "/programs/prg_1", session: ownerSession(), server });
     await userEvent.click(await screen.findByRole("radio", { name: "All locations" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("Saved.");
-    expect(server.find("PATCH /entities/program/prg_1")[0]?.body).toMatchObject({ locationIds: ["loc_1", "loc_2"] });
+    expect((server.find("PATCH /entities/program/prg_1")[0]?.body as Record<string, unknown>)["locationIds"]).toBeNull();
+    expect((screen.getByRole("radio", { name: "All locations" }) as HTMLInputElement).checked).toBe(true);
   });
 
   it("turns a Program off after confirmation", async () => {

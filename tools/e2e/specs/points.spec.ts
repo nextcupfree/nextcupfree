@@ -83,7 +83,8 @@ test("a points Program: cashback from a bill, a points discount and the expiry",
   }).toPass({ timeout: 10_000 });
   await expect(guest.getByText(/^Expire on /)).toHaveCount(0);
 
-  // The expiry is in the Operation log.
+  // The expiry is in the Operation log. Ninety days later the Owner signs in again: Staff sessions do not last that long.
+  await mock.signInStaff(staff.context(), business.businessId, "owner");
   await staff.reload();
   await expect(log.getByRole("cell", { name: "Expiry", exact: true })).toHaveCount(1);
   await expect(log.getByRole("cell", { name: "-288", exact: true })).toHaveCount(1);

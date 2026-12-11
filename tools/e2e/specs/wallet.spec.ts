@@ -7,7 +7,7 @@ import { scan } from "../src/guest.ts";
 import { guestUrl } from "../src/urls.ts";
 import { readApplePass } from "../src/wallet.ts";
 
-test("a guest keeps the card in Wallet and the cashier finds them by its code", async ({ mock, staff, guest }) => {
+test("a guest keeps the card in Wallet and the cashier finds them by its code", { tag: "@mock-only" }, async ({ mock, staff, guest }) => {
   const { business, registerId, registerCode } = await mock.seedOwner(staff);
 
   // 1. The Owner sets the Location coordinates, copied from a map.

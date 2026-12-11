@@ -2673,6 +2673,7 @@ export interface components {
         Program: components["schemas"]["ProgramConfig"] & {
             id: components["schemas"]["Id"];
             active: boolean;
+            /** @description Locations the Program applies at; absent means all. */
             locationIds?: components["schemas"]["Id"][];
             /**
              * @description Attrs of the program; a guest receives only the `public`
@@ -3598,6 +3599,7 @@ export interface components {
         ProgramInput: components["schemas"]["ProgramConfig"] & {
             /** @default true */
             active?: boolean;
+            /** @description Locations the Program applies at; absent means all. An empty list is refused (`VALIDATION_FAILED`). */
             locationIds?: components["schemas"]["Id"][];
             attrs?: components["schemas"]["Attrs"];
         };
@@ -3672,7 +3674,8 @@ export interface components {
          */
         StaffPatch: {
             role?: components["schemas"]["StaffRole"];
-            locationIds?: components["schemas"]["Id"][];
+            /** @description Replaces the Cashier's Locations; `null` = all Locations, including ones added later. An empty list is refused (`VALIDATION_FAILED`). */
+            locationIds?: components["schemas"]["Id"][] | null;
             displayName?: string;
             locale?: components["schemas"]["Locale"];
         };
@@ -3712,7 +3715,8 @@ export interface components {
                 greeting?: boolean;
             } | null;
             active?: boolean;
-            locationIds?: components["schemas"]["Id"][];
+            /** @description Replaces the Program's Locations; `null` = all Locations, including ones added later. An empty list is refused (`VALIDATION_FAILED`). */
+            locationIds?: components["schemas"]["Id"][] | null;
         };
         SegmentPatch: {
             name?: string;
@@ -4016,6 +4020,7 @@ export interface components {
         };
         StaffInviteInput: {
             role: components["schemas"]["StaffRole"];
+            /** @description Locations the Cashier will work in; absent means all. An empty list is refused (`VALIDATION_FAILED`). */
             locationIds?: components["schemas"]["Id"][];
         };
         StaffInvite: {

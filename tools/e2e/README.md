@@ -1,6 +1,6 @@
 # @nextcupfree/e2e
 
-Playwright end-to-end tests of the guest app and the admin app against `tools/mock-server`: Scan → Accrual → Push-ready → Redemption → Redemption confirmation, plus staff and guest flows around it.
+Playwright end-to-end tests of the guest app and the admin app against `tools/mock-server` or a server in test mode: Scan → Accrual → Push-ready → Redemption → Redemption confirmation, plus staff and guest flows around it.
 
 ## Run
 
@@ -28,13 +28,38 @@ pnpm e2e --headed -g "Cashier"       # watch one test
 CI=1 pnpm e2e                        # CI settings: one retry, GitHub annotations
 ```
 
+## Against a server
+
+The same specs run against any server that implements the protocol, in its test mode (`/api/v1/_test/*`). Start the server yourself, then:
+
+```sh
+E2E_SERVER_URL=http://127.0.0.1:18080 pnpm e2e:server
+```
+
+With `E2E_SERVER_URL` set the mock is not started: both previews proxy `/api` to that address and the fixtures call its test support there. The server needs:
+
+- a test-mode build with a fresh database;
+- allowed origins `http://localhost:4173` and `http://localhost:4174`, guest app URL `http://localhost:4173`, admin app URL `http://localhost:4174`;
+- push endpoints on the host `push.invalid` accepted (the push stub subscribes there);
+- rate limits off: every request comes through a preview proxy from `127.0.0.1`;
+- session cookies without `Secure` (plain `http://localhost`);
+- the WebAuthn RP ID taken from the request origin (`localhost`).
+
+Specs tagged `@mock-only` open pages only the mock has (`/_dev/*`: the simulated Social providers, payment page and Wallet files) and are skipped against a server; every other spec runs on both targets.
+
 The browser is the full Chromium in the new headless mode (`channel: "chromium"`): the default headless shell reports notification permission as denied. Guests use the Pixel 7 profile, staff use a desktop profile, both in English (`en-US`).
 
 ## What is real and what is faked
 
-Everything goes through the real UI of both apps and the mock's protocol endpoints. One thing is faked: Chromium under Playwright has no push service, so `src/push-stub.ts` replaces `PushManager.subscribe()` and `getSubscription()` in the page with a fake `PushSubscription`. The permission check, the service worker, the Marketing consent checkbox and `POST /guest/push-subscriptions` stay real. The mock records notifications instead of sending them; a test "taps" a notification the way a person does by hand: it opens `/_dev/push` and follows the newest "Tap" link.
+Everything goes through the real UI of both apps and the mock's protocol endpoints. One thing is faked: Chromium under Playwright has no push service, so `src/push-stub.ts` replaces `PushManager.subscribe()` and `getSubscription()` in the page with a fake `PushSubscription`. The permission check, the service worker, the Marketing consent checkbox and `POST /guest/push-subscriptions` stay real. The mock (or the server in test mode) records notifications instead of sending them; a test "taps" one by opening the URL the service worker would open for it (`src/notifications.ts`, built from `/_test/notifications` with the click rules of `apps/client/src/sw/notifications.ts`).
 
-Test data comes from the mock's test support (`/_test/*`) through `@nextcupfree/sdk`: `src/fixtures.ts` resets the mock before every test, seeds Businesses and staff sessions, and reads the emails and notifications the mock recorded. Guests and staff always get separate browser contexts, because both apps run on `localhost` and would otherwise share cookies.
+Test data comes from the mock's test support (`/_test/*`) through `@nextcupfree/sdk`: `src/fixtures.ts` resets the target before every test, seeds Businesses and staff sessions, and reads the emails and notifications the mock recorded. Guests and staff always get separate browser contexts, because both apps run on `localhost` and would otherwise share cookies.
+
+Other fakes, each limited to what the browser under test cannot do:
+
+- **Passkeys** (`src/webauthn.ts`): Chromium's virtual authenticator over CDP; "a new phone" gets the credential copied into its own authenticator.
+- **Camera** (`src/camera.ts`): `getUserMedia` returns a canvas stream showing a QR code; `BarcodeDetector` is removed, so the app decodes it with jsQR.
+- **Install**: an iPhone user agent in Chromium for the Home Screen flow (the installed app is a fresh context with `navigator.standalone`), and a synthetic `beforeinstallprompt` for Android.
 
 ## Specs
 
@@ -45,7 +70,7 @@ Test data comes from the mock's test support (`/_test/*`) through `@nextcupfree/
 | `push-required.spec.ts` | "Redeem" stays disabled until the guest turns notifications on (ADR-0002) |
 | `redemption-resend-cancel.spec.ts` | "Send again", cancel by staff, expiry after 5 minutes |
 | `cashier-invite.spec.ts` | invite → Cashier sign-in → Cashier navigation and Accrual |
-| `guest-code.spec.ts` | Guest code entered by hand; unknown code |
+| `guest-code.spec.ts` | Guest code shown to the camera, entered by hand; unknown code |
 | `card-recovery.spec.ts` | link a recovery email, restore the card on a new device |
 | `broadcast.spec.ts` | the Owner (plan with `broadcasts`) writes and sends a broadcast to all customers at noon Moscow time; the guest taps it and lands on the card |
 | `reminders.spec.ts` | the Owner (plan with `reminders`) turns "Reward is waiting" on; a day later the guest with a full card gets the Reminder, taps it and lands on the card; Statistics counts it |
@@ -53,9 +78,26 @@ Test data comes from the mock's test support (`/_test/*`) through `@nextcupfree/
 | `guest-card-extras.spec.ts` | the Owner sets the promo banner and review link; the guest sees the banner, gets the review prompt after an Accrual, closes it and is not asked again |
 | `plan.spec.ts` | a free Owner sees Broadcasts locked, starts the 14-day Trial on the Plan page and sends a broadcast; 15 days later Broadcasts are locked again and the Plan page says the Trial ended, without the start button |
 | `card-imports.spec.ts` | the Owner uploads a CSV file with a wrong row (marked, sending off), then the good file, downloads the file with Claim links; the guest opens one and gets 4 Stamps; the list shows it claimed; the same link opens the same card again |
+| `passkeys.spec.ts` | the Owner adds a passkey, signs out and signs in with it; a guest saves the card with a passkey and restores it on a new phone |
+| `install.spec.ts` | iPhone: install steps instead of notifications, the manifest with the Install link, the installed app claims the cards and turns notifications on; Android: "Install the app" calls the install prompt; in-app browsers of messengers ask to open the page in a browser |
+| `privacy.spec.ts` | My cards across Businesses, latest visit first; unsubscribing from a Business disables "Redeem"; deleting the guest's data keeps the operations without them; the privacy policy page |
+| `program-settings.spec.ts` | welcome Stamps, carry-over, the pause between Accruals and the Asset pack set in the editor reach the guest card and the register; a Program restricted to one Location goes back to all Locations |
+| `points.spec.ts` | a points Program: cashback from a bill, a points discount, the expiry in the Operation log |
+| `tiers.spec.ts` | the Owner turns on tiers; a regular guest gets the Tier bonus with an Accrual |
+| `happy-hours.spec.ts` | an Accrual during happy hours gets the bonus |
+| `birthday.spec.ts` | the guest sets a birthday, gets a greeting and the gift with a purchase |
+| `referrals.spec.ts` | a guest invites a friend; both get their bonus after the friend's first purchase |
+| `partners.spec.ts` | a guest takes a card at a partner and gets the partner bonus with the first purchase |
+| `surveys.spec.ts` | the guest answers a survey and gets its reward; the Owner invites another guest by push |
+| `feedback.spec.ts` | a guest sends feedback after an Accrual; the Owner reads it |
+| `report-builder.spec.ts` | the Owner builds, saves, edits, deletes and exports a report |
+| `languages.spec.ts` | the guest app in German and Uzbek; the admin in Kazakh, with the sign-in email in Kazakh |
+| `social.spec.ts` `@mock-only` | Social sign-in for guests and Owners with the simulated providers |
+| `plan-payment.spec.ts` `@mock-only` | a paid month opens the paid plan; a declined payment changes nothing |
+| `wallet.spec.ts` `@mock-only` | the guest adds the card to Wallet; the cashier finds them by its code |
 | `branding.spec.ts` | with the `branding` plan feature the Owner uploads a logo, sets a brand color and a custom filled-stamp image; the guest card shows them, has no service mark and the business name as the tab title. A free business keeps the service mark, the built-in pack and a locked Branding section |
 
-Not covered here: the iOS install flow and Install link (ADR-0008) with its branded manifest, and real push delivery. Check them on real devices before a release.
+Not covered here: installing to the Home Screen in real Safari, Chrome's own install sheet, and real push delivery through a push service. Check them on real devices before a release.
 
 ## Fixtures
 

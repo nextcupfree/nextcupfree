@@ -137,6 +137,10 @@ describe("staff sign-in", () => {
   it("invites only to locations of the business", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       const foreign = loc(w.b, 0).locationId;
+      expect(await refusal(ctx, () => w.ownerA.client.commands.staffInvite({ role: "cashier", locationIds: [] }))).toMatchObject({
+        code: "VALIDATION_FAILED",
+        details: { field: "locationIds" },
+      });
       expect(await refusal(ctx, () => w.ownerA.client.commands.staffInvite({ role: "cashier", locationIds: [foreign] }))).toMatchObject({
         code: "NOT_FOUND",
         status: 404,

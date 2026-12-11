@@ -40,15 +40,20 @@ describe("happy hours chip", () => {
     });
 
   it("shows the current window by the time zone of the register's Location and updates each minute", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], shouldAdvanceTime: true });
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     // Wednesday 2027-03-17 16:59 in Moscow.
     vi.setSystemTime(new Date("2027-03-17T13:59:00Z"));
     renderApp({ route: "/registers/reg_1", session: cashierSession(), server: server("Europe/Moscow") });
     expect(await screen.findByText("Happy hours now +100%")).toBeTruthy();
-    await act(async () => {
-      vi.advanceTimersByTime(90_000);
-    });
-    await waitFor(() => expect(screen.queryByText("Happy hours now +100%")).toBeNull());
+    // The chip can show before React has run the effect that starts the minute tick: one early jump of
+    // the clock would miss it (flaky in CI). So yield to React, then move on one tick, until it is gone.
+    for (let tick = 0; tick < 10 && screen.queryByText("Happy hours now +100%"); tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+    }
+    expect(screen.queryByText("Happy hours now +100%")).toBeNull();
   });
 
   it("no chip outside the window of the Location's zone", async () => {
@@ -69,6 +74,26 @@ describe("RegisterPage", () => {
     expect(screen.getByText(/Ask the guest to scan/)).toBeTruthy();
     // Remembered by an effect that runs after the render the heading came from.
     await waitFor(() => expect(rememberedRegister()).toBe("reg_1"));
+  });
+
+  it("never shows the previous Register while the next one loads", async () => {
+    let release: () => void = () => undefined;
+    const pending = new Promise<void>((r) => {
+      release = r;
+    });
+    const server = registerServer({
+      "GET /entities/register/reg_2": async () => {
+        await pending;
+        return { body: register({ id: "reg_2", name: "Касса 2" }) };
+      },
+      "GET /registers/reg_2/scans": () => ({ body: { items: [] } }),
+    });
+    const { router } = renderApp({ route: "/registers/reg_1", session: cashierSession(), server });
+    expect(await screen.findByRole("heading", { name: "Касса 1" })).toBeTruthy();
+    await act(() => router.navigate("/registers/reg_2"));
+    expect(screen.queryByRole("heading", { name: "Касса 1" })).toBeNull();
+    release();
+    expect(await screen.findByRole("heading", { name: "Касса 2" })).toBeTruthy();
   });
 
   it("lists scans with marker, push state and balance", async () => {

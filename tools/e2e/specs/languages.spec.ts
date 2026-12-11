@@ -3,7 +3,7 @@
 import { expectCheckEmail } from "../src/admin.ts";
 import { expect, test, testEmail } from "../src/fixtures.ts";
 import { scan, stamps } from "../src/guest.ts";
-import { adminUrl, guestUrl } from "../src/urls.ts";
+import { adminUrl, guestUrl, onMock } from "../src/urls.ts";
 
 test("the guest switches to German, and an Uzbek browser opens the app in Uzbek", async ({ mock, guest, browser }) => {
   const business = await mock.seedBusiness();
@@ -52,7 +52,11 @@ test("the Owner switches to Kazakh; a new device opens the admin in Kazakh and t
   await expectCheckEmail(page);
   await page.goto(`/sign-in?token=${await mock.emailToken(email, "sign-in")}`);
   await expect(page.getByRole("link", { name: "Баптау" })).toBeVisible();
-  await page.goto("/_dev/emails");
-  await expect(page.getByRole("cell", { name: "Кіру сілтемесі" })).toBeVisible();
+  // The email's language is visible only on the mock's email page (`/_test/emails` has no subject);
+  // other servers check their email texts in their own tests.
+  if (onMock) {
+    await page.goto("/_dev/emails");
+    await expect(page.getByRole("cell", { name: "Кіру сілтемесі" })).toBeVisible();
+  }
   await device.close();
 });

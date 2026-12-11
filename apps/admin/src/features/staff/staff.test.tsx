@@ -94,6 +94,18 @@ describe("StaffPage", () => {
     expect(server.find("PATCH /entities/staff/stf_cashier")[0]?.body).toEqual({ displayName: "Борис К.", locationIds: ["loc_1", "loc_2"] });
   });
 
+  it("returns a Cashier to all Locations with null", async () => {
+    const server = staffServer({ "PATCH /entities/staff/stf_cashier": () => { const { locationIds: _all, ...everywhere } = cashier(); return { body: everywhere }; } });
+    await openStaff(server);
+    const card = screen.getByRole("region", { name: "Борис" });
+    await userEvent.click(within(card).getByRole("button", { name: "Edit" }));
+    await userEvent.click(within(card).getByRole("radio", { name: "All locations" }));
+    await userEvent.click(within(card).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.find("PATCH /entities/staff/stf_cashier")).toHaveLength(1));
+    expect(server.find("PATCH /entities/staff/stf_cashier")[0]?.body).toEqual({ displayName: "Борис", locationIds: null });
+    expect(await within(screen.getByRole("region", { name: "Борис" })).findByText(/All locations/)).toBeTruthy();
+  });
+
   it("removes a Cashier after confirmation", async () => {
     const server = staffServer({ "DELETE /entities/staff/stf_cashier": () => ({ status: 204 }) });
     await openStaff(server);

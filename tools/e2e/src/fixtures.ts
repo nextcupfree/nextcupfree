@@ -1,11 +1,12 @@
-// Test fixtures: a fresh mock state per test, the SDK for seeding and reading what the
-// mock recorded (emails, notifications), and separate browser contexts for guests and
-// staff (both apps run on `localhost`, so one context would share their cookies).
+// Test fixtures: a fresh server state per test, the SDK for seeding and reading what the
+// server recorded (emails, notifications) through `/_test/*`, and separate browser contexts
+// for guests and staff (both apps run on `localhost`, so one context would share their cookies).
+// The server is the mock or, with E2E_SERVER_URL, a testmode build of another server.
 import { type Browser, type BrowserContext, type Page, test as base, devices } from "@playwright/test";
 import type { Body, Ok } from "@nextcupfree/sdk";
 import { installPushStub } from "./push-stub.ts";
 import { type Sdk, sdkOver } from "./request-fetch.ts";
-import { adminUrl, guestUrl, mockUrl } from "./urls.ts";
+import { adminUrl, guestUrl, serverUrl } from "./urls.ts";
 
 export { expect } from "@playwright/test";
 
@@ -39,20 +40,32 @@ export type Mock = {
   signInStaff(context: BrowserContext, businessId: string, role: StaffRole, locationIds?: string[]): Promise<void>;
 };
 
+/** A guest's phone: Android (Pixel 7) by default; an iPhone, another browser or the installed app on request. */
+export type GuestOptions = {
+  device?: "Pixel 7" | "iPhone 15";
+  /** Replaces the device's user agent, e.g. an in-app browser of a messenger. */
+  userAgent?: string;
+  /** Runs as the app installed to the Home Screen (iOS `navigator.standalone`). */
+  standalone?: boolean;
+};
+
 type Fixtures = {
   mock: Mock;
-  /** Opens a new guest browser (Android phone) with notifications allowed and push stubbed. */
-  newGuest: () => Promise<Page>;
+  /** Opens a new guest browser (Android phone unless `options` say otherwise) with notifications allowed and push stubbed. */
+  newGuest: (options?: GuestOptions) => Promise<Page>;
   /** Opens a new staff browser (desktop). */
   newStaff: () => Promise<Page>;
   guest: Page;
   staff: Page;
 };
 
-async function guestContext(browser: Browser): Promise<BrowserContext> {
-  const { defaultBrowserType: _ignored, ...pixel } = devices["Pixel 7"];
-  const context = await browser.newContext({ ...pixel, locale: "en-US", baseURL: guestUrl });
+async function guestContext(browser: Browser, options: GuestOptions = {}): Promise<BrowserContext> {
+  const { defaultBrowserType: _ignored, ...profile } = devices[options.device ?? "Pixel 7"];
+  const context = await browser.newContext({ ...profile, ...(options.userAgent ? { userAgent: options.userAgent } : {}), locale: "en-US", baseURL: guestUrl });
   await context.grantPermissions(["notifications"], { origin: guestUrl });
+  if (options.standalone) {
+    await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true, configurable: true }));
+  }
   await installPushStub(context);
   return context;
 }
@@ -71,13 +84,13 @@ async function staffContext(browser: Browser): Promise<BrowserContext> {
 export const test = base.extend<Fixtures>({
   mock: [
     async ({ playwright }, use) => {
-      const request = await playwright.request.newContext({ baseURL: mockUrl });
-      const sdk = sdkOver(request, mockUrl);
+      const request = await playwright.request.newContext({ baseURL: serverUrl });
+      const sdk = sdkOver(request, serverUrl);
       await sdk.testSupport.reset();
       const seedBusiness: Mock["seedBusiness"] = (input = {}) => sdk.testSupport.createBusiness({ program: seededProgram, ...input });
       const signInStaff: Mock["signInStaff"] = async (context, businessId, role, locationIds) => {
         // Through the admin app's proxy, so the cookie is set for `localhost` in this context.
-        const staffSdk = sdkOver(context.request, adminUrl);
+        const staffSdk = sdkOver(context.request, adminUrl, "app");
         await staffSdk.testSupport.createStaffSession({ businessId, role, ...(locationIds ? { locationIds } : {}) });
       };
       await use({
@@ -98,7 +111,7 @@ export const test = base.extend<Fixtures>({
           const business = await seedBusiness(input);
           await signInStaff(page.context(), business.businessId, "owner");
           const register = business.locations[0];
-          if (!register) throw new Error("the mock seeded a Business without a Register");
+          if (!register) throw new Error("the server seeded a Business without a Register");
           return { business, registerId: register.registerId, registerCode: register.registerCode };
         },
       });
@@ -109,8 +122,8 @@ export const test = base.extend<Fixtures>({
 
   newGuest: async ({ browser }, use) => {
     const contexts: BrowserContext[] = [];
-    await use(async () => {
-      const context = await guestContext(browser);
+    await use(async (options) => {
+      const context = await guestContext(browser, options);
       contexts.push(context);
       return context.newPage();
     });

@@ -1,12 +1,27 @@
-// Loads data once per dependency change, with loading/error state and a retry.
+// Loads data once per dependency change, with loading/error state, a retry and an optional reset key.
 import { useCallback, useEffect, useState } from "react";
 import { errorCode } from "./errors.ts";
 
 export type LoadState<T> = { status: "loading" } | { status: "error"; error: unknown } | { status: "ready"; data: T };
 
-export function useLoad<T>(load: () => Promise<T>, label: string): { state: LoadState<T>; reload: () => void; setData: (update: (data: T) => T) => void } {
+/**
+ * `resetKey` names what is loaded (e.g. the route param): when it changes the state goes back to
+ * `loading`, so the previous item is never shown. `reload()` and a new `load` with the same key
+ * (filters) keep the current data until the new one arrives.
+ */
+export function useLoad<T>(
+  load: () => Promise<T>,
+  label: string,
+  resetKey?: string,
+): { state: LoadState<T>; reload: () => void; setData: (update: (data: T) => T) => void } {
   const [state, setState] = useState<LoadState<T>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [loadedKey, setLoadedKey] = useState(resetKey);
+  // Reset during render (not in an effect): the stale data must not reach even one frame.
+  if (loadedKey !== resetKey) {
+    setLoadedKey(resetKey);
+    setState({ status: "loading" });
+  }
 
   useEffect(() => {
     let active = true;
