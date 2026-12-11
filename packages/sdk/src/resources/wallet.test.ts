@@ -27,7 +27,7 @@ describe("guest Wallet passes", () => {
 
   it("types the Wallet providers in /meta and Location coordinates", () => {
     const providers: WalletProviderId[] = ["apple", "google"];
-    const meta: Meta = { protocol: "0.1.0-beta.1", supports: ">=0.1.0-beta.1", walletProviders: providers };
+    const meta: Meta = { protocol: "0.1.0", supports: ">=0.1.0", walletProviders: providers };
     const coordinates: Coordinates = { lat: 55.75, lng: 37.61 };
     const location: Location = { id: "loc_1", name: "Центр", coordinates, createdAt: "2026-12-11T10:00:00Z" };
     expect(meta.walletProviders).toHaveLength(2);

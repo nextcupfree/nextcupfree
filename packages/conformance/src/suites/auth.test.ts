@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Schemas } from "@nextcupfree/sdk";
 import {
-  Actor, admin, advance, freshEmail, lastEmail, loc, origin, refusal, skipIfNotImplemented, world, type World,
+  Actor, admin, advance, apiUrl, freshEmail, lastEmail, loc, origin, protocolError, refusal, skipIfNotImplemented, staff, world, type World,
 } from "../support.ts";
 import { SoftAuthenticator } from "../webauthn.ts";
 
@@ -305,5 +305,38 @@ describe("staff locale", () => {
       const session = await newbie.client.auth.verifyEmailLink({ token: (await lastEmail(email, "invite")).token });
       expect(session.staff).toMatchObject({ role: "cashier", displayName: "Dilnoza", locale: "uz" });
       expect((await staffOf(w.ownerA, session.staff.id)).locale).toBe("uz");
+    }));
+});
+
+describe("staff session lifetime", () => {
+  const day = 86400;
+
+  it("sets the session cookie for 30 days", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const w = await world();
+      const res = await fetch(`${apiUrl}/_test/staff-sessions`, {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ businessId: w.a.businessId, role: "owner" }),
+      });
+      expect(res.status).toBe(200);
+      const cookie = res.headers.getSetCookie().find((c) => c.startsWith("ncf_staff="));
+      expect(cookie).toMatch(/;\s*Max-Age=2592000(;|$)/i);
+    }));
+
+  it("ends a session 30 days after sign-in even when it is used every day", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const w = await world();
+      const owner = await staff("owner", w.a.businessId, "owner");
+      for (let i = 0; i < 29; i++) {
+        await advance(day);
+        expect((await owner.client.auth.session()).business.id).toBe(w.a.businessId);
+      }
+      await advance(day - 60);
+      expect((await owner.client.auth.session()).business.id).toBe(w.a.businessId);
+      await advance(60);
+      expect((await protocolError(() => owner.client.auth.session())).code).toBe("UNAUTHENTICATED");
+      const again = await staff("owner", w.a.businessId, "owner");
+      expect((await again.client.auth.session()).business.id).toBe(w.a.businessId);
     }));
 });

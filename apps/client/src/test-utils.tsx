@@ -29,7 +29,7 @@ export function sseResponse(events: { id: string; type: string; data: unknown }[
   return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
 }
 
-export const meta: Meta = { protocol: "0.1.0-beta.1", supports: ">=0.1.0-beta.1 <0.2.0", vapidPublicKey: "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" };
+export const meta: Meta = { protocol: "0.1.0", supports: ">=0.1.0 <0.2.0", vapidPublicKey: "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" };
 
 /**
  * Scripted server keyed by `"METHOD /path"` (path after `/api/v1`, no query).

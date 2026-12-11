@@ -5,12 +5,12 @@ import { fakeFetch, header, json, sse } from "./transport/test-helpers.ts";
 describe("createClient", () => {
   it("maps resources to protocol paths", async () => {
     const f = fakeFetch([
-      json(200, { protocol: "0.1.0-beta.1", supports: "x" }),
+      json(200, { protocol: "0.1.0", supports: "x" }),
       json(200, { items: [] }),
       sse(["id: 1\nevent: scan.created\ndata: {}\n\n"]),
     ]);
     const c = createClient({ baseUrl: "http://s/api/v1", fetch: f.fetch });
-    expect((await c.meta()).protocol).toBe("0.1.0-beta.1");
+    expect((await c.meta()).protocol).toBe("0.1.0");
     await c.registers.scans("reg_1", { since: "t" });
     for await (const ev of c.registers.events("reg_1")) {
       expect(ev.type).toBe("scan.created");

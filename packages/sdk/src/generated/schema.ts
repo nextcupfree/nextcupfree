@@ -2371,12 +2371,12 @@ export interface components {
         Meta: {
             /**
              * @description Protocol version implemented by the server (semver).
-             * @example 0.1.0-beta.1
+             * @example 0.1.0
              */
             protocol: string;
             /**
              * @description Semver range of frontend protocol versions the server accepts.
-             * @example >=0.1.0-beta.1 <0.2.0
+             * @example >=0.1.0 <0.2.0
              */
             supports: string;
             /** @description Web Push VAPID public key; present when Web Push is configured. */
@@ -2846,7 +2846,9 @@ export interface components {
         TestBusinessInput: {
             name?: string;
             /**
-             * @description Number of locations, each with one register.
+             * @description Number of locations, each with one register. Locations are named
+             *     `Location 1`, `Location 2`, …; registers `Register 1`, `Register 2`,
+             *     …, numbered across the business in creation order.
              * @default 1
              */
             locations?: number;
@@ -4084,6 +4086,7 @@ export interface components {
             subscription: {
                 /** Format: uri */
                 endpoint: string;
+                /** Format: double */
                 expirationTime?: number | null;
                 keys: {
                     p256dh: string;

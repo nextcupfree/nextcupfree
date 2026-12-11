@@ -2371,12 +2371,12 @@ export interface components {
         Meta: {
             /**
              * @description Protocol version implemented by the server (semver).
-             * @example 0.1.0-beta.1
+             * @example 0.1.0
              */
             protocol: string;
             /**
              * @description Semver range of frontend protocol versions the server accepts.
-             * @example >=0.1.0-beta.1 <0.2.0
+             * @example >=0.1.0 <0.2.0
              */
             supports: string;
             /** @description Web Push VAPID public key; present when Web Push is configured. */
@@ -2673,6 +2673,7 @@ export interface components {
         Program: components["schemas"]["ProgramConfig"] & {
             id: components["schemas"]["Id"];
             active: boolean;
+            /** @description Locations the Program applies at; absent means all. */
             locationIds?: components["schemas"]["Id"][];
             /**
              * @description Attrs of the program; a guest receives only the `public`
@@ -2845,7 +2846,9 @@ export interface components {
         TestBusinessInput: {
             name?: string;
             /**
-             * @description Number of locations, each with one register.
+             * @description Number of locations, each with one register. Locations are named
+             *     `Location 1`, `Location 2`, …; registers `Register 1`, `Register 2`,
+             *     …, numbered across the business in creation order.
              * @default 1
              */
             locations?: number;
@@ -3598,6 +3601,7 @@ export interface components {
         ProgramInput: components["schemas"]["ProgramConfig"] & {
             /** @default true */
             active?: boolean;
+            /** @description Locations the Program applies at; absent means all. An empty list is refused (`VALIDATION_FAILED`). */
             locationIds?: components["schemas"]["Id"][];
             attrs?: components["schemas"]["Attrs"];
         };
@@ -3672,7 +3676,8 @@ export interface components {
          */
         StaffPatch: {
             role?: components["schemas"]["StaffRole"];
-            locationIds?: components["schemas"]["Id"][];
+            /** @description Replaces the Cashier's Locations; `null` = all Locations, including ones added later. An empty list is refused (`VALIDATION_FAILED`). */
+            locationIds?: components["schemas"]["Id"][] | null;
             displayName?: string;
             locale?: components["schemas"]["Locale"];
         };
@@ -3712,7 +3717,8 @@ export interface components {
                 greeting?: boolean;
             } | null;
             active?: boolean;
-            locationIds?: components["schemas"]["Id"][];
+            /** @description Replaces the Program's Locations; `null` = all Locations, including ones added later. An empty list is refused (`VALIDATION_FAILED`). */
+            locationIds?: components["schemas"]["Id"][] | null;
         };
         SegmentPatch: {
             name?: string;
@@ -4016,6 +4022,7 @@ export interface components {
         };
         StaffInviteInput: {
             role: components["schemas"]["StaffRole"];
+            /** @description Locations the Cashier will work in; absent means all. An empty list is refused (`VALIDATION_FAILED`). */
             locationIds?: components["schemas"]["Id"][];
         };
         StaffInvite: {
@@ -4079,6 +4086,7 @@ export interface components {
             subscription: {
                 /** Format: uri */
                 endpoint: string;
+                /** Format: double */
                 expirationTime?: number | null;
                 keys: {
                     p256dh: string;
