@@ -4,7 +4,7 @@ import { expect, test } from "../src/fixtures.ts";
 
 const monthButton = /^Pay for a month — 990\s₽$/;
 
-test("a paid month opens the paid plan at once", async ({ mock, staff }) => {
+test("a paid month opens the paid plan at once", { tag: "@mock-only" }, async ({ mock, staff }) => {
   await mock.sdk.testSupport.setClock(0);
   await mock.seedOwner(staff);
 
@@ -27,7 +27,7 @@ test("a paid month opens the paid plan at once", async ({ mock, staff }) => {
   await expect(history.getByRole("cell", { name: "Paid", exact: true })).toBeVisible();
 });
 
-test("a declined payment changes nothing", async ({ mock, staff }) => {
+test("a declined payment changes nothing", { tag: "@mock-only" }, async ({ mock, staff }) => {
   await mock.sdk.testSupport.setClock(0);
   await mock.seedOwner(staff);
 

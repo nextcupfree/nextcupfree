@@ -1,11 +1,12 @@
-// Test fixtures: a fresh mock state per test, the SDK for seeding and reading what the
-// mock recorded (emails, notifications), and separate browser contexts for guests and
-// staff (both apps run on `localhost`, so one context would share their cookies).
+// Test fixtures: a fresh server state per test, the SDK for seeding and reading what the
+// server recorded (emails, notifications) through `/_test/*`, and separate browser contexts
+// for guests and staff (both apps run on `localhost`, so one context would share their cookies).
+// The server is the mock or, with E2E_SERVER_URL, a testmode build of another server.
 import { type Browser, type BrowserContext, type Page, test as base, devices } from "@playwright/test";
 import type { Body, Ok } from "@nextcupfree/sdk";
 import { installPushStub } from "./push-stub.ts";
 import { type Sdk, sdkOver } from "./request-fetch.ts";
-import { adminUrl, guestUrl, mockUrl } from "./urls.ts";
+import { adminUrl, guestUrl, serverUrl } from "./urls.ts";
 
 export { expect } from "@playwright/test";
 
@@ -71,8 +72,8 @@ async function staffContext(browser: Browser): Promise<BrowserContext> {
 export const test = base.extend<Fixtures>({
   mock: [
     async ({ playwright }, use) => {
-      const request = await playwright.request.newContext({ baseURL: mockUrl });
-      const sdk = sdkOver(request, mockUrl);
+      const request = await playwright.request.newContext({ baseURL: serverUrl });
+      const sdk = sdkOver(request, serverUrl);
       await sdk.testSupport.reset();
       const seedBusiness: Mock["seedBusiness"] = (input = {}) => sdk.testSupport.createBusiness({ program: seededProgram, ...input });
       const signInStaff: Mock["signInStaff"] = async (context, businessId, role, locationIds) => {
@@ -98,7 +99,7 @@ export const test = base.extend<Fixtures>({
           const business = await seedBusiness(input);
           await signInStaff(page.context(), business.businessId, "owner");
           const register = business.locations[0];
-          if (!register) throw new Error("the mock seeded a Business without a Register");
+          if (!register) throw new Error("the server seeded a Business without a Register");
           return { business, registerId: register.registerId, registerCode: register.registerCode };
         },
       });

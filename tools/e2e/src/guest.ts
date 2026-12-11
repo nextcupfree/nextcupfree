@@ -23,18 +23,4 @@ export async function turnOnNotifications(page: Page): Promise<void> {
   await expect(page.getByText("🔔 Notifications on")).toBeVisible();
 }
 
-/** Tap links of `/_dev/push` (proxied to the mock), newest first. */
-export async function tapLinks(page: Page): Promise<string[]> {
-  await page.goto("/_dev/push");
-  return page.getByRole("link", { name: "Tap" }).evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
-}
-
-/**
- * "Taps" the newest notification the way a person does in the manual check: the Tap link of `/_dev/push`.
- * `lands` is where the tap must lead (a Redemption by default).
- */
-export async function tapNewestNotification(page: Page, lands: RegExp = /\/redemptions\//): Promise<void> {
-  await page.goto("/_dev/push");
-  await page.getByRole("link", { name: "Tap" }).first().click();
-  await page.waitForURL(lands);
-}
+export { tapLinks, tapNewestNotification } from "./notifications.ts";
