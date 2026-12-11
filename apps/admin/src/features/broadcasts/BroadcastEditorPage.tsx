@@ -181,7 +181,9 @@ function BroadcastEditor({ broadcast, segments, surveys }: { broadcast: Broadcas
       const chosen = await chooseSegment();
       nextAll = chosen.all;
       const surveyPatch = form.surveyId ? survey : current.surveyId ? { surveyId: null } : {};
-      return sdk.entities.update("broadcast", current.id, { ...fields, ...surveyPatch, segmentId: chosen.id, ...schedule });
+      // An emptied link or image field removes what the saved draft had.
+      const removed = { ...(!form.url && current.url ? { url: null } : {}), ...(!form.imageUrl && current.imageUrl ? { imageUrl: null } : {}) };
+      return sdk.entities.update("broadcast", current.id, { ...fields, ...removed, ...surveyPatch, segmentId: chosen.id, ...schedule });
     });
     if (!updated) return;
     const next = updated as Broadcast;

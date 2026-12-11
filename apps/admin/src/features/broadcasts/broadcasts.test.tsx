@@ -193,6 +193,47 @@ describe("BroadcastEditorPage", () => {
     expect(s.find("PATCH /entities/broadcast/brc_1")[0]?.body).toEqual({ title: "Новое меню!", body: "Попробуйте какао", segmentId: "seg_1", scheduledAt: null });
   });
 
+  it("removes the link of a saved draft when the field is cleared", async () => {
+    const s = server({
+      "GET /entities/broadcast/brc_1": () => ({ body: broadcast({ url: "https://example.com/menu", imageUrl: "https://example.com/menu.png" }) }),
+      "PATCH /entities/broadcast/brc_1": () => ({ body: broadcast({ imageUrl: "https://example.com/menu.png" }) }),
+    });
+    await openDraft(s);
+    await userEvent.clear(screen.getByLabelText("Link"));
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    const body = s.find("PATCH /entities/broadcast/brc_1")[0]?.body as Record<string, unknown>;
+    expect(body).toMatchObject({ url: null, imageUrl: "https://example.com/menu.png" });
+    expect((screen.getByLabelText("Link") as HTMLInputElement).value).toBe("");
+  });
+
+  it("removes both the link and the image of a saved draft", async () => {
+    const s = server({
+      "GET /entities/broadcast/brc_1": () => ({ body: broadcast({ url: "https://example.com/menu", imageUrl: "https://example.com/menu.png" }) }),
+      "PATCH /entities/broadcast/brc_1": () => ({ body: broadcast() }),
+    });
+    await openDraft(s);
+    await userEvent.clear(screen.getByLabelText("Link"));
+    await userEvent.clear(screen.getByLabelText("Image link"));
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Saved.");
+    expect(s.find("PATCH /entities/broadcast/brc_1")[0]?.body).toMatchObject({ url: null, imageUrl: null });
+  });
+
+  it("sends no link of a draft that never had one", async () => {
+    const s = server({
+      "GET /entities/broadcast/brc_1": () => ({ body: broadcast() }),
+      "PATCH /entities/broadcast/brc_1": () => ({ body: broadcast({ title: "Осень" }) }),
+    });
+    await openDraft(s);
+    await type("Title", "Осень");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Saved.");
+    const body = s.find("PATCH /entities/broadcast/brc_1")[0]?.body as Record<string, unknown>;
+    expect(body).not.toHaveProperty("url");
+    expect(body).not.toHaveProperty("imageUrl");
+  });
+
   it("sends a draft with an idempotency key and shows it queued", async () => {
     const s = server({ "POST /commands/broadcast.send": () => ({ body: { broadcast: { ...draft, status: "queued", recipients: 5, delivered: 0 } } }) });
     await openDraft(s);
