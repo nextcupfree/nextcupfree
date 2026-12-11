@@ -3,6 +3,8 @@
 import { openCustomer, openRegister } from "../src/admin.ts";
 import { expect, test } from "../src/fixtures.ts";
 import { scan, stamps } from "../src/guest.ts";
+import { sdkOver } from "../src/request-fetch.ts";
+import { adminUrl } from "../src/urls.ts";
 
 test("the Owner's Program settings reach the guest card and the register", async ({ mock, staff, guest }) => {
   const { business, registerId, registerCode } = await mock.seedOwner(staff);
@@ -47,7 +49,7 @@ test("the Owner's Program settings reach the guest card and the register", async
 });
 
 test("a Program restricted to one Location goes back to all Locations", async ({ mock, staff, newGuest }) => {
-  const { business } = await mock.seedOwner(staff, { locations: 2 });
+  const { business } = await mock.seedOwner(staff, { locations: 2, plan: { quotas: { "locations.max": 5, "registers.max": 5 } } });
   const [here, there] = business.locations;
   await staff.goto(`/programs/${business.programId}`);
   const editor = staff.getByRole("form", { name: "Program" });
@@ -74,4 +76,12 @@ test("a Program restricted to one Location goes back to all Locations", async ({
   const third = await newGuest();
   await scan(third, here?.registerCode ?? "");
   await expect(stamps(third, 1)).toBeVisible();
+
+  // "All locations" covers a Location opened afterwards, without editing the Program again.
+  const owner = sdkOver(staff.context().request, adminUrl, "app");
+  const opened = await owner.entities.create("location", { name: "New location" });
+  const register = (await owner.entities.create("register", { locationId: opened.id, name: "New register" })) as { code: string };
+  const fourth = await newGuest();
+  await scan(fourth, register.code);
+  await expect(stamps(fourth, 1)).toBeVisible();
 });

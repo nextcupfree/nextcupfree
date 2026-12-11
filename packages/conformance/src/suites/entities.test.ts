@@ -202,6 +202,18 @@ describe("entities", () => {
       expect(await scanHere()).toContain(programId);
     }));
 
+  it("applies a Program back on all Locations at a Location created afterwards", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      w = await world(exampleProgram(), { planA: { quotas: { "locations.max": 5, "registers.max": 5 } } });
+      const programId = w.a.programId;
+      await w.ownerA.client.entities.update("program", programId, { locationIds: [loc(w.a, 0).locationId] });
+      await w.ownerA.client.entities.update("program", programId, { locationIds: null });
+      const later = (await w.ownerA.client.entities.create("location", { name: "Новая точка" })) as Item;
+      const register = (await w.ownerA.client.entities.create("register", { locationId: later["id"] as string, name: "Касса новой точки" })) as Item;
+      const { programs } = await w.guest.client.guest.scan({ registerCode: register["code"] as string });
+      expect(programs.map((p) => p.id)).toContain(programId);
+    }));
+
   it("updates the business, locations and registers", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       const business = (await w.ownerA.client.entities.list("business")).items as Item[];
