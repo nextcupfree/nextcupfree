@@ -45,6 +45,21 @@ describe("guest", () => {
       expect(await refusal(ctx, () => w.cashierA.client.registers.lookup(registerId, { guestCode: code }))).toMatchObject({ code: "NOT_FOUND" });
     }));
 
+  it("keeps a guest scan right after a lookup apart from the lookup's scan", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      await scanIn(w.b, w.guest);
+      const { code } = await w.guest.client.guest.code();
+      const reg = loc(w.a, 0);
+      const customer = await w.cashierA.client.registers.lookup(reg.registerId, { guestCode: code });
+      const lookupScans = (await w.cashierA.client.registers.scans(reg.registerId)).items.filter((s) => s.customer.id === customer.id).map((s) => s.id);
+      expect(lookupScans).toHaveLength(1);
+      // A lookup has no device, so the guest's own scan within 60 seconds is a new scan, not a repeat of it.
+      const own = await w.guest.client.guest.scan({ registerCode: reg.registerCode });
+      expect(own.customer.id).toBe(customer.id);
+      expect(lookupScans).not.toContain(own.scan.id);
+      expect(await scansOf(reg.registerId, customer.id)).toBe(2);
+    }));
+
   it("finds a guest by the Pass code of a Wallet pass only in its business, until the pass is voided", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       const [provider] = await walletProviders();
