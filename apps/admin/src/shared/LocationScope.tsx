@@ -58,11 +58,8 @@ export function scopeBody(value: string[] | undefined): { locationIds?: string[]
   return value === undefined ? {} : { locationIds: value };
 }
 
-/**
- * Body value for update. The protocol cannot clear `locationIds` with PATCH, so going back to "all"
- * from a restriction sends every current Location (later Locations then need adding by hand).
- */
-export function scopePatch(value: string[] | undefined, previous: string[] | undefined, locations: Location[]): { locationIds?: string[] } {
+/** Body value for update: `null` goes back to all Locations (also ones added later), absent keeps them. */
+export function scopePatch(value: string[] | undefined, previous: string[] | undefined): { locationIds?: string[] | null } {
   if (value !== undefined) return { locationIds: value };
-  return previous === undefined ? {} : { locationIds: locations.map((l) => l.id) };
+  return previous === undefined ? {} : { locationIds: null };
 }

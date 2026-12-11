@@ -50,7 +50,7 @@ export function RegisterPage() {
     ]);
     return { register, location, programs: programsForRegister(programs.items, register) };
   }, [sdk, registerId]);
-  const { state, reload } = useLoad(load, "register");
+  const { state, reload } = useLoad(load, "register", registerId);
 
   useEffect(() => {
     if (state.status === "ready") rememberRegister(registerId);

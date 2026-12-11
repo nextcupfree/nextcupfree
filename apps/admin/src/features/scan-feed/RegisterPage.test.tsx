@@ -71,6 +71,26 @@ describe("RegisterPage", () => {
     await waitFor(() => expect(rememberedRegister()).toBe("reg_1"));
   });
 
+  it("never shows the previous Register while the next one loads", async () => {
+    let release: () => void = () => undefined;
+    const pending = new Promise<void>((r) => {
+      release = r;
+    });
+    const server = registerServer({
+      "GET /entities/register/reg_2": async () => {
+        await pending;
+        return { body: register({ id: "reg_2", name: "Касса 2" }) };
+      },
+      "GET /registers/reg_2/scans": () => ({ body: { items: [] } }),
+    });
+    const { router } = renderApp({ route: "/registers/reg_1", session: cashierSession(), server });
+    expect(await screen.findByRole("heading", { name: "Касса 1" })).toBeTruthy();
+    await act(() => router.navigate("/registers/reg_2"));
+    expect(screen.queryByRole("heading", { name: "Касса 1" })).toBeNull();
+    release();
+    expect(await screen.findByRole("heading", { name: "Касса 2" })).toBeTruthy();
+  });
+
   it("lists scans with marker, push state and balance", async () => {
     const server = registerServer({
       "GET /registers/reg_1/scans": () => ({

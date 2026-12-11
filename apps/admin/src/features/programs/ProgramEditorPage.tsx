@@ -222,7 +222,7 @@ function ProgramEditor({ program, locations }: EditorData) {
       ...(happyHoursLocked ? {} : { happyHours: toHappyHours(happyHours) }),
       ...(birthdayLocked ? {} : { birthday: toBirthday(birthday) }),
       active,
-      ...scopePatch(scope, current.locationIds, locations),
+      ...scopePatch(scope, current.locationIds),
     };
     const updated = await run("save", () => sdk.entities.update("program", current.id, patch), program);
     if (!updated) return;

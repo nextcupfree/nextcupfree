@@ -24,7 +24,7 @@ export function PrintPage() {
     );
     return { register, location };
   }, [sdk, registerId]);
-  const { state, reload } = useLoad(load, "print");
+  const { state, reload } = useLoad(load, "print", registerId);
 
   if (state.status === "loading") return <Spinner />;
   if (state.status === "error") return <ErrorNotice error={state.error} onRetry={reload} />;

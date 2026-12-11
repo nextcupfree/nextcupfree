@@ -48,7 +48,7 @@ export function StaffCard({ member, self, locations, confirm, onChanged, onRemov
     event.preventDefault();
     if (name.trim() === "" || scope?.length === 0) return;
     void run(async () => {
-      const updated = await sdk.entities.update("staff", member.id, { displayName: name.trim(), ...scopePatch(scope, member.locationIds, locations) });
+      const updated = await sdk.entities.update("staff", member.id, { displayName: name.trim(), ...scopePatch(scope, member.locationIds) });
       onChanged(updated as StaffMember);
       setEditing(false);
     });

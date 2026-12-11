@@ -12,6 +12,7 @@ const ua = {
   instagram: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 340.0.2.18.106 (iPhone15,2; iOS 17_5; ru_RU; ru)",
   facebook: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/470.0.0.40.98;FBBV/123]",
   googleApp: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/343.0.695551749 Mobile/15E148 Safari/604.1",
+  androidWebView: "Mozilla/5.0 (Linux; Android 14; Pixel 7 Build/UQ1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36",
   yandexApp: "Mozilla/5.0 (Linux; Android 14; 23078PND5G Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 YaApp_Android/24.112 YaSearchBrowser/24.112 BroPP/1.0 SA/3 Mobile Safari/537.36",
 };
 
@@ -28,6 +29,7 @@ describe("inAppBrowser", () => {
     [ua.facebook, "facebook"],
     [ua.googleApp, "google-app"],
     [ua.yandexApp, "yandex-app"],
+    [ua.androidWebView, "android-webview"],
     [ua.iosSafari, null],
     [ua.androidChrome, null],
     [ua.desktopChrome, null],
@@ -58,6 +60,7 @@ describe("pushSupport", () => {
     [ua.iosSafari, { standalone: true }, "supported"],
     [ua.iosSafari, { standalone: true, hasPushManager: false }, "update-ios"],
     [ua.telegramAndroid, {}, "unsupported"],
+    [ua.androidWebView, {}, "unsupported"],
   ])("%s %o → %s", (userAgent, overrides, expected) => {
     expect(pushSupport(env(userAgent, overrides))).toBe(expected);
   });
