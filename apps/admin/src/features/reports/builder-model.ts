@@ -1,7 +1,7 @@
 // The report builder form as plain data: options per dataset, form ↔ report definition, checks, merge patches.
 import type { ReportDefinition, ReportView } from "@nextcupfree/reports";
 import type { Query, QueryFilter } from "../../shared/types.ts";
-import { datasetFields, datasetMeasures, isDataset, type Dataset, type FieldSpec } from "./fields.ts";
+import { averageRating, datasetFields, datasetMeasures, isDataset, type Dataset, type FieldSpec } from "./fields.ts";
 import { isPlainObject, mergePatchFor, sameJson } from "../../shared/merge-patch.ts";
 
 export const periods = ["7", "30", "90", "365", "all"] as const;
@@ -154,7 +154,7 @@ export function toDefinition(form: BuilderForm, id: string): ReportDefinition {
     ...(form.grain ? { timeGrain: form.grain } : {}),
     ...(filters.length > 0 ? { filters } : {}),
   };
-  const view: ReportView = { type: form.view, ...(dimensions[0] ? { x: dimensions[0] } : {}), y: form.measure };
+  const view: ReportView = { type: form.view, ...(dimensions[0] ? { x: dimensions[0] } : {}), y: form.measure, ...(form.measure === averageRating ? { format: "rating" as const } : {}) };
   const title = form.title.trim();
   return { id, title: { ru: title, en: title }, query, view };
 }

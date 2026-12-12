@@ -58,7 +58,7 @@ function compareCells(a: unknown, b: unknown, desc: boolean): number {
   return desc ? -c : c;
 }
 
-/** Rows of a valid export (see checkExport): columns, requested order, then createdAt and id ascending, cut at limit. */
+/** Rows of a valid export (see checkExport): columns, requested order, then createdAt, id and the dataset's tie-break ascending, cut at limit. */
 export function selectRows(rows: Row[], input: ExportInput, maxRows: number): QueryResult {
   const ds = datasetFields(input.dataset);
   if (!ds) throw new Error(`unknown dataset ${input.dataset}`);
@@ -78,7 +78,9 @@ export function selectRows(rows: Row[], input: ExportInput, maxRows: number): Qu
     }
     const t = Date.parse(String(a["createdAt"])) - Date.parse(String(b["createdAt"]));
     if (t !== 0) return t;
-    return compareCodePoints(String(a["id"]), String(b["id"]));
+    const id = compareCodePoints(String(a["id"]), String(b["id"]));
+    if (id !== 0 || !ds.tieBreak) return id;
+    return compareCodePoints(String(a[ds.tieBreak]), String(b[ds.tieBreak]));
   });
 
   const limit = Math.min(input.limit ?? maxRows, maxRows);

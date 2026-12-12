@@ -37,4 +37,17 @@ describe("LineChart", () => {
   it("draws nothing without values", () => {
     expect(render(<LineChart values={[]} />).container.innerHTML).toBe("");
   });
+
+  it("uses a fixed axis and breaks the line where there is no data", () => {
+    const { container } = render(<LineChart values={[5, 3, null, 1, null]} domain={[1, 5]} labels={["a", "b", "c", "d", "e"]} />);
+    const points = Array.from(container.querySelectorAll("circle"));
+    expect(points.map((p) => [p.getAttribute("cx"), p.getAttribute("cy"), p.textContent])).toEqual([["0", "0", "a"], ["25", "50", "b"], ["75", "100", "d"]]);
+    expect(Array.from(container.querySelectorAll("polyline")).map((l) => l.getAttribute("points"))).toEqual(["0,0 25,50", "75,100"]);
+  });
+
+  it("draws an empty plot when there is no data at all", () => {
+    const { container } = render(<LineChart values={[null, null]} domain={[1, 5]} />);
+    expect(container.querySelector("svg")).toBeTruthy();
+    expect(container.querySelectorAll("circle")).toHaveLength(0);
+  });
 });

@@ -39,6 +39,17 @@
   fill: var(--ncf-color-accent);
 }
 
+/* Dots at the edges of the plot stay whole. */
+.ncf-chart--line {
+  overflow: visible;
+}
+
+/* A dot of a fixed size: the plot is stretched, a circle's own radius would stretch with it. */
+.ncf-chart circle {
+  stroke: var(--ncf-color-accent);
+  stroke-width: 8;
+}
+
 .ncf-chart polyline {
   fill: none;
   stroke: var(--ncf-color-accent);
@@ -56,7 +67,7 @@
   text-align: start;
 }
 
-.ncf-report-table--hidden {
+.ncf-report-hidden {
   position: absolute;
   width: 1px;
   height: 1px;

@@ -45,7 +45,7 @@ export function guest(ctx: Context) {
     /** Accept a Referral link: creates the guest's card in its business; reuse the key to retry. */
     acceptReferral: (input: Body<"acceptReferral">, o: CommandOptions = {}): Promise<Ok<"acceptReferral">> =>
       t.request("POST", "/guest/referrals/accept", { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
-    /** Private Feedback to the Owner (rating 1–5, optional text); one per Customer in 24 hours. */
+    /** Private Feedback to the Owner (rating 1–5, optional reasons and text); one per Customer in 24 hours. */
     sendFeedback: (customerId: string, input: Body<"createFeedback">, o: CommandOptions = {}): Promise<Ok<"createFeedback">> =>
       t.request("POST", `/guest/customers/${enc(customerId)}/feedback`, { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
     /** Answer the active Survey of the business once; needs the plan feature `surveys`; reuse the key to retry. */

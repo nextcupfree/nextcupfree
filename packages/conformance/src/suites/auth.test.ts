@@ -103,7 +103,7 @@ describe("staff sign-in", () => {
       expect(await again.client.auth.signUp({ email, businessName: "Вторая кофейня" })).toBeUndefined();
       const newest = (await admin.client.testSupport.emails({ to: email })).items[0];
       if (!newest) throw new Error("no email after the second sign-up");
-      const session = await again.client.auth.verifyEmailLink({ token: newest.token });
+      const session = await again.client.auth.verifyEmailLink({ token: newest.token ?? "" });
       expect(session.staff.id).toBe(staffId);
       expect(session.business.id).toBe(businessId);
     }));

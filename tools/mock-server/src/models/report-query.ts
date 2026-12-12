@@ -8,7 +8,8 @@ type QueryResult = S["QueryResult"];
 type ColumnType = QueryResult["columns"][number]["type"];
 
 export type FieldKind = "id" | "text" | "number" | "bool" | "time";
-export type Dataset = { fields: Record<string, FieldKind>; attrs: boolean };
+/** `tieBreak`: the field that orders exported rows sharing `createdAt` and `id`. */
+export type Dataset = { fields: Record<string, FieldKind>; attrs: boolean; tieBreak?: string };
 /** One row of a dataset: fields by name, times as ISO strings, `attrs` as `{ scope: {...} }`. */
 export type Row = Record<string, unknown>;
 export type QueryError = { field: string; message: string };
@@ -49,6 +50,15 @@ const datasets: Record<string, Dataset> = {
     attrs: false,
   },
   notifications: { fields: { id: "id", kind: "text", customerId: "id", broadcastId: "id", createdAt: "time" }, attrs: false },
+  feedback: {
+    fields: { id: "id", customerId: "id", locationId: "id", staffId: "id", rating: "number", text: "text", readAt: "time", resolvedAt: "time", createdAt: "time" },
+    attrs: false,
+  },
+  feedbackReasons: {
+    fields: { id: "id", customerId: "id", locationId: "id", staffId: "id", reason: "text", rating: "number", createdAt: "time" },
+    attrs: false,
+    tieBreak: "reason",
+  },
 };
 const customDataset: Dataset = { fields: { id: "id", createdAt: "time", updatedAt: "time" }, attrs: true };
 const customKind = /^entities:(x-[a-z][a-z0-9-]{0,31})$/;

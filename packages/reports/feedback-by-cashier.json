@@ -1,0 +1,14 @@
+{
+  "id": "feedback-by-cashier",
+  "title": { "ru": "Оценка по кассирам", "en": "Rating by cashier", "kk": "Кассирлер бойынша баға", "uz": "Kassirlar boʻyicha baho", "de": "Bewertung nach Kassierer" },
+  "description": { "ru": "Средняя оценка гостей каждого кассира за 30 дней, сначала самые низкие", "en": "Average rating by the guests of each cashier, last 30 days, lowest first", "kk": "Әр кассир қонақтарының орташа бағасы, соңғы 30 күн, алдымен ең төмендері", "uz": "Har bir kassir mehmonlarining oʻrtacha bahosi, oxirgi 30 kun, avval eng pastlari", "de": "Durchschnittliche Bewertung der Gäste je Kassierer, letzte 30 Tage, die niedrigsten zuerst" },
+  "query": {
+    "dataset": "feedback",
+    "measures": ["avg:rating"],
+    "dimensions": ["staffId"],
+    "filters": [{ "field": "createdAt", "op": "gte", "value": "-30d" }],
+    "order": [{ "field": "avg:rating", "dir": "asc" }]
+  },
+  "view": { "type": "bar", "x": "staffId", "y": "avg:rating", "format": "rating" },
+  "requiresFeature": "reports.builder"
+}

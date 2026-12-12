@@ -320,15 +320,15 @@ export interface paths {
          *     are read-only kinds (images are created with `POST /images`, Card
          *     imports with `cardImport.create`, Plan payments with
          *     `planPayment.create`); `feedback` is created only by a guest
-         *     (`createFeedback`) and changed only with `{ "read": true }`;
+         *     (`createFeedback`) and changed only as `FeedbackPatch` says;
          *     `survey-response` is created only by a guest
          *     (`createSurveyResponse`) and never changed; `partner` is the
          *     Partnership seen from the caller's business, created only by
          *     `partnerInvite.accept`. Filter
          *     fields of `card-import`: `status`, `programId`, `label` (`contains`),
          *     `createdAt`; of `plan-payment`: `status`, `createdAt`; of `feedback`:
-         *     `readAt` (`exists`), `rating`, `locationId`, `customerId`,
-         *     `createdAt`; of `survey`: `status`, `createdAt`; of
+         *     `readAt`, `resolvedAt` (`exists`), `rating`, `locationId`,
+         *     `staffId`, `customerId`, `createdAt`; of `survey`: `status`, `createdAt`; of
          *     `survey-response`: `surveyId`, `customerId`, `createdAt`; of
          *     `partner`: `createdAt`. Attrs are returned only in scopes the caller
          *     may read (`survey`, `survey-response` and `partner` have no attrs).
@@ -392,9 +392,8 @@ export interface paths {
          * @description Core fields only, by role (Owner; Cashier may not change anything
          *     but their own `locale`, see `StaffPatch`). Counters, operations,
          *     redemptions, confirmations and the plan are never changed through
-         *     CRUD, only by core commands. `feedback` accepts only
-         *     `{ "read": true }`, which sets `readAt` once (a repeat keeps the
-         *     first time). `survey`: see `SurveyPatch`. `partner`: see
+         *     CRUD, only by core commands. `feedback`: see `FeedbackPatch`.
+         *     `survey`: see `SurveyPatch`. `partner`: see
          *     `PartnerPatch`. Attrs are changed
          *     with `PATCH .../attrs`.
          */
@@ -1625,6 +1624,11 @@ export interface paths {
          *     `locationId` is the Location of the Customer's latest Scan. `text` is
          *     trimmed; at most 1000 characters; line breaks are allowed, other
          *     control characters → `VALIDATION_FAILED` (`details.field: "text"`).
+         *     `reasons` are optional; an unknown or repeated one →
+         *     `VALIDATION_FAILED` (`details.field: "reasons.<i>"`). The server
+         *     keeps the Cashier of the Customer's latest staff accrual in the
+         *     previous 24 hours as `staffId`. A low rating (1–3) may send the Owner
+         *     an email (docs/protocol.md «Письмо о низкой оценке»).
          *     A foreign, unknown or retired Customer → `NOT_FOUND`. At most one
          *     Feedback per Customer in any rolling 24 hours → `LIMIT_EXCEEDED`
          *     (`details.limit: "feedback"`, `details.retryAfterSeconds`). The guest
@@ -2024,12 +2028,22 @@ export interface paths {
          *       `reminder.expiring`, `reminder.birthday`, `referral.rewarded`],
          *       `customerId`,
          *       `broadcastId` [id], `createdAt` [time].
+         *     - `feedback` (private Feedback of guests): `id`, `customerId`,
+         *       `locationId`, `staffId` [id], `rating` [number], `text` [text],
+         *       `readAt`, `resolvedAt`, `createdAt` [time]. `locationId` and
+         *       `staffId` are the stored ones (see `Feedback`), not taken from a
+         *       Register. The Owner's `note` is not in reports.
+         *     - `feedbackReasons` (one row per reason of one Feedback; Feedback
+         *       without reasons has no rows): `id` [id of the Feedback],
+         *       `customerId`, `locationId`, `staffId` [id], `reason` [text: a
+         *       `FeedbackReason`], `rating` [number], `createdAt` [time].
          *     - `entities:x-<kind>`: `id`, `createdAt`, `updatedAt` [time],
          *       `attrs.<scope>.<path>`.
          *
          *     `customerId` is the effective Customer after a recovery merge. Rows
          *     of deleted guests stay (anonymous) in every dataset except
-         *     `customers`. The Owner reads every attrs scope.
+         *     `customers`, `feedback` and `feedbackReasons`: Feedback is deleted
+         *     with the guest's data. The Owner reads every attrs scope.
          *
          *     Measures: `count`; `countDistinct:<field>` for any field except
          *     attrs; `sum:`/`avg:` for number fields; `min:`/`max:` for number and
@@ -2079,7 +2093,8 @@ export interface paths {
          *       non-attrs field of the dataset in the order of the `/query` field
          *       list; attrs are exported only when listed.
          *     - Rows are ordered by `order` (fields must be exported columns), then
-         *       by `createdAt` ascending, then by `id` ascending.
+         *       by `createdAt` ascending, then by `id` ascending (then by `reason`
+         *       for `feedbackReasons`, whose rows share the `id`).
          *     - `limit` defaults to and may not exceed `limits.queryMaxRows`.
          *       `json` tells a cut with `truncated`; `csv` has no such signal: count
          *       the rows with `/query` first when the total matters.
@@ -3089,7 +3104,8 @@ export interface components {
          *     (Reminders, the birthday greeting, `referral.rewarded`,
          *     `redemption.confirm`). Like `email`, it is shown only to the Owner
          *     and to the staff member. Only the staff member changes it
-         *     (`StaffPatch.locale`).
+         *     (`StaffPatch.locale`). `lowRatingEmails` is shown only to the Owner
+         *     it belongs to.
          */
         StaffMember: {
             id: components["schemas"]["Id"];
@@ -3103,6 +3119,12 @@ export interface components {
              */
             email?: string;
             locale?: components["schemas"]["Locale"];
+            /**
+             * @description An Owner receives emails about low ratings (docs/protocol.md
+             *     «Письмо о низкой оценке»); `true` unless they turned it off.
+             *     Present only for the caller's own record of an Owner.
+             */
+            lowRatingEmails?: boolean;
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
         };
@@ -3229,18 +3251,48 @@ export interface components {
             text?: string;
             /** @description Location of the Customer's latest Scan when the Feedback was sent; absent without one. */
             locationId?: components["schemas"]["Id"];
+            /**
+             * @description Staff member of the Customer's latest staff accrual (`accrual`)
+             *     in the 24 hours before the Feedback; absent without one. Stored
+             *     once, never recalculated; a deleted Cashier keeps it.
+             */
+            staffId?: components["schemas"]["Id"];
+            /** @description In the order of `FeedbackReason`; absent when the guest chose none. */
+            reasons?: components["schemas"]["FeedbackReason"][];
             /** @description When the Owner first marked it read; absent while unread. */
             readAt?: components["schemas"]["Timestamp"];
+            /** @description When the Owner marked it resolved; absent while it is open. */
+            resolvedAt?: components["schemas"]["Timestamp"];
+            /** @description The Owner's own note; absent when there is none. The guest never sees it. */
+            note?: string;
             createdAt: components["schemas"]["Timestamp"];
         };
+        /**
+         * @description What the rating is about. It praises with a rating of 4–5 and
+         *     complains with a low rating (1–3).
+         * @enum {string}
+         */
+        FeedbackReason: "taste" | "service" | "speed" | "cleanliness" | "atmosphere" | "price";
+        /**
+         * @description Owner only. `read: true` sets `readAt` once (a repeat keeps the
+         *     first time). `resolved: true` sets `resolvedAt` once and `readAt`
+         *     when it is empty; `resolved: false` removes `resolvedAt`. `note`
+         *     replaces the Owner's note: trimmed, 1–1000 characters, line breaks
+         *     are the only control characters (otherwise `VALIDATION_FAILED`,
+         *     `details.field: "note"`); `null` removes it.
+         */
         FeedbackPatch: {
             /** @enum {boolean} */
-            read: true;
+            read?: true;
+            resolved?: boolean;
+            note?: string | null;
         };
         FeedbackInput: {
             rating: number;
             /** @description Trimmed by the server; at most 1000 characters after trimming; empty means none. */
             text?: string;
+            /** @description No repeats; empty means none. */
+            reasons?: components["schemas"]["FeedbackReason"][];
         };
         BirthdayInput: {
             month: number;
@@ -3689,7 +3741,8 @@ export interface components {
          *     "locale"`); an unknown staff member → `NOT_FOUND` (a Cashier
          *     patching another staff member → `FORBIDDEN`); `locale` in a patch of
          *     another staff member, also from the Owner → `FORBIDDEN`, and nothing
-         *     of that patch is changed.
+         *     of that patch is changed. `lowRatingEmails` is an Owner's own
+         *     setting: the same `FORBIDDEN` for another staff member.
          */
         StaffPatch: {
             role?: components["schemas"]["StaffRole"];
@@ -3697,6 +3750,7 @@ export interface components {
             locationIds?: components["schemas"]["Id"][] | null;
             displayName?: string;
             locale?: components["schemas"]["Locale"];
+            lowRatingEmails?: boolean;
         };
         /** @description Replaces the given top-level fields. */
         ProgramPatch: {
@@ -4274,8 +4328,9 @@ export interface components {
             items: {
                 to: string;
                 /** @enum {string} */
-                kind: "sign-in" | "sign-up" | "invite" | "guest-recovery";
-                token: string;
+                kind: "sign-in" | "sign-up" | "invite" | "guest-recovery" | "low-rating";
+                /** @description The one-time token of the link; absent for `low-rating`, whose link has none. */
+                token?: string;
                 sentAt: components["schemas"]["Timestamp"];
             }[];
         };

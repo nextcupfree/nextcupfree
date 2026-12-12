@@ -99,6 +99,7 @@ export const test = base.extend<Fixtures>({
           const { items } = await sdk.testSupport.emails({ to });
           const email = items.find((item) => item.kind === kind);
           if (!email) throw new Error(`no "${kind}" email was recorded for the test address`);
+          if (!email.token) throw new Error(`the "${kind}" email has no token`);
           return email.token;
         },
         async notifications(customerId) {

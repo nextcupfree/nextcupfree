@@ -29,7 +29,7 @@ export function PolicyDe({ operator }: { operator: OperatorDetails }) {
           Tag und Monat Ihres Geburtstags, falls Sie sie auf der Karte eines Betriebs angegeben haben, um ein Geschenk zu erhalten: ohne Jahr, mit Ihrer Einwilligung (Textversion und
           Zeitpunkt). Das Kassenpersonal sieht das Datum nicht, nur dass die Geschenktage gekommen sind. Sie können das Datum jederzeit auf der Karte löschen und einmal im Jahr ändern.
         </li>
-        <li>Feedback an den Inhaber, falls Sie welches gesendet haben: die Bewertung, den Text und den Zeitpunkt. Es liest nur der Inhaber des Betriebs; der Text wird mit Ihren Daten gelöscht.</li>
+        <li>Feedback an den Inhaber, falls Sie welches gesendet haben: die Bewertung, die Gründe, den Text und den Zeitpunkt. Dazu wird gespeichert, welcher Kassierer Sie bedient hat, und die Notiz des Inhabers, was er unternommen hat. Das alles sieht nur der Inhaber des Betriebs; Feedback und Notiz werden mit Ihren Daten gelöscht.</li>
         <li>
           Ihre Antworten auf Umfragen eines Betriebs, falls Sie an einer teilgenommen haben: die gewählten Optionen, Bewertungen, den Text und den Zeitpunkt. Sie sieht nur der Inhaber des
           Betriebs; die Antworten werden mit Ihren Daten gelöscht.

@@ -27,7 +27,7 @@ export function PolicyUz({ operator }: { operator: OperatorDetails }) {
         <li>
           Sovgʻa olish uchun muassasa kartasida kiritgan boʻlsangiz, tugʻilgan kuningiz va oyingiz: yilsiz, sizning roziligingiz bilan (matn versiyasi va vaqti). Kassir sanani koʻrmaydi — faqat sovgʻa kunlari kelganini koʻradi. Sanani kartada istalgan vaqtda oʻchirish mumkin, oʻzgartirish esa — yiliga bir marta.
         </li>
-        <li>Egasiga yuborgan fikrlaringiz: baho, matn va vaqt. Ularni faqat muassasa egasi oʻqiydi; matn maʼlumotlaringiz bilan birga oʻchiriladi.</li>
+        <li>Egasiga yuborgan fikrlaringiz: baho, sabablar, matn va vaqt. Fikr bilan birga sizga qaysi kassir xizmat koʻrsatgani va egasining nima qilingani haqidagi qaydi saqlanadi. Bularning hammasini faqat muassasa egasi koʻradi; fikr va qayd maʼlumotlaringiz bilan birga oʻchiriladi.</li>
         <li>
           Muassasa soʻrovnomalariga javoblaringiz, agar ulardan oʻtgan boʻlsangiz: tanlangan variantlar, baholar, matn va vaqt. Ularni faqat muassasa egasi koʻradi; javoblar
           maʼlumotlaringiz bilan birga oʻchiriladi.

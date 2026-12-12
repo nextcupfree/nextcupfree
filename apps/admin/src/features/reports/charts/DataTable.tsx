@@ -7,8 +7,8 @@ export type DataTableProps = {
 };
 
 export function DataTable({ columns, rows, visible = false }: DataTableProps) {
-  return (
-    <table className={visible ? "ncf-report-table" : "ncf-report-table ncf-report-table--hidden"}>
+  const table = (
+    <table className="ncf-report-table">
       <thead>
         <tr>
           {columns.map((name, i) => (
@@ -29,4 +29,6 @@ export function DataTable({ columns, rows, visible = false }: DataTableProps) {
       </tbody>
     </table>
   );
+  // Hidden by a wrapper: a table itself never gets narrower than its content and would widen a phone's page.
+  return visible ? table : <div className="ncf-report-hidden">{table}</div>;
 }

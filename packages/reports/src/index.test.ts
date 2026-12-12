@@ -55,6 +55,20 @@ describe("report definitions", () => {
     for (const id of ["stamps", "stamps-by-cashier"]) expect(allDefinitions.find((d) => d.id === id)?.mechanic, id).toBe("stamps");
   });
 
+  it("adds the Feedback cards before the top guests, only the breakdowns paid", () => {
+    const ids = ["feedback-rating", "feedback-low-share", "feedback-by-rating", "feedback-rating-trend", "feedback-by-location", "feedback-by-cashier"];
+    const at = layout.indexOf("top-guests");
+    expect(layout.slice(at - 6, at)).toEqual(ids);
+    for (const id of ids) {
+      const d = allDefinitions.find((x) => x.id === id);
+      expect(d?.query.dataset, id).toBe("feedback");
+      expect(d?.requiresFeature, id).toBe(id.startsWith("feedback-by-") && id !== "feedback-by-rating" ? "reports.builder" : undefined);
+      expect(d?.view.format, id).toBe(d?.query.measures?.[0] === "avg:rating" ? "rating" : undefined);
+    }
+    const share = allDefinitions.find((x) => x.id === "feedback-low-share");
+    expect(share?.query.filters).toEqual([...(share?.denominator?.filters ?? []), { field: "rating", op: "lte", value: 3 }]);
+  });
+
   it("gives every ratio a denominator and leaves the time zone to the app", () => {
     for (const d of allDefinitions) {
       if (d.view.type === "ratio") expect(d.denominator, d.id).toBeDefined();

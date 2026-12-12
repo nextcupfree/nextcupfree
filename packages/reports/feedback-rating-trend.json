@@ -1,0 +1,13 @@
+{
+  "id": "feedback-rating-trend",
+  "title": { "ru": "Оценка по неделям", "en": "Rating by week", "kk": "Апталар бойынша баға", "uz": "Haftalar boʻyicha baho", "de": "Bewertung nach Woche" },
+  "description": { "ru": "Средняя оценка за 90 дней", "en": "Average rating, last 90 days", "kk": "Орташа баға, соңғы 90 күн", "uz": "Oʻrtacha baho, oxirgi 90 kun", "de": "Durchschnittliche Bewertung, letzte 90 Tage" },
+  "query": {
+    "dataset": "feedback",
+    "measures": ["avg:rating"],
+    "dimensions": ["createdAt"],
+    "timeGrain": "week",
+    "filters": [{ "field": "createdAt", "op": "gte", "value": "-90d" }]
+  },
+  "view": { "type": "line", "x": "createdAt", "y": "avg:rating", "format": "rating" }
+}

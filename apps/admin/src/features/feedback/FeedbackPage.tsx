@@ -1,14 +1,20 @@
 import type { Client, Feedback } from "@nextcupfree/sdk";
-import { Button, Spinner, Stack, useFormatters, useT } from "@nextcupfree/ui";
-import { useCallback, useId, useRef, useState } from "react";
+import { Button, Spinner, Stack, useT } from "@nextcupfree/ui";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useConfirm } from "../../shared/ConfirmDialog.tsx";
 import { customerMarkers } from "../../shared/customer-markers.ts";
-import { listAll } from "../../shared/entities.ts";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { errorCode } from "../../shared/errors.ts";
-import type { Location } from "../../shared/types.ts";
+import type { QueryFilter } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
+import { FeedbackFilters } from "./FeedbackFilters.tsx";
+import { FeedbackItem } from "./FeedbackItem.tsx";
+import { FeedbackTabs } from "./FeedbackTabs.tsx";
+import { filterParams, listFilter, readFilters } from "./filters.ts";
+import { loadPlaces, noPlaces } from "./load-places.ts";
+import { LowRatingEmails } from "./LowRatingEmails.tsx";
 import { feedbackMessages } from "./messages.ts";
 import { useUnreadFeedbackContext } from "./unread.tsx";
 import "./feedback.css";
@@ -16,49 +22,52 @@ import "./feedback.css";
 const pageSize = 50;
 
 type FeedbackList = {
+  /** One load of the list: a late next page must not join the list of another filter. */
+  listId: symbol;
   /** Newest first, as the server lists them. */
   items: Feedback[];
   nextCursor: string | undefined;
   markers: Record<string, string>;
-  locations: Record<string, string>;
 };
 
-async function loadPage(sdk: Client, cursor?: string): Promise<Pick<FeedbackList, "items" | "nextCursor">> {
-  const page = await sdk.entities.list("feedback", { limit: pageSize, ...(cursor ? { cursor } : {}) });
+/** The next page of one list: being loaded, or failed. */
+type Paging = { listId: symbol; failed?: unknown };
+
+type Patch = { read: true } | { resolved: boolean } | { note: string | null };
+
+async function loadPage(sdk: Client, filter: QueryFilter[], cursor?: string): Promise<Pick<FeedbackList, "items" | "nextCursor">> {
+  const page = await sdk.entities.list("feedback", { limit: pageSize, ...(filter.length > 0 ? { filter } : {}), ...(cursor ? { cursor } : {}) });
   return { items: page.items as Feedback[], nextCursor: page.nextCursor };
 }
 
-/** Location names are best effort: without them the list shows no Location. */
-async function locationNames(sdk: Client): Promise<Record<string, string>> {
-  try {
-    const { items } = await listAll<Location>(sdk, "location");
-    return Object.fromEntries(items.map((l) => [l.id, l.name]));
-  } catch (error) {
-    if (import.meta.env.DEV) console.warn("[admin] feedback locations failed", errorCode(error));
-    return {};
-  }
-}
-
-/** `/feedback` (Owner): private Feedback of guests; opening one marks it read. */
+/** `/feedback` (Owner): private Feedback of guests, filtered by the URL; opening one marks it read. */
 export function FeedbackPage() {
   const t = useT(feedbackMessages);
   const sdk = useSdk();
   const unread = useUnreadFeedbackContext();
   const { confirm, dialog } = useConfirm();
+  const [search, setSearch] = useSearchParams();
+  const address = filterParams(readFilters(search)).toString();
+  const filters = useMemo(() => readFilters(new URLSearchParams(address)), [address]);
+  const loadNames = useCallback(() => loadPlaces(sdk), [sdk]);
+  const names = useLoad(loadNames, "feedback names");
+  const places = names.state.status === "ready" ? names.state.data : noPlaces;
   const load = useCallback(async (): Promise<FeedbackList> => {
-    const [page, locations] = await Promise.all([loadPage(sdk), locationNames(sdk)]);
+    const page = await loadPage(sdk, listFilter(filters));
     const markers = await customerMarkers(
       sdk,
       page.items.map((f) => f.customerId),
       "feedback",
     );
-    return { ...page, markers, locations };
-  }, [sdk]);
-  const { state, reload, setData } = useLoad(load, "feedback");
+    return { listId: Symbol(), ...page, markers };
+  }, [sdk, filters]);
+  const { state, reload, setData } = useLoad(load, "feedback", address);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   // Feedback already sent `{ read: true }`: opening it again sends nothing.
   const marked = useRef(new Set<string>());
-  const [busy, setBusy] = useState(false);
+  const [paging, setPaging] = useState<Paging | undefined>(undefined);
+  // Feedback whose resolution or note is being saved.
+  const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
   const [failed, setFailed] = useState<unknown>(null);
 
   const markRead = (item: Feedback) => {
@@ -89,6 +98,29 @@ export function FeedbackPage() {
     if (opening) markRead(item);
   };
 
+  /** Saves a change of one Feedback; it stays in the list even when it no longer fits the filter. */
+  const patch = async (item: Feedback, change: Patch): Promise<Feedback | undefined> => {
+    setFailed(null);
+    setSaving((current) => new Set(current).add(item.id));
+    try {
+      const updated = (await sdk.entities.update("feedback", item.id, change)) as Feedback;
+      setData((data) => ({ ...data, items: data.items.map((f) => (f.id === item.id ? updated : f)) }));
+      if (!item.readAt && updated.readAt) unread.refresh();
+      return updated;
+    } catch (error) {
+      if (import.meta.env.DEV) console.warn("[admin] feedback update failed", errorCode(error));
+      setFailed(error);
+      return undefined;
+    } finally {
+      setSaving((current) => new Set([...current].filter((id) => id !== item.id)));
+    }
+  };
+
+  const saveNote = async (item: Feedback, note: string | null): Promise<string | false> => {
+    const updated = await patch(item, { note });
+    return updated ? (updated.note ?? "") : false;
+  };
+
   const remove = async (item: Feedback) => {
     const ok = await confirm({ title: t("feedback.deleteTitle"), message: t("feedback.deleteText"), confirmLabel: t("feedback.delete"), danger: true });
     if (!ok) return;
@@ -105,16 +137,20 @@ export function FeedbackPage() {
 
   const more = async (data: FeedbackList) => {
     if (!data.nextCursor) return;
-    setBusy(true);
+    const { listId } = data;
+    // The state of a page that another list has replaced is left alone.
+    const settle = (next?: Paging) => setPaging((current) => (current?.listId === listId ? next : current));
+    setPaging({ listId });
     setFailed(null);
     try {
-      const page = await loadPage(sdk, data.nextCursor);
+      const page = await loadPage(sdk, listFilter(filters), data.nextCursor);
       const markers = await customerMarkers(
         sdk,
         page.items.map((f) => f.customerId).filter((id) => !(id in data.markers)),
         "feedback",
       );
       setData((current) => {
+        if (current.listId !== listId) return current;
         const known = new Set(current.items.map((f) => f.id));
         return {
           ...current,
@@ -123,21 +159,32 @@ export function FeedbackPage() {
           markers: { ...current.markers, ...markers },
         };
       });
+      settle();
     } catch (error) {
       if (import.meta.env.DEV) console.warn("[admin] feedback page failed", errorCode(error));
-      setFailed(error);
-    } finally {
-      setBusy(false);
+      settle({ listId, failed: error });
     }
   };
+
+  /** A deleted Cashier keeps the Feedback; without the Staff list (it failed or is loading) there is no name. */
+  const cashierName = (item: Feedback): string | undefined => {
+    if (!item.staffId || places.staff.length === 0) return undefined;
+    return places.staff.find((s) => s.id === item.staffId)?.displayName ?? t("filter.unknown");
+  };
+
+  const ownPaging = state.status === "ready" && paging?.listId === state.data.listId ? paging : undefined;
+  const error = failed ?? ownPaging?.failed;
 
   return (
     <Stack gap={3}>
       <h1>{t("feedback.title")}</h1>
+      <FeedbackTabs />
       <p className="ncf-muted">{t("feedback.hint")}</p>
+      <LowRatingEmails />
+      <FeedbackFilters filters={filters} places={places} onChange={(next) => setSearch(filterParams(next), { replace: true })} />
       {state.status === "loading" ? <Spinner /> : null}
       {state.status === "error" ? <ErrorNotice error={state.error} onRetry={reload} /> : null}
-      {state.status === "ready" && state.data.items.length === 0 ? <p className="ncf-muted">{t("feedback.empty")}</p> : null}
+      {state.status === "ready" && state.data.items.length === 0 ? <p className="ncf-muted">{t(address === "" ? "feedback.empty" : "filter.empty")}</p> : null}
       {state.status === "ready" && state.data.items.length > 0 ? (
         <ul className="ncf-feedback">
           {state.data.items.map((item) => (
@@ -145,66 +192,28 @@ export function FeedbackPage() {
               <FeedbackItem
                 item={item}
                 marker={state.data.markers[item.customerId]}
-                location={item.locationId ? state.data.locations[item.locationId] : undefined}
+                location={places.locations.find((l) => l.id === item.locationId)?.name}
+                cashier={cashierName(item)}
                 expanded={open.has(item.id)}
+                busy={saving.has(item.id)}
                 onToggle={() => toggle(item)}
+                onResolve={(resolved) => void patch(item, { resolved })}
+                onNote={(note) => saveNote(item, note)}
                 onDelete={() => void remove(item)}
               />
             </li>
           ))}
         </ul>
       ) : null}
-      {failed ? <ErrorNotice error={failed} /> : null}
+      {error ? <ErrorNotice error={error} /> : null}
       {state.status === "ready" && state.data.nextCursor ? (
         <div>
-          <Button variant="secondary" loading={busy} onClick={() => void more(state.data)}>
+          <Button variant="secondary" loading={ownPaging !== undefined && !ownPaging.failed} onClick={() => void more(state.data)}>
             {t("feedback.more")}
           </Button>
         </div>
       ) : null}
       {dialog}
     </Stack>
-  );
-}
-
-type FeedbackItemProps = {
-  item: Feedback;
-  marker: string | undefined;
-  location: string | undefined;
-  expanded: boolean;
-  onToggle: () => void;
-  onDelete: () => void;
-};
-
-function FeedbackItem({ item, marker, location, expanded, onToggle, onDelete }: FeedbackItemProps) {
-  const t = useT(feedbackMessages);
-  const { formatDate } = useFormatters();
-  const textId = useId();
-  const isUnread = !item.readAt;
-  return (
-    <article className={isUnread ? "ncf-feedback__item ncf-feedback__item--unread" : "ncf-feedback__item"}>
-      <Stack gap={2}>
-        <Stack direction="row" gap={2} align="center" wrap>
-          <span role="img" className="ncf-feedback__stars" aria-label={t("feedback.rating", { rating: item.rating })}>
-            {"★".repeat(item.rating)}
-            {"☆".repeat(5 - item.rating)}
-          </span>
-          {isUnread ? <span className="ncf-feedback__new">{t("feedback.new")}</span> : null}
-        </Stack>
-        <button type="button" className="ncf-feedback__toggle" aria-expanded={expanded} aria-controls={textId} onClick={onToggle}>
-          <span>{marker ?? "—"}</span>
-          {location ? <span>{location}</span> : null}
-          <time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time>
-        </button>
-        <p id={textId} className={expanded ? "ncf-feedback__text" : "ncf-feedback__text ncf-feedback__text--clamped"}>
-          {item.text ? item.text : <span className="ncf-muted">{t("feedback.noText")}</span>}
-        </p>
-        <div>
-          <Button variant="ghost" onClick={onDelete}>
-            {t("feedback.delete")}
-          </Button>
-        </div>
-      </Stack>
-    </article>
   );
 }

@@ -48,6 +48,9 @@ The Playwright E2E suite runs this pass and more automatically: `pnpm e2e` ([too
 | `/staff` | `staff` | Owner | Staff members and invites |
 | `/broadcasts`, `/broadcasts/new`, `/broadcasts/:broadcastId` | `broadcasts` | Owner | Broadcasts: draft, send (confirmation, plan limits, quiet hours), cancel a queued one, delivery counts |
 | `/segments`, `/segments/new`, `/segments/:segmentId` | `segments` | Owner | Segments from presets (all, visited recently, not visited for a while, new); 🔒 for conditions not on the plan |
+| `/feedback` | `feedback` | Owner | Feedback from guests: filters in the URL, mark resolved, the Owner's note, the own setting of low-rating emails |
+| `/feedback/stats` | `feedback` | Owner | Feedback statistics by period and Location; 🔒 comparison of Locations and Cashiers |
+| `/reports`, `/reports/builder`, `/reports/builder/:reportId` | `reports` | Owner | Report cards from `packages/reports`, the report builder and saved reports |
 
 Code lives in `src/features/<slice>/` (each slice exports its pages from `index.ts`); shared helpers in `src/shared/`, the shell (session, guards, layout, router) in `src/app/`. Owner pages load lazily. The device remembers its Register in `localStorage` (`ncf.admin.registerId`); signing out forgets it.
 

@@ -90,7 +90,7 @@ Other fakes, each limited to what the browser under test cannot do:
 | `referrals.spec.ts` | a guest invites a friend; both get their bonus after the friend's first purchase |
 | `partners.spec.ts` | a guest takes a card at a partner and gets the partner bonus with the first purchase |
 | `surveys.spec.ts` | the guest answers a survey and gets its reward; the Owner invites another guest by push |
-| `feedback.spec.ts` | a guest sends feedback after an Accrual; the Owner reads it |
+| `feedback.spec.ts` | a guest sends feedback after an Accrual; the Owner reads it; a low rating with a reason is resolved with a note and counted in the statistics; the free plan locks the comparison of Locations and Cashiers |
 | `report-builder.spec.ts` | the Owner builds, saves, edits, deletes and exports a report |
 | `languages.spec.ts` | the guest app in German and Uzbek; the admin in Kazakh, with the sign-in email in Kazakh |
 | `social.spec.ts` `@mock-only` | Social sign-in for guests and Owners with the simulated providers |

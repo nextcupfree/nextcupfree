@@ -22,6 +22,11 @@ describe("report builder fields", () => {
     ]);
   });
 
+  it("offers every Feedback reason of the protocol", () => {
+    expect(values("feedbackReasons", "reason")).toEqual(["taste", "service", "speed", "cleanliness", "atmosphere", "price"]);
+    expect(reportsMessages.ru["value.service"]).toBe("Обслуживание");
+  });
+
   it("names every enum value in both languages", () => {
     for (const fields of Object.values(datasetFields)) {
       for (const field of fields) {

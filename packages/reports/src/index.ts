@@ -29,6 +29,12 @@ export const layout: readonly string[] = [
   "guests-by-location",
   "stamps-by-cashier",
   "redemptions-by-cashier",
+  "feedback-rating",
+  "feedback-low-share",
+  "feedback-by-rating",
+  "feedback-rating-trend",
+  "feedback-by-location",
+  "feedback-by-cashier",
   "top-guests",
 ];
 

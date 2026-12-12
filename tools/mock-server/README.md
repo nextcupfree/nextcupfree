@@ -29,7 +29,7 @@ Nothing is delivered. Every notification the server would send (redemption confi
 - `GET /_dev/push` — an HTML page with the notifications, newest first. "Tap" opens the guest app at the notification URL with `confirmToken`, like a notification click; a broadcast without a URL opens the card of its business.
 - `GET /api/v1/_test/notifications?customerId=…` — the same as JSON, for tests.
 - Emails (sign-in, sign-up, invites, guest recovery) are recorded the same way:
-  - `GET /_dev/emails` — an HTML page with the emails, newest first. "Open link" opens the link the email would carry: `<MOCK_ADMIN_APP_URL>/sign-in?token=…` for staff emails, `<MOCK_GUEST_APP_URL>/recover?token=…` for guest recovery.
+  - `GET /_dev/emails` — an HTML page with the emails, newest first. "Open link" opens the link the email would carry: `<MOCK_ADMIN_APP_URL>/sign-in?token=…` for staff emails, `<MOCK_ADMIN_APP_URL>/feedback?rating=low&status=unread` for low ratings, `<MOCK_GUEST_APP_URL>/recover?token=…` for guest recovery.
   - `GET /api/v1/_test/emails?to=…` — the same as JSON, for tests.
 
 `GET /api/v1/meta` returns an ephemeral VAPID public key, so the guest app can subscribe to push as usual.

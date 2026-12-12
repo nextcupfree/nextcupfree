@@ -44,6 +44,7 @@ export type TierLevel = Schemas["TierLevel"];
 export type CustomerTiers = Schemas["CustomerTiers"];
 export type CustomerTier = Schemas["CustomerTier"];
 export type Feedback = Schemas["Feedback"];
+export type FeedbackReason = Schemas["FeedbackReason"];
 export type Survey = Schemas["Survey"];
 export type SurveyStatus = Schemas["SurveyStatus"];
 export type SurveyQuestion = Schemas["SurveyQuestion"];

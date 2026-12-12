@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from "react-router";
 import { AccountPage } from "../features/account/index.ts";
 import { InvitePage, SignInPage, SignUpPage } from "../features/auth/index.ts";
 import { RegistersPage } from "../features/registers/index.ts";
-import { lazyFeedbackPage } from "../features/feedback/index.ts";
+import { lazyFeedbackPage, lazyFeedbackStatsPage } from "../features/feedback/index.ts";
 import { RegisterPage } from "../features/scan-feed/index.ts";
 import { lazySocialCallbackPage } from "../features/social/index.ts";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
@@ -61,6 +61,7 @@ export const routes: RouteObject[] = [
               { path: "reports/builder", lazy: async () => ({ Component: (await import("../features/reports/index.ts")).ReportBuilderPage }) },
               { path: "reports/builder/:reportId", lazy: async () => ({ Component: (await import("../features/reports/index.ts")).ReportBuilderPage }) },
               { path: "feedback", lazy: lazyFeedbackPage },
+              { path: "feedback/stats", lazy: lazyFeedbackStatsPage },
               { path: "plan", lazy: async () => ({ Component: (await import("../features/plan/index.ts")).PlanPage }) },
               { path: "segments", lazy: async () => ({ Component: (await import("../features/segments/index.ts")).SegmentsPage }) },
               { path: "segments/new", lazy: async () => ({ Component: (await import("../features/segments/index.ts")).SegmentEditorPage }) },

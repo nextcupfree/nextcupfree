@@ -79,6 +79,15 @@ function answer(call: ServerCall) {
     case "redemptions":
       if (q.dimensions?.[0] === "staffId") return result(byId("staffId"), [["stf_owner", 2]]);
       return result(byTime(), [["2026-11-30T00:00:00Z", 1]]);
+    case "feedback": {
+      const measure = q.measures?.[0] ?? "count";
+      if (measure === "count" && !q.dimensions) return result(count, [[filters.some((f) => f.field === "rating") ? 3 : 12]]);
+      if (measure === "count") return result([{ name: "rating", type: "number" }, count[0]], [[2, 3], [5, 9]]);
+      if (!q.dimensions) return result([{ name: measure, type: "number" }], [[4.25]]);
+      if (q.dimensions[0] === "createdAt") return result(byTime(measure), [["2026-12-06T21:00:00Z", 3], ["2026-12-13T21:00:00Z", 5]]);
+      if (q.dimensions[0] === "locationId") return result(byId("locationId", measure), [["loc_2", 3.5], ["loc_1", 4]]);
+      return result(byId("staffId", measure), [["stf_2", 2], [null, 4.96]]);
+    }
     default:
       return result(byTime(), [["2026-11-30T00:00:00Z", 1]]);
   }
@@ -126,11 +135,17 @@ describe("ReportsPage", () => {
       "Guests by location",
       "Stamps by cashier",
       "Rewards by cashier",
+      "Average rating",
+      "Low ratings",
+      "Feedback by rating",
+      "Rating by week",
+      "Rating by location",
+      "Rating by cashier",
       "Top guests",
       "Saved reports",
     ]);
     const queries = s.find("POST /query");
-    expect(queries).toHaveLength(15);
+    expect(queries).toHaveLength(20);
     expect(queries.every((c) => (c.body as Body).timeZone === "Europe/Moscow")).toBe(true);
   });
 
@@ -151,7 +166,7 @@ describe("ReportsPage", () => {
   it("locks the breakdowns on the free plan and runs nothing for them", async () => {
     const s = server();
     await openPage(s);
-    for (const name of ["Visits by location", "Guests by location", "Stamps by cashier", "Rewards by cashier"]) {
+    for (const name of ["Visits by location", "Guests by location", "Stamps by cashier", "Rewards by cashier", "Rating by location", "Rating by cashier"]) {
       expect(within(card(name)).getByText(/Available on a paid plan/)).toBeTruthy();
     }
     const dims = s.find("POST /query").map((c) => (c.body as Body).dimensions?.[0]);
@@ -186,6 +201,20 @@ describe("ReportsPage", () => {
     expect(within(card("Retention, 7 days")).getByText("3 of 12 customers")).toBeTruthy();
     expect(within(card("Retention, 30 days")).getByText("—")).toBeTruthy();
     expect(within(card("Retention, 90 days")).getByText("50%")).toBeTruthy();
+  });
+
+  it("shows ratings with one decimal, the trend on the axis 1–5, and links to all Feedback statistics", async () => {
+    await openPage(server(), paid);
+    expect(within(card("Average rating")).getByText("4.3")).toBeTruthy();
+    expect(within(card("Low ratings")).getByText("25%")).toBeTruthy();
+    expect(within(card("Low ratings")).getByText("3 of 12 ratings")).toBeTruthy();
+    const rows = (name: string) => within(within(card(name)).getByRole("table")).getAllByRole("row").map((r) => r.textContent);
+    expect(rows("Feedback by rating")).toEqual(["RatingFeedback by rating", "23", "59"]);
+    expect(rows("Rating by location").slice(1)).toEqual(["Тверская, 73.5", "Ленина, 14.0"]);
+    expect(rows("Rating by cashier").slice(1)).toEqual(["Вера2.0", "No cashier5.0"]);
+    const points = Array.from(card("Rating by week").querySelectorAll("circle")).map((c) => c.getAttribute("cy"));
+    expect(points).toEqual(["50", "0"]);
+    expect(screen.getByRole("link", { name: "All feedback statistics" }).getAttribute("href")).toBe("/feedback/stats");
   });
 
   it("draws charts with a data table in local dates", async () => {

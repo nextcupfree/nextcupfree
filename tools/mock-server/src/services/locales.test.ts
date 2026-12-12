@@ -47,7 +47,7 @@ describe("email locales", () => {
     const { app, lastEmail } = setup();
     signUp(app, { email: "kk@example.test", businessName: "Қала", locale: "kk" });
     expect(lastEmail()).toMatchObject({ kind: "sign-up", locale: "kk" });
-    const { session } = verifyEmailLink(app, lastEmail().token, false);
+    const { session } = verifyEmailLink(app, lastEmail().token!, false);
     expect(session.staff.locale).toBe("kk");
     emailLink(app, { email: "kk@example.test" });
     expect(lastEmail()).toMatchObject({ kind: "sign-in", locale: "kk" });
@@ -64,7 +64,7 @@ describe("email locales", () => {
     const token = new URL(invite(app, owner, { role: "cashier" }).inviteUrl).pathname.split("/").pop()!;
     acceptInvite(app, { token, email: "new@example.test", displayName: "Dilnoza" });
     expect(lastEmail()).toMatchObject({ kind: "invite", locale: "uz" });
-    expect(verifyEmailLink(app, lastEmail().token, false).session.staff.locale).toBe("uz");
+    expect(verifyEmailLink(app, lastEmail().token!, false).session.staff.locale).toBe("uz");
   });
 
   it("writes the recovery email in the language of Accept-Language", () => {

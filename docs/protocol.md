@@ -2,7 +2,7 @@
 
 # Протокол v0.1 — черновик
 
-> **Статус: v0.1 (`0.1.2`), контракт закреплён.** Транспорт: REST + SSE. Весь протокол формально описан в [`packages/protocol/openapi/openapi.yaml`](../packages/protocol/openapi/openapi.yaml), документы вне HTTP — в [`packages/protocol/schemas`](../packages/protocol/schemas). Сервер реализует весь контракт. Этот документ задаёт смысл протокола.
+> **Статус: v0.1 (`0.1.3`), контракт закреплён.** Транспорт: REST + SSE. Весь протокол формально описан в [`packages/protocol/openapi/openapi.yaml`](../packages/protocol/openapi/openapi.yaml), документы вне HTTP — в [`packages/protocol/schemas`](../packages/protocol/schemas). Сервер реализует весь контракт. Этот документ задаёт смысл протокола.
 
 ## Общее
 
@@ -33,7 +33,7 @@
 
 `GET /meta` → 
 ```json
-{ "protocol": "0.1.2", "supports": ">=0.1.0 <0.2.0", "vapidPublicKey": "B...", "limits": { "queryMaxRows": 10000 } }
+{ "protocol": "0.1.3", "supports": ">=0.1.0 <0.2.0", "vapidPublicKey": "B...", "limits": { "queryMaxRows": 10000 } }
 ```
 
 `vapidPublicKey` есть, только когда на сервере настроены уведомления. `planOffers` — что владелец может оплатить онлайн (см. «Оплата тарифа»); нет поля или пустой список — онлайн-оплата выключена. `socialProviders` — включённые на сервере провайдеры входа (`telegram`, `yandex`, `vk`, `google`, `apple`), см. «Вход через провайдеров»; нет поля или пустой список — вход через провайдеров выключен. `walletProviders` — включённые кошельки (`apple`, `google`), см. «Карты в Wallet»; нет поля или пустой список — карты в Wallet выключены.
@@ -83,7 +83,7 @@
 | `business` | `name`, `plan: { id?, features: string[], quotas: {…} }` (действующий тариф, см. «Тариф и пробный период»), `trial: { status, endsAt? }` (пробный период), `paidPeriod: { status, endsAt? }` (оплаченный период, см. «Оплата тарифа»), `logoImageId?` (логотип, см. «Картинки и брендинг») |
 | `location` | `name`, `address`, `timezone?` (часовой пояс IANA, например `Europe/Moscow`, для тихих часов; сервер проверяет имя), `coordinates?: { lat, lng }` (где точка, для карт в Wallet; см. «Карты в Wallet») |
 | `register` | `locationId`, `name`, `code` (Register code, выдаёт сервер) |
-| `staff` | `role: owner\|cashier`, `locationIds?` (точки кассира, см. «Точки программы и кассира»), `displayName`, `email?`, `locale?` (язык сотрудника; `email` и `locale` видят только сам сотрудник и Owner, см. «Языки») |
+| `staff` | `role: owner\|cashier`, `locationIds?` (точки кассира, см. «Точки программы и кассира»), `displayName`, `email?`, `locale?` (язык сотрудника; `email` и `locale` видят только сам сотрудник и Owner, см. «Языки»), `lowRatingEmails?` (письма о низких оценках, см. «Отзывы владельцу»; каждый Owner видит только свою настройку) |
 | `program` | `mechanic`, `counters`, `rewards`, `reminders?`, `referral?`, `tiers?`, `happyHours?`, `birthday?`, `locationIds?` (точки программы, см. «Точки программы и кассира»), `assetPack`, `active` |
 | `customer` | `marker`, `pushReady`, `balances: { [programId]: { [counter]: number } }`, `balanceExpiresAt?: { [programId]: { [counter]: время } }` (когда сгорит баланс, см. «Баллы, чеки и сгорание»), `tiers?: { [programId]: { level, value, next? } }` (уровень, см. «Уровни»), `birthdayBonus?: { [programId]: статус }` (подарок ко дню рождения, без самой даты, см. «День рождения»), `lastSeenAt` |
 | `segment` | `query` (язык отчётов, набор данных `customers`) |
@@ -91,7 +91,7 @@
 | `image` | `contentType`, `bytes`, `width`, `height`, `url` (загружается через `POST /images`, см. «Картинки и брендинг») |
 | `card-import` | `programId`, `counter`, `amount`, `label?`, `status`, `expiresAt`, `claimedAt?`, `customerId?` (создаётся командой `cardImport.create`, см. «Перенос карт») |
 | `plan-payment` | `offerId`, `days`, `price`, `status`, `confirmationUrl?`, `paidFrom?`, `paidUntil?`, `staffId`, `settledAt?` (создаётся командой `planPayment.create`, см. «Оплата тарифа») |
-| `feedback` | `customerId`, `rating`, `text?`, `locationId?`, `readAt?` (отзыв гостя владельцу, см. «Отзывы владельцу») |
+| `feedback` | `customerId`, `rating`, `reasons?`, `text?`, `locationId?`, `staffId?`, `readAt?`, `resolvedAt?`, `note?` (отзыв гостя владельцу, см. «Отзывы владельцу») |
 | `survey` | `title`, `questions`, `status: draft\|active\|closed`, `showAfterAccrual`, `reward?`, `responses`, `activatedAt?`, `closedAt?` (опрос, см. «Опросы») |
 | `survey-response` | `surveyId`, `customerId`, `answers`, `rewardStatus?` (ответ гостя на опрос, см. «Опросы») |
 | `partner` | `business` (партнёр), `myOffer?`, `theirOffer?`, `stats: { joined, firstPurchases }`, `sent` (партнёрство со стороны своего бизнеса, создаётся командой `partnerInvite.accept`, см. «Партнёры») |
@@ -292,7 +292,7 @@ GET  /guest/code                     → { code, expiresAt } — Guest code дл
 PATCH /guest/customers/{id}/attrs    { patch } — только область client
 POST /guest/customers/{id}/referral-link → { url, code } — Referral link гостя (см. «Приглашение друга»)
 POST /guest/referrals/accept         { code } → { businessId, cards } — принять приглашение друга
-POST /guest/customers/{id}/feedback  { rating, text? } → { id, createdAt } — отзыв владельцу (см. «Отзывы владельцу»)
+POST /guest/customers/{id}/feedback  { rating, reasons?, text? } → { id, createdAt } — отзыв владельцу (см. «Отзывы владельцу»)
 POST /guest/customers/{id}/survey-responses { surveyId, answers } → { id, reward?, createdAt } — ответ на опрос (см. «Опросы»)
 POST /guest/partner-offers/{partnerId}/join { customerId } → { businessId, cards } — получить карту у партнёра (см. «Партнёры»)
 PUT  /guest/customers/{id}/birthday  { month, day, consent } → { month, day, setAt, changeableAt } — день рождения (см. «День рождения»)
@@ -430,11 +430,13 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | `scans` | все сканы | `id`, `customerId`, `registerId`, `locationId` (id), `createdAt` (время скана) |
 | `redemptions` | все списания | `id`, `customerId`, `programId` (id), `kind` (текст: `reward`, `discount`), `rewardId` (у скидки `null`), `counter`, `status` (текст), `cost`, `receiptAmount` (число), `staffId`, `registerId`, `locationId` (id), `requestedAt`, `expiresAt`, `confirmedAt`, `createdAt` (= `requestedAt`) (время) |
 | `notifications` | служебные уведомления, уведомления рассылок и напоминания клиентам бизнеса | `id`, `kind` (текст: `redemption.confirm`, `broadcast`, `reminder.almostThere`, `reminder.rewardWaiting`, `reminder.winBack`, `reminder.expiring`, `reminder.birthday`, `referral.rewarded`), `customerId`, `broadcastId` (id), `createdAt` (время) |
+| `feedback` | отзывы владельцу | `id`, `customerId`, `locationId`, `staffId` (id), `rating` (число), `text` (текст), `readAt`, `resolvedAt`, `createdAt` (время) |
+| `feedbackReasons` | причины оценок: одна строка на каждую причину отзыва; отзывов без причин здесь нет | `id` (id отзыва), `customerId`, `locationId`, `staffId` (id), `reason` (текст), `rating` (число), `createdAt` (время) |
 | `entities:x-<вид>` | пользовательские сущности этого вида | `id`, `createdAt`, `updatedAt` (время), `attrs.<область>.<путь>` |
 
-`customerId` — действующий клиент (после объединения карт при восстановлении), как в журнале операций. Строки удалённых гостей остаются во всех наборах, кроме `customers`, обезличенными. Owner читает все области attrs.
+`customerId` — действующий клиент (после объединения карт при восстановлении), как в журнале операций. Строки удалённых гостей остаются обезличенными во всех наборах, кроме `customers`, `feedback` и `feedbackReasons`: отзывы удаляются вместе с данными гостя. Owner читает все области attrs.
 
-`locationId` — точка кассы строки на момент запроса: если кассу перенести в другую точку, её история переходит вместе с ней. У строки без кассы (например, `adjustment`) — `null`. Это поле есть только в отчётах, в списках сущностей его нет.
+`locationId` — точка кассы строки на момент запроса: если кассу перенести в другую точку, её история переходит вместе с ней. У строки без кассы (например, `adjustment`) — `null`. Это поле есть только в отчётах, в списках сущностей его нет. У отзывов `locationId` и `staffId` другие: они записаны в самом отзыве (см. «Отзывы владельцу») и не меняются. Заметки владельца к отзывам (`note`) в отчётах нет.
 
 - **Операторы фильтров:** `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, `contains`, `exists`. Время — абсолютное (RFC 3339) или относительное от момента запроса: `-12h`, `-30d`, `-2w` (неделя — 7 дней), `-1m` (30 дней), `-1y` (365 дней).
 - **Меры:** `count`; `countDistinct:<поле>` — для любого поля, кроме attrs; `sum:` и `avg:` — только для чисел; `min:` и `max:` — для чисел и времени. Без `measures` (или с пустым списком) мера одна — `count`. Повтор меры — ошибка.
@@ -461,7 +463,7 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 
 - **Поля** `fields` — колонки в этом порядке, с именами как в запросе. Допустимы поля набора из таблицы выше, включая `attrs.<область>.<путь>`. Без `fields` выгружаются все поля набора, кроме attrs, в порядке таблицы; attrs — только если перечислены. Пустой список — ошибка `fields`, неизвестное или повторное поле — `fields.<i>`.
 - **Фильтры** — как в `/query`.
-- **Порядок:** сначала `order` (только по выгружаемым колонкам), затем по `createdAt` и по `id` по возрастанию, поэтому порядок строк всегда один и тот же.
+- **Порядок:** сначала `order` (только по выгружаемым колонкам), затем по `createdAt` и по `id` по возрастанию (в `feedbackReasons` ещё и по `reason`: у причин одного отзыва общий `id`), поэтому порядок строк всегда один и тот же.
 - **Предел:** `limit` по умолчанию и максимум — `limits.queryMaxRows`. В JSON обрезку показывает `truncated`; в CSV такого признака нет: если важно общее число строк, сначала посчитайте его через `/query`.
 - **JSON** (`format: "json"`) — `QueryResult`, как у `/query`. Время — момент RFC 3339 в UTC, `timeZone` на него не влияет.
 - **CSV** (`format: "csv"`): `text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="<набор>.csv"` (для `entities:x-<вид>` — `x-<вид>.csv`), `Cache-Control: no-store`.
@@ -480,7 +482,7 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
   "requiresFeature": "reports.builder" }
 ```
 
-Вид `view.type`: `number`, `line`, `bar`, `table` или `ratio` — доля: первая мера `query`, делённая на первую меру запроса `denominator`. `view.fold: "weekday"` сворачивает дни в дни недели, `view.format: "money"` показывает значения (копейки) в рублях. Описание с `mechanic` админка показывает, только пока есть включённая программа с этой механикой (например, отчёты по баллам и чекам — `"mechanic": "points"`). Часовой пояс админка подставляет сама, в описании его нет.
+Вид `view.type`: `number`, `line`, `bar`, `table` или `ratio` — доля: первая мера `query`, делённая на первую меру запроса `denominator`. `view.fold: "weekday"` сворачивает дни в дни недели, `view.format: "money"` показывает значения (копейки) в рублях, `"rating"` — среднюю оценку 1–5 с одним знаком после запятой, а линию рисует на постоянной шкале от 1 до 5. Описание с `mechanic` админка показывает, только пока есть включённая программа с этой механикой (например, отчёты по баллам и чекам — `"mechanic": "points"`). Часовой пояс админка подставляет сама, в описании его нет.
 
 ### Атрибуты карты гостя
 
@@ -835,14 +837,45 @@ GET  /images/{imageId}   байты картинки, без входа
 
 **Feedback** (отзыв владельцу) — личный отзыв гостя, который видит только владелец бизнеса. Публичный отзыв на картах — это Review link, он не связан с отзывом владельцу.
 
-`POST /guest/customers/{customerId}/feedback` `{ rating, text? }` → `201 { id, createdAt }`, на любом тарифе:
+`POST /guest/customers/{customerId}/feedback` `{ rating, reasons?, text? }` → `201 { id, createdAt }`, на любом тарифе:
 
 - `rating` — 1–5;
+- `reasons` — по желанию, причины оценки (**Feedback reason**): `taste` (вкус), `service` (обслуживание), `speed` (скорость), `cleanliness` (чистота), `atmosphere` (атмосфера), `price` (цена). При оценке 4–5 это похвала, при низкой оценке (1–3) — жалоба. Неизвестная или повторная причина — `VALIDATION_FAILED`, `details.field: "reasons.<i>"`;
 - `text` — по желанию, сервер обрезает пробелы по краям, не больше 1000 символов; переносы строк можно, другие управляющие символы — `VALIDATION_FAILED`, `details.field: "text"`;
 - чужой, неизвестный или удалённый клиент — `NOT_FOUND`;
 - не больше одного отзыва от клиента за скользящие 24 часа — `LIMIT_EXCEEDED`, `details.limit: "feedback"`, `details.retryAfterSeconds`.
 
-Отзыв — сущность ядра `feedback`: `customerId`, `rating`, `text?`, `locationId?` (точка последнего скана клиента), `readAt?`, `createdAt`. Её видит только Owner (кассиру — `FORBIDDEN`), список идёт от новых к старым, фильтры — `readAt` (`exists`), `rating`, `locationId`, `customerId`, `createdAt`. `PATCH /entities/feedback/{id}` `{ "read": true }` один раз ставит `readAt` (повтор оставляет первое время), `DELETE` удаляет отзыв. Создать или изменить отзыв по-другому нельзя. Гость свои отзывы не читает. После объединения карт отзыв показывает действующего клиента, а при удалении данных гостя его отзывы удаляются: в тексте могут быть личные данные.
+Отзыв — сущность ядра `feedback`. Её видит только Owner (кассиру — `FORBIDDEN`), список идёт от новых к старым, фильтры — `readAt` и `resolvedAt` (`exists`), `rating`, `locationId`, `staffId`, `customerId`, `createdAt`.
+
+| Поле | Что значит |
+|---|---|
+| `customerId`, `rating`, `text?`, `createdAt` | кто, какая оценка, комментарий, когда |
+| `reasons?` | причины оценки в порядке списка выше; нет, если гость их не выбрал |
+| `locationId?` | точка последнего скана клиента |
+| `staffId?` | сотрудник последнего начисления (`accrual`) этому клиенту за 24 часа до отзыва, с учётом объединённых карт; нет, если такого начисления не было. Записывается один раз и не пересчитывается, остаётся и после удаления кассира |
+| `readAt?` | когда владелец впервые прочитал отзыв |
+| `resolvedAt?` | когда владелец отметил отзыв разобранным (**Resolved feedback**); нет, пока отзыв открыт |
+| `note?` | заметка владельца для себя, 1–1000 символов |
+
+`PATCH /entities/feedback/{id}` принимает хотя бы одно поле, пустое изменение — `VALIDATION_FAILED`:
+
+- `"read": true` один раз ставит `readAt` (повтор оставляет первое время);
+- `"resolved": true` один раз ставит `resolvedAt`, а если отзыв не прочитан, то и `readAt`; `"resolved": false` убирает `resolvedAt`;
+- `"note"` заменяет заметку (правила текста те же, что у `text`, но пустая — ошибка `note`), `null` удаляет её.
+
+`DELETE` удаляет отзыв. Создать или изменить отзыв по-другому нельзя. Кассира, отметку о разборе и заметку гость не видит. Гость свои отзывы не читает. После объединения карт отзыв показывает действующего клиента, а при удалении данных гостя его отзывы удаляются: в тексте могут быть личные данные.
+
+Статистика отзывов строится языком отчётов по наборам `feedback` и `feedbackReasons`, отдельных запросов для неё нет ([ADR-0018](adr/0018-feedback-statistics.md)).
+
+### Письмо о низкой оценке
+
+Низкая оценка (**Low rating**) — 1–3. О ней сервер пишет на email каждому действующему Owner, у которого есть email и включена настройка `lowRatingEmails` (по умолчанию включена). Язык письма — `locale` получателя.
+
+- Бизнес получает не больше одного письма за скользящий час. О первой низкой оценке письмо уходит сразу, следующие за этот час собираются в одно письмо, когда час пройдёт.
+- Отзывы, которые владелец успел прочитать или удалить, в письмо не попадают; если других нет, письма нет.
+- В письме — оценка, точка и причины (если отзывов несколько — их число) и ссылка на список отзывов в админке. Текста гостя в письме нет: это могут быть личные данные.
+
+Настройку меняет только сам владелец: `PATCH /entities/staff/{свой id}` `{ "lowRatingEmails": false }`. Отказы — те же и в том же порядке, что у `locale` (см. «Языки»): кассиру и для чужой записи — `FORBIDDEN`.
 
 ## Опросы
 
@@ -1106,7 +1139,7 @@ GET  /images/{imageId}   байты картинки, без входа
 | Текст | Язык |
 |---|---|
 | Строки интерфейса приложений | язык приложения: выбор человека в приложении, иначе язык браузера |
-| Письма сотруднику: вход | `locale` получателя (`StaffMember.locale`) |
+| Письма сотруднику: вход, низкая оценка | `locale` получателя (`StaffMember.locale`) |
 | Письмо регистрации бизнеса | `locale` из `POST /auth/sign-up` или `POST /auth/social/{provider}/start`, без него `ru`; если адрес уже принадлежит сотруднику, приходит письмо входа на его языке |
 | Письмо по приглашению сотрудника | `locale` владельца, создавшего приглашение |
 | Письмо восстановления гостю | заголовок `Accept-Language` запроса `POST /guest/recovery/email` |
@@ -1122,7 +1155,7 @@ GET  /images/{imageId}   байты картинки, без входа
 1. кассир меняет что-то кроме `locale` — `FORBIDDEN` (как раньше, кассир не меняет сущности);
 2. значение не из `Locale` — `VALIDATION_FAILED`, `details.field: "locale"`;
 3. неизвестный сотрудник — `NOT_FOUND`; кассиру чужой сотрудник — `FORBIDDEN`;
-4. `locale` в изменении другого сотрудника, даже от владельца, — `FORBIDDEN`, и другие поля этого запроса тоже не меняются.
+4. `locale` или `lowRatingEmails` в изменении другого сотрудника, даже от владельца, — `FORBIDDEN`, и другие поля этого запроса тоже не меняются.
 
 **`Accept-Language`.** SDK отправляет язык приложения в заголовке `Accept-Language` каждого запроса. Сервер читает его там, где пишет текст человеку без сохранённого языка, — сейчас это письмо восстановления гостю. Из списка сервер берёт поддерживаемый тег с самым большим `q` (при равных `q` — первый в списке; теги с `q=0` и `*` пропускаются). Тег сравнивается по первой части, без учёта регистра: `uz`, `uz-Latn`, `uz-UZ`, `uz-Latn-UZ` → `uz` (`uz-Cyrl` тоже `uz`: узбекские тексты есть только латиницей); `kk-KZ` → `kk`; `de-AT` → `de`; `en-GB` → `en`. Нет поддерживаемого тега, заголовок испорчен или его нет — `ru`. Из-за заголовка запрос не получает отказ. Например, `fr-FR, uz-Latn;q=0.9, ru;q=0.8` → `uz`.
 
@@ -1215,7 +1248,7 @@ POST   /wallet/apple/v1/log  { logs } → 200
 | `POST /_test/plan-payments/{id}/settle` | сообщает результат оплаты тарифа вместо платёжного провайдера (`succeeded` или `canceled`); уже завершённая оплата не меняется (см. «Оплата тарифа») |
 | `POST /_test/social/authorize` | отвечает параметрами, которые имитация провайдера вернула бы в приложение для состояния `state` и кабинета `subject` (`email`, `emailVerified` — что сообщает провайдер; имитации Telegram и VK ID, как и настоящие, email не сообщают, имитации Google и Apple сообщают подтверждённый); их передают в `…/complete`. Имитация Apple, как и настоящий Apple, отвечает формой: чтобы пройти весь путь, параметры вместе с `state` отправляют в `POST /social/apple/return/<app>` и в `…/complete` передают то, что пришло в `Location`. В тестовых сборках `authorizeUrl` имитации содержит параметр `state` |
 | `GET /_test/notifications?customerId=` | уведомления, которые сервер отправил бы (в тестовой сборке ничего не доставляется), с payload и `confirmToken`; рассылка появляется, когда наступило время доставки получателю, напоминание — когда оно доставлено |
-| `GET /_test/emails?to=` | письма, которые сервер отправил бы: вход, регистрация, приглашение, восстановление — с токенами |
+| `GET /_test/emails?to=` | письма, которые сервер отправил бы: вход, регистрация, приглашение, восстановление — с токенами, низкая оценка (`low-rating`) — без токена |
 | `GET /_test/wallet-updates?customerId=` | обновления карт в Wallet, которые сервер отправил бы: пуш Apple на зарегистрированное устройство (`apns`), обновление объекта или класса Google (`object`, `class`) — с балансом на карте, состоянием и признаком уведомления |
 
 ## См. также

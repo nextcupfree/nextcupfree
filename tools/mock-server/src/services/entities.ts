@@ -16,7 +16,7 @@ import { cashierSeesCustomer, type StaffCaller, worksIn } from "./access.ts";
 import { initialAttrs } from "./attrs.ts";
 import { cancelRecipients } from "./broadcasts.ts";
 import { cardImportsOf, deleteCardImport } from "./card-imports.ts";
-import { feedbackOf, markRead } from "./feedback.ts";
+import { feedbackOf, patchFeedback } from "./feedback.ts";
 import { imagesOf, removeImage } from "./images.ts";
 import { planPaymentsOf, planPaymentView } from "./plan-payments.ts";
 import { checkCreateFeature, createSurvey, deleteSurvey, responsesOf, responseView, surveysOf, surveyView, updateSurvey } from "./surveys.ts";
@@ -168,7 +168,7 @@ const kinds: Record<string, Kind> = {
     hasAttrs: false,
     newestFirst: true,
     patchSchema: "FeedbackPatch",
-    update: (app, _c, rec) => markRead(app, rec.id),
+    update: (app, _c, rec, patch) => patchFeedback(app, rec.id, patch as S["FeedbackPatch"]),
     remove: (app, _c, rec) => void app.store.feedback.delete(rec.id),
   },
 
@@ -322,9 +322,13 @@ const kinds: Record<string, Kind> = {
         log.debug("locale of another staff member refused", { viewer: c.viewer });
         throw forbidden("only the staff member changes their own locale");
       }
+      if (s.id !== c.staff.id && patch["lowRatingEmails"] !== undefined) {
+        log.debug("low rating emails of another staff member refused", { viewer: c.viewer });
+        throw forbidden("only the Owner themselves changes their low rating emails");
+      }
       if (s.id === c.staff.id && patch["role"] !== undefined && patch["role"] !== s.role) throw invalid("role", "the Owner cannot change their own role");
       patchLocationIds(app, c.business.id, s, patch, "staff");
-      set(s, patch, ["role", "displayName", "locale"]);
+      set(s, patch, ["role", "displayName", "locale", "lowRatingEmails"]);
     },
     remove: (app, c, rec) => {
       const s = rec as StaffRec;

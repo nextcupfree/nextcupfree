@@ -1,5 +1,5 @@
 // Dev panel: `GET /_dev/emails` lists the emails the mock would have sent, as clickable links
-// into the admin app (sign-in, sign-up, invite) or the guest app (recovery). No scripts.
+// into the admin app (sign-in, sign-up, invite, low ratings) or the guest app (recovery). No scripts.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { App } from "../app.ts";
 import { emailLink } from "../models/email.ts";

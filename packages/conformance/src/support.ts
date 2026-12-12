@@ -453,12 +453,41 @@ export async function lastNotification(customerId: string) {
   return n;
 }
 
-/** The newest email of a kind the server would have sent to an address. */
+/** The newest email with a one-time link of a kind the server would have sent to an address. */
 export async function lastEmail(to: string, kind: "sign-in" | "sign-up" | "invite" | "guest-recovery") {
   const { items } = await admin.client.testSupport.emails({ to });
   const e = items.find((x) => x.kind === kind);
   if (!e) throw new Error(`no ${kind} email to ${to}`);
-  return e;
+  if (e.token === undefined) throw new Error(`${kind} email to ${to} has no token`);
+  return { ...e, token: e.token };
+}
+
+/** Emails about low ratings to an address, newest first. */
+export async function lowRatingEmails(to: string) {
+  const { items } = await admin.client.testSupport.emails({ to });
+  return items.filter((x) => x.kind === "low-rating");
+}
+
+/** Waits until an address has `count` emails about low ratings (they are sent in the background). */
+export async function waitForLowRatingEmails(to: string, count: number, timeoutMs = 5000) {
+  const deadline = performance.now() + timeoutMs;
+  for (;;) {
+    const items = await lowRatingEmails(to);
+    if (items.length >= count) return items;
+    if (performance.now() > deadline) throw new Error(`${to}: ${items.length} low-rating email(s) after ${timeoutMs} ms, expected ${count}`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
+/** Invites a staff member by email and signs them in: unlike `staff`, they have an address. */
+export async function staffWithEmail(inviter: Actor, name: string, role: "owner" | "cashier") {
+  const invite = await inviter.client.commands.staffInvite({ role });
+  const token = new URL(invite.inviteUrl, origin).pathname.split("/").pop() ?? "";
+  const email = freshEmail(name);
+  const actor = new Actor(name);
+  await actor.client.auth.acceptInvite({ token, email, displayName: name });
+  const session = await actor.client.auth.verifyEmailLink({ token: (await lastEmail(email, "invite")).token });
+  return { actor, email, staffId: session.staff.id };
 }
 
 let emailSeq = 0;

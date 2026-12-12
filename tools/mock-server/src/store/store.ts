@@ -33,6 +33,8 @@ export type BusinessRec = {
   logoImageId?: string;
   attrs: Attrs;
   createdAt: number;
+  /** When the last email about low ratings went out (one per rolling hour). */
+  lowRatingMailAt?: number;
 };
 export type ImageRec = {
   id: string;
@@ -77,6 +79,8 @@ export type StaffRec = {
   email?: string;
   /** Language of the emails to this staff member; the earliest Owner's is the business's (docs/protocol.md «Языки»). */
   locale: S["Locale"];
+  /** An Owner's own setting: `false` turns the emails about low ratings off. */
+  lowRatingEmails?: boolean;
   attrs: Attrs;
   createdAt: number;
   passkeys: PasskeyRec[];
@@ -175,9 +179,18 @@ export type FeedbackRec = {
   businessId: string;
   customerId: string;
   rating: number;
+  /** In the order of `FeedbackReason`; empty without any. */
+  reasons: S["FeedbackReason"][];
   text?: string;
   locationId?: string;
+  /** Staff member of the latest accrual in the 24 hours before; never recalculated. */
+  staffId?: string;
   readAt?: number;
+  resolvedAt?: number;
+  /** The Owner's note. */
+  note?: string;
+  /** A low rating waiting for the next email to the Owners. */
+  alertPending?: boolean;
   createdAt: number;
 };
 /** A Survey of the Owner (docs/protocol.md «Опросы»). */
@@ -340,9 +353,11 @@ export type SocialStateRec = {
 };
 /** What the simulated provider reported for an authorization code. */
 export type SocialCodeRec = { code: string; state: string; provider: string; subject: string; email?: string; emailVerified: boolean };
-export type EmailKind = "sign-in" | "sign-up" | "invite" | "guest-recovery";
-/** An email the server would send; `subject` and `text` are in `locale` (the dev panel shows them, `/_test/emails` does not). */
-export type EmailRec = { to: string; kind: EmailKind; token: string; sentAt: number; locale: S["Locale"]; subject: string; text: string };
+/** Emails with a one-time link. */
+export type LinkEmailKind = "sign-in" | "sign-up" | "invite" | "guest-recovery";
+export type EmailKind = LinkEmailKind | "low-rating";
+/** An email the server would send (`token` unless `low-rating`); `subject` and `text` are in `locale` (the dev panel shows them, `/_test/emails` does not). */
+export type EmailRec = { to: string; kind: EmailKind; token?: string; sentAt: number; locale: S["Locale"]; subject: string; text: string };
 export type NotificationRec = {
   id: string;
   businessId: string;

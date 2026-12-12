@@ -1,0 +1,11 @@
+{
+  "id": "feedback-rating",
+  "title": { "ru": "Средняя оценка", "en": "Average rating", "kk": "Орташа баға", "uz": "Oʻrtacha baho", "de": "Durchschnittliche Bewertung" },
+  "description": { "ru": "По отзывам гостей за 30 дней", "en": "From guest feedback, last 30 days", "kk": "Қонақтар пікірлері бойынша, соңғы 30 күн", "uz": "Mehmonlar fikrlari boʻyicha, oxirgi 30 kun", "de": "Aus dem Feedback der Gäste, letzte 30 Tage" },
+  "query": {
+    "dataset": "feedback",
+    "measures": ["avg:rating"],
+    "filters": [{ "field": "createdAt", "op": "gte", "value": "-30d" }]
+  },
+  "view": { "type": "number", "y": "avg:rating", "format": "rating" }
+}

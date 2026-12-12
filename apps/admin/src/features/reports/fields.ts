@@ -2,7 +2,7 @@
 // («Язык отчётов»); the builder E2E against the mock catches drift.
 import type { NameKind } from "./names.ts";
 
-export const datasets = ["customers", "operations", "scans", "redemptions", "notifications"] as const;
+export const datasets = ["customers", "operations", "scans", "redemptions", "notifications", "feedback", "feedbackReasons"] as const;
 export type Dataset = (typeof datasets)[number];
 
 export type FieldKind = "enum" | "id" | "text" | "number" | "boolean";
@@ -31,8 +31,11 @@ const notificationKinds = [
   "reminder.birthday",
 ] as const;
 
+const feedbackReasons = ["taste", "service", "speed", "cleanliness", "atmosphere", "price"] as const;
+
 const id = (name: string, ids: NameKind): FieldSpec => ({ name, kind: "id", ids, breakdown: true });
 const counter: FieldSpec = { name: "counter", kind: "text", breakdown: true };
+const rating: FieldSpec = { name: "rating", kind: "number", breakdown: true };
 
 /** Builder fields per dataset, in the order of the protocol table. */
 export const datasetFields: Record<Dataset, readonly FieldSpec[]> = {
@@ -60,15 +63,22 @@ export const datasetFields: Record<Dataset, readonly FieldSpec[]> = {
     { name: "cost", kind: "number", breakdown: false },
   ],
   notifications: [{ name: "kind", kind: "enum", values: notificationKinds, breakdown: true }],
+  feedback: [rating, id("locationId", "location"), id("staffId", "staff")],
+  feedbackReasons: [{ name: "reason", kind: "enum", values: feedbackReasons, breakdown: true }, rating, id("locationId", "location"), id("staffId", "staff")],
 };
 
-/** Measures per dataset: `count`, distinct guests where rows have a Customer, sums of numbers. */
+/** The measure of average ratings: shown with one decimal on the axis 1–5. */
+export const averageRating = "avg:rating";
+
+/** Measures per dataset: `count`, distinct guests where rows have a Customer, sums of numbers, average ratings. */
 export const datasetMeasures: Record<Dataset, readonly string[]> = {
   customers: ["count"],
   operations: ["count", "countDistinct:customerId", "sum:amount"],
   scans: ["count", "countDistinct:customerId"],
   redemptions: ["count", "countDistinct:customerId", "sum:cost"],
   notifications: ["count", "countDistinct:customerId"],
+  feedback: ["count", "countDistinct:customerId", averageRating],
+  feedbackReasons: ["count", "countDistinct:customerId", averageRating],
 };
 
 export function isDataset(value: unknown): value is Dataset {
