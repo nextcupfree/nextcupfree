@@ -1,5 +1,5 @@
 // Rubles typed by the Cashier ↔ kopecks of the protocol (`receiptAmount`).
-import type { Locale } from "@nextcupfree/ui";
+import { decimalSeparator, type Locale } from "@nextcupfree/ui";
 
 export { formatRubles } from "@nextcupfree/mechanics";
 
@@ -12,11 +12,6 @@ export function parseRubles(text: string): number | undefined {
   if (!match) return undefined;
   const kopecks = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
   return kopecks >= 1 && kopecks <= maxReceiptAmount ? kopecks : undefined;
-}
-
-/** The decimal separator of the UI language: «,» in ru, kk, uz and de, «.» in en. */
-function decimalSeparator(locale: Locale): string {
-  return new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === "decimal")?.value ?? ".";
 }
 
 /** Kopecks → the text for a rubles field: «560», «499,9» (decimal comma) or «499.9» (English). `parseRubles` reads it back. */

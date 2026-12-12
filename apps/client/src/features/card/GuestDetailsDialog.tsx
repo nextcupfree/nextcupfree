@@ -1,4 +1,4 @@
-import { Button, Stack, TextField, useT } from "@nextcupfree/ui";
+import { Button, Stack, TextField, useT, type MonthDay } from "@nextcupfree/ui";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
@@ -6,7 +6,7 @@ import { useCardsActions } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { errorCode } from "../../shared/errors.ts";
 import type { GuestCard } from "../../shared/types.ts";
-import { birthdayConsentKey, birthdayConsentMessages, birthdayConsentVersion, birthdayProgramOf, type MonthDay } from "./birthday.ts";
+import { birthdayConsentKey, birthdayConsentMessages, birthdayConsentVersion, birthdayProgramOf } from "./birthday.ts";
 import { BirthdayFields, StoredBirthday } from "./BirthdayFields.tsx";
 import { guestNameConsentKey, guestNameConsentMessages, guestNameMax, guestNameOf, guestNamePatch, hasNameConsent, isNameTooLong, normalizeGuestName } from "./guest-name.ts";
 import { cardMessages } from "./messages.ts";

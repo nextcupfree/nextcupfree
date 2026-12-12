@@ -6,5 +6,5 @@ export function ExpiryLine({ expiresAt, className }: { expiresAt: string | undef
   const t = useT(mechanicsMessages);
   const { formatDate } = useFormatters();
   if (!expiresAt) return null;
-  return <p className={className ?? "ncf-expiry"}>{t("expiry.line", { date: formatDate(expiresAt, { day: "numeric", month: "long" }) })}</p>;
+  return <p className={className ?? "ncf-expiry"}>{t("expiry.line", { date: formatDate(expiresAt, "dayMonth") })}</p>;
 }

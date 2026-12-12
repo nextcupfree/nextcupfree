@@ -1,4 +1,5 @@
 import type { ReportDefinition } from "@nextcupfree/reports";
+import { stubChromeIntl } from "@nextcupfree/ui/testing";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -201,6 +202,21 @@ describe("ReportsPage", () => {
     expect(within(card("Retention, 7 days")).getByText("3 of 12 customers")).toBeTruthy();
     expect(within(card("Retention, 30 days")).getByText("—")).toBeTruthy();
     expect(within(card("Retention, 90 days")).getByText("50%")).toBeTruthy();
+  });
+
+  it("shows days, dates and numbers in Kazakh without the browser's data", async () => {
+    const restore = stubChromeIntl();
+    try {
+      renderApp({ route: "/reports", session: paid, server: server({ "GET /entities/program": () => ({ body: { items: [pointsProgram()] } }) }), locale: "kk" });
+      await waitFor(() => expect(screen.queryAllByRole("status")).toHaveLength(0));
+      expect(await screen.findByRole("rowheader", { name: "дүйсенбі" })).toBeTruthy();
+      expect(screen.getAllByText("25%").length).toBeGreaterThan(0);
+      expect(screen.getByText("4,3")).toBeTruthy();
+      expect(screen.getAllByRole("rowheader", { name: "2026 ж. 08 жел." }).length).toBeGreaterThan(0);
+      expect(screen.getByText(/^1 234,50 ₽$/)).toBeTruthy();
+    } finally {
+      restore();
+    }
   });
 
   it("shows ratings with one decimal, the trend on the axis 1–5, and links to all Feedback statistics", async () => {

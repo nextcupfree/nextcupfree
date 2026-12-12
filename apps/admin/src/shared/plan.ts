@@ -1,5 +1,5 @@
 // Plan features (`business.plan.features`): the UI marks locked actions before the server refuses them.
-import type { Locale } from "@nextcupfree/ui";
+import { formatNumber, type Locale } from "@nextcupfree/ui";
 import type { Business, PaidPeriod, PlanOffer, Price, Trial } from "./types.ts";
 
 /** Sending and delivering Broadcasts at all (drafts and Segments can be saved on any plan). */
@@ -54,8 +54,8 @@ export function paidDaysLeft(paidPeriod: PaidPeriod, now: number): number | unde
  */
 export function formatPrice(price: Price, locale: Locale): string {
   const amount = price.amount / 100;
-  if (price.currency === "RUB") return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(amount)} ₽`;
-  return new Intl.NumberFormat(locale, { style: "currency", currency: price.currency, maximumFractionDigits: 0 }).format(amount);
+  if (price.currency === "RUB") return `${formatNumber(amount, locale, { maximumFractionDigits: 0 })} ₽`;
+  return formatNumber(amount, locale, { style: "currency", currency: price.currency, maximumFractionDigits: 0 });
 }
 
 /** How a Plan offer's period is named: the month and year offers by name, others by days. */

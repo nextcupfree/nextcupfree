@@ -1,5 +1,5 @@
 import { formatUnits } from "@nextcupfree/mechanics";
-import { Button, Stack, useLocale, useT, type Locale } from "@nextcupfree/ui";
+import { Button, formatNumber, Stack, useLocale, useT, type Locale } from "@nextcupfree/ui";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useCards } from "../../shared/cards-store.tsx";
@@ -12,7 +12,7 @@ const SurveyPrompt = lazy(async () => ({ default: (await import("./SurveyPrompt.
 /** «2 отметки» in the units of the reward's program; a plain number when the card does not show that program. */
 function rewardUnits(card: GuestCard, reward: SurveyReward, locale: Locale): string {
   const program = card.programs.find((p) => p.id === reward.programId);
-  return program ? formatUnits(locale, program, reward.amount) : new Intl.NumberFormat(locale).format(reward.amount);
+  return program ? formatUnits(locale, program, reward.amount) : formatNumber(reward.amount, locale);
 }
 
 /** «При следующей покупке: +2 отметки за опрос» while a Survey reward waits for the next staff accrual. */

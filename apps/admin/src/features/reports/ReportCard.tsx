@@ -66,12 +66,12 @@ const headerOfKind = { location: "reports.location", register: "reports.register
 export function ReportBody({ definition, data, timeZone, names }: ReportBodyProps) {
   const t = useT(reportsMessages);
   const { locale } = useLocale();
-  const { formatNumber, formatDate } = useFormatters();
+  const { formatNumber, formatDate, formatWeekday } = useFormatters();
   const { view } = definition;
   // `money` values are kopecks; avg can be fractional, so round to whole kopecks first.
   const formats = {
     money: (v: number) => formatRubles(Math.round(v), locale),
-    rating: (v: number) => new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v),
+    rating: (v: number) => formatNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
   };
   const format = view.format ? formats[view.format] : formatNumber;
   const dims = data.columns.length - (definition.query.measures?.length || 1);
@@ -95,18 +95,18 @@ export function ReportBody({ definition, data, timeZone, names }: ReportBodyProp
   const label = (column: ReportColumn | undefined, v: unknown): string => {
     const named = categoryLabel(names, column?.name, v, labels);
     if (named !== undefined) return named;
-    if (column?.type === "weekday") return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(Date.UTC(2024, 0, Number(v)));
+    if (column?.type === "weekday") return formatWeekday(Number(v));
     if (typeof v === "boolean") return v ? t("reports.yes") : t("reports.no");
     if (column?.type !== "time" || typeof v !== "string") return v === null || v === undefined ? "—" : valueLabel(t, String(v));
     switch (definition.query.timeGrain) {
       case "hour":
-        return formatDate(v, { dateStyle: "short", timeStyle: "short", timeZone });
+        return formatDate(v, "shortDateTime", timeZone);
       case "week":
-        return t("reports.weekOf", { date: formatDate(v, { dateStyle: "medium", timeZone }) });
+        return t("reports.weekOf", { date: formatDate(v, "date", timeZone) });
       case "month":
-        return formatDate(v, { month: "long", year: "numeric", timeZone });
+        return formatDate(v, "monthYear", timeZone);
       default:
-        return formatDate(v, { dateStyle: "medium", timeZone });
+        return formatDate(v, "date", timeZone);
     }
   };
   const header = (column: ReportColumn | undefined): string => {

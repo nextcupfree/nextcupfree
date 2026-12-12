@@ -1,4 +1,16 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
+import {
+  formatDate,
+  formatMonth,
+  formatMonthDay,
+  formatMonthDayRange,
+  formatNumber,
+  formatRelativeMinutes,
+  formatWeekday,
+  type DateStyle,
+  type MonthDay,
+  type NumberOptions,
+} from "./format.ts";
 import type { Locale } from "./locale.ts";
 import { translate, type MessageBundle, type MessageParams, type Messages } from "./messages.ts";
 
@@ -47,23 +59,33 @@ export function useT<M extends Messages>(bundle: MessageBundle<M>): Translate<M>
   return useCallback((key, params) => translate(bundle, locale, key, params), [bundle, locale]);
 }
 
+/** The functions of `format.ts` in the current language. */
 export type Formatters = {
-  formatNumber: (value: number) => string;
-  formatDate: (value: Date | string | number, options?: Intl.DateTimeFormatOptions) => string;
+  formatNumber: (value: number, options?: NumberOptions) => string;
+  /** The date with the time unless `style` says otherwise; in the device's time zone unless `timeZone` is given. */
+  formatDate: (value: Date | string | number, style?: DateStyle, timeZone?: string) => string;
+  /** 1 is Monday, 7 is Sunday. */
+  formatWeekday: (isoWeekday: number) => string;
+  /** Negative minutes are in the past. */
+  formatRelativeMinutes: (minutes: number) => string;
+  formatMonth: (month: number) => string;
+  formatMonthDay: (date: MonthDay) => string;
+  formatMonthDayRange: (range: { start: MonthDay; end: MonthDay }) => string;
 };
 
 /** Number and date formatting for the current language. */
 export function useFormatters(): Formatters {
   const { locale } = useI18nContext("useFormatters");
-  return useMemo(() => {
-    const number = new Intl.NumberFormat(locale);
-    const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
-    return {
-      formatNumber: (value) => number.format(value),
-      formatDate: (value, options) => {
-        const instant = value instanceof Date ? value : new Date(value);
-        return options ? new Intl.DateTimeFormat(locale, options).format(instant) : date.format(instant);
-      },
-    };
-  }, [locale]);
+  return useMemo(
+    () => ({
+      formatNumber: (value, options) => formatNumber(value, locale, options),
+      formatDate: (value, style, timeZone) => formatDate(value, locale, style, timeZone),
+      formatWeekday: (isoWeekday) => formatWeekday(isoWeekday, locale),
+      formatRelativeMinutes: (minutes) => formatRelativeMinutes(minutes, locale),
+      formatMonth: (month) => formatMonth(month, locale),
+      formatMonthDay: (date) => formatMonthDay(date, locale),
+      formatMonthDayRange: (range) => formatMonthDayRange(range, locale),
+    }),
+    [locale],
+  );
 }

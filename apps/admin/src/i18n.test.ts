@@ -1,6 +1,8 @@
 // Every message bundle of the admin app is complete in all UI languages.
-import { checkBundles, type MessageBundle, type Messages } from "@nextcupfree/ui";
+import { checkBundles, locales, type MessageBundle, type Messages } from "@nextcupfree/ui";
 import { describe, expect, it } from "vitest";
+import { broadcastsMessages } from "./features/broadcasts/messages.ts";
+import { surveysMessages } from "./features/surveys/messages.ts";
 
 const modules = import.meta.glob<Record<string, unknown>>(["./**/messages.ts", "./**/*-messages.ts"], { eager: true });
 
@@ -23,5 +25,9 @@ describe("message bundles", () => {
 
   it("have every key and placeholder in every language", () => {
     expect(checkBundles(bundles)).toEqual([]);
+  });
+
+  it.each(locales)("call a draft the same in Broadcasts and in Surveys in %s", (locale) => {
+    expect(broadcastsMessages[locale]["status.draft"]).toBe(surveysMessages[locale]["status.draft"]);
   });
 });
