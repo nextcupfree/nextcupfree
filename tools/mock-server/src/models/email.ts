@@ -173,7 +173,7 @@ const lowRating: Record<Locale, LowRatingTemplate> = {
   uz: {
     subject: "Past baho",
     one: (r) => `Mehmon past baho qoʻydi: 5 dan ${r}.`,
-    location: "Nuqta",
+    location: "Filial",
     disliked: "Nima yoqmadi",
     many: (n) => `Yangi past baholar: ${n}.`,
     read: "Fikrlarni oʻqish",

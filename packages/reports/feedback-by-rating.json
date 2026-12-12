@@ -1,0 +1,12 @@
+{
+  "id": "feedback-by-rating",
+  "title": { "ru": "Отзывы по оценкам", "en": "Feedback by rating", "kk": "Бағалар бойынша пікірлер", "uz": "Baholar boʻyicha fikrlar", "de": "Feedback nach Bewertung" },
+  "description": { "ru": "Число отзывов с каждой оценкой за 30 дней", "en": "Amount of feedback with each rating, last 30 days", "kk": "Әр бағамен қойылған пікірлер саны, соңғы 30 күн", "uz": "Har bir baho bilan fikrlar soni, oxirgi 30 kun", "de": "Anzahl Feedback je Bewertung, letzte 30 Tage" },
+  "query": {
+    "dataset": "feedback",
+    "measures": ["count"],
+    "dimensions": ["rating"],
+    "filters": [{ "field": "createdAt", "op": "gte", "value": "-30d" }]
+  },
+  "view": { "type": "bar", "x": "rating", "y": "count" }
+}

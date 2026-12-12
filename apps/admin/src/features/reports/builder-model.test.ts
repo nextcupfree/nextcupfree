@@ -24,6 +24,7 @@ describe("builder options", () => {
     expect(measuresOf("scans")).toEqual(["count", "countDistinct:customerId"]);
     expect(measuresOf("redemptions")).toEqual(["count", "countDistinct:customerId", "sum:cost"]);
     expect(measuresOf("notifications")).toEqual(["count", "countDistinct:customerId"]);
+    for (const d of ["feedback", "feedbackReasons"] as const) expect(measuresOf(d)).toEqual(["count", "countDistinct:customerId", "avg:rating"]);
   });
 
   it("offers the categorical fields of each dataset as breakdowns", () => {
@@ -32,6 +33,8 @@ describe("builder options", () => {
     expect(breakdownsOf("scans")).toEqual(["locationId", "registerId"]);
     expect(breakdownsOf("redemptions")).toEqual(["status", "counter", "programId", "locationId", "registerId", "staffId"]);
     expect(breakdownsOf("notifications")).toEqual(["kind"]);
+    expect(breakdownsOf("feedback")).toEqual(["rating", "locationId", "staffId"]);
+    expect(breakdownsOf("feedbackReasons")).toEqual(["reason", "rating", "locationId", "staffId"]);
   });
 
   it("offers condition fields with operators by kind", () => {
@@ -111,6 +114,12 @@ describe("form → definition", () => {
     expect(table.view).toEqual({ type: "table", x: "createdAt", y: "count" });
   });
 
+  it("shows average ratings as ratings", () => {
+    const line = toDefinition(form({ dataset: "feedback", measure: "avg:rating", grain: "week", view: "line", conditions: [{ field: "rating", op: "lte", value: "3" }] }), "builder");
+    expect(line.view).toEqual({ type: "line", x: "createdAt", y: "avg:rating", format: "rating" });
+    expect(line.query.filters?.[1]).toEqual({ field: "rating", op: "lte", value: 3 });
+  });
+
   it("maps a filter index of the server back to its condition", () => {
     const withPeriod = form({ conditions: [{ field: "kind", op: "eq", value: "accrual" }] });
     expect(conditionAtFilter(withPeriod, "filters.1")).toBe(0);
@@ -126,6 +135,8 @@ describe("definition → form", () => {
       form({ dataset: "customers", period: "all" }),
       form({ dataset: "operations", measure: "sum:amount", period: "365", grain: "day", view: "table", conditions: [{ field: "staffId", op: "neq", value: "stf_1" }] }),
       form({ dataset: "redemptions", breakdown: "status", view: "bar", period: "7" }),
+      form({ dataset: "feedback", measure: "avg:rating", breakdown: "staffId", view: "bar" }),
+      form({ dataset: "feedbackReasons", breakdown: "reason", view: "bar", conditions: [{ field: "rating", op: "lte", value: "3" }] }),
       form({ dataset: "notifications", breakdown: "kind", grain: "week", view: "table", conditions: [{ field: "kind", op: "eq", value: "broadcast" }] }),
     ];
     for (const f of forms) expect(fromDefinition(toDefinition(f, "builder"))).toEqual(f);

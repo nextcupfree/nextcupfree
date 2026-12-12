@@ -28,6 +28,7 @@ export type ReportCardProps = {
 };
 
 const noNames: Names = {};
+const ratingAxis = [1, 5] as const;
 
 export function ReportCard({ definition, timeZone, features, names = noNames, level = 2, actions }: ReportCardProps) {
   const t = useT(reportsMessages);
@@ -42,7 +43,7 @@ export function ReportCard({ definition, timeZone, features, names = noNames, le
   if (state.status === "loading") body = <Spinner />;
   else if (state.status === "error") body = <ErrorNotice error={state.error} onRetry={reload} />;
   else if (state.data.state === "locked") body = <p className="ncf-muted">🔒 {t("reports.locked")}</p>;
-  else if (state.data.state === "ratio") body = <RatioTile {...state.data} />;
+  else if (state.data.state === "ratio") body = <RatioTile {...state.data} of={definition.query.dataset === "feedback" ? "feedback" : "customers"} />;
   else body = <ReportBody definition={definition} data={state.data.data} timeZone={timeZone} names={names} />;
 
   return (
@@ -68,7 +69,11 @@ export function ReportBody({ definition, data, timeZone, names }: ReportBodyProp
   const { formatNumber, formatDate } = useFormatters();
   const { view } = definition;
   // `money` values are kopecks; avg can be fractional, so round to whole kopecks first.
-  const format = view.format === "money" ? (v: number) => formatRubles(Math.round(v), locale) : formatNumber;
+  const formats = {
+    money: (v: number) => formatRubles(Math.round(v), locale),
+    rating: (v: number) => new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v),
+  };
+  const format = view.format ? formats[view.format] : formatNumber;
   const dims = data.columns.length - (definition.query.measures?.length || 1);
   const yAt = view.y ? data.columns.findIndex((c) => c.name === view.y) : dims;
   const value = (row: readonly unknown[]) => {
@@ -122,7 +127,7 @@ export function ReportBody({ definition, data, timeZone, names }: ReportBodyProp
   const columns = [header(xColumn), ...others.map((o) => header(o.column)), textFor(definition.title, locale)];
   return (
     <>
-      {view.type === "line" ? <LineChart values={values} /> : view.type === "bar" ? <BarChart values={values} /> : null}
+      {view.type === "line" ? <LineChart values={values} domain={view.format === "rating" ? ratingAxis : undefined} /> : view.type === "bar" ? <BarChart values={values} /> : null}
       <DataTable columns={columns} rows={rows} visible={view.type === "table"} />
       {data.truncated ? <p className="ncf-muted">{t("reports.truncated")}</p> : null}
     </>

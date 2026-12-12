@@ -8,7 +8,15 @@ export function NumberTile({ value, format }: { value: number | null; format?: (
   return <p className="ncf-report__number">{value === null ? "—" : (format ?? formatNumber)(value)}</p>;
 }
 
-export function RatioTile({ value, numerator, denominator }: { value: number | null; numerator: number | null; denominator: number | null }) {
+export type RatioTileProps = {
+  value: number | null;
+  numerator: number | null;
+  denominator: number | null;
+  /** What the ratio counts. */
+  of?: "customers" | "feedback";
+};
+
+export function RatioTile({ value, numerator, denominator, of = "customers" }: RatioTileProps) {
   const t = useT(reportsMessages);
   const { locale } = useLocale();
   const { formatNumber } = useFormatters();
@@ -18,8 +26,8 @@ export function RatioTile({ value, numerator, denominator }: { value: number | n
       <p className="ncf-report__number">{value === null ? "—" : percent.format(value)}</p>
       <p className="ncf-muted">
         {value === null || numerator === null || denominator === null
-          ? t("reports.ratioEmpty")
-          : t("reports.ratioOf", { numerator: formatNumber(numerator), denominator: formatNumber(denominator) })}
+          ? t(of === "feedback" ? "reports.ratioFeedbackEmpty" : "reports.ratioEmpty")
+          : t(of === "feedback" ? "reports.ratioOfFeedback" : "reports.ratioOf", { numerator: formatNumber(numerator), denominator: formatNumber(denominator) })}
       </p>
     </>
   );

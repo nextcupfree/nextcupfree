@@ -1,0 +1,14 @@
+{
+  "id": "feedback-by-location",
+  "title": { "ru": "Оценка по точкам", "en": "Rating by location", "kk": "Нүктелер бойынша баға", "uz": "Filiallar boʻyicha baho", "de": "Bewertung nach Standort" },
+  "description": { "ru": "Средняя оценка каждой точки за 30 дней, сначала самые низкие", "en": "Average rating of each location, last 30 days, lowest first", "kk": "Әр нүктенің орташа бағасы, соңғы 30 күн, алдымен ең төмендері", "uz": "Har bir filialning oʻrtacha bahosi, oxirgi 30 kun, avval eng pastlari", "de": "Durchschnittliche Bewertung je Standort, letzte 30 Tage, die niedrigsten zuerst" },
+  "query": {
+    "dataset": "feedback",
+    "measures": ["avg:rating"],
+    "dimensions": ["locationId"],
+    "filters": [{ "field": "createdAt", "op": "gte", "value": "-30d" }],
+    "order": [{ "field": "avg:rating", "dir": "asc" }]
+  },
+  "view": { "type": "bar", "x": "locationId", "y": "avg:rating", "format": "rating" },
+  "requiresFeature": "reports.builder"
+}

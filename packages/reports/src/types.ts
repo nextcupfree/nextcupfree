@@ -17,8 +17,8 @@ export type ReportView = {
   series?: string;
   /** Fold the day buckets of `x` into days of the week, Monday first. */
   fold?: "weekday";
-  /** `money`: the values are kopecks, shown in rubles. */
-  format?: "money";
+  /** `money`: the values are kopecks, shown in rubles. `rating`: average ratings with one decimal, a line on the axis 1–5. */
+  format?: "money" | "rating";
 };
 
 export type ReportDefinition = {

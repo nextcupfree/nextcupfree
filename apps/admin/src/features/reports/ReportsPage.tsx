@@ -44,6 +44,9 @@ export function ReportsPage() {
       <p>
         <Link to="/reports/builder">{builder ? t("reports.builderLink") : `${t("reports.builderLink")} 🔒`}</Link>
       </p>
+      <p>
+        <Link to="/feedback/stats">{t("reports.feedbackLink")}</Link>
+      </p>
       {state.status === "loading" ? <Spinner /> : null}
       {state.status === "error" ? <ErrorNotice error={state.error} onRetry={reload} /> : null}
       {state.status === "ready" ? (

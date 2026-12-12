@@ -93,7 +93,7 @@ describe("FeedbackStatsPage", () => {
   it("locks the breakdowns on a free plan and sends none of their queries", async () => {
     const server = statsServer();
     renderApp({ route: "/feedback/stats?location=loc_1", session: ownerSession(), server });
-    for (const name of ["By Location", "By Cashier"]) expect(within(await block(name)).getByRole("link").getAttribute("href")).toBe("/plan");
+    for (const name of ["By location", "By cashier"]) expect(within(await block(name)).getByRole("link").getAttribute("href")).toBe("/plan");
     expect((screen.getByLabelText(/^Location/) as HTMLSelectElement).disabled).toBe(true);
     await waitFor(() => expect(queries(server).length).toBe(13));
     for (const q of queries(server)) {
@@ -106,14 +106,14 @@ describe("FeedbackStatsPage", () => {
 
   it("compares Locations and Cashiers, few ratings last", async () => {
     renderApp({ route: "/feedback/stats", session: paid(), server: statsServer() });
-    const locations = await within(await block("By Location")).findByRole("table");
+    const locations = await within(await block("By location")).findByRole("table");
     expect(rowsIn(locations)).toEqual([
       ["Мира, 5", "1.0", "5", "100%"],
       ["Ленина, 1", "5.0", "6", "0%"],
-      ["No Location", "4.0", "1 few ratings", "0%"],
+      ["No location", "4.0", "1 few ratings", "0%"],
     ]);
     expect(within(locations).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/feedback?location=loc_2", "/feedback?location=loc_1"]);
-    const staff = await within(await block("By Cashier")).findByRole("table");
+    const staff = await within(await block("By cashier")).findByRole("table");
     expect(rowsIn(staff).map((r) => r[0])).toEqual(["Deleted", "Борис"]);
     expect(within(staff).getAllByRole("link")[0]!.getAttribute("href")).toBe("/feedback?staff=stf_gone");
   });
