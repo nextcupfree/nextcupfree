@@ -140,7 +140,8 @@ export interface paths {
          *       is `available` → an Operation of kind `birthday` with the Staff
          *       member and register of this accrual: `amount` on
          *       `birthday.counter`, or `floor(amount × percent / 100)` on the
-         *       accrual's counter.
+         *       accrual's counter. A discount or a text-only gift
+         *       (ADR-0017) writes no Operation.
          *     - Referral bonuses: this is the first staff accrual of a Customer
          *       created by a Referral link (`acceptReferral`). When the accrual's
          *       program has `referral` and the plan has `referrals`, the friend gets
@@ -2526,18 +2527,21 @@ export interface components {
             bonusPercent: number;
         };
         /**
-         * @description Birthday bonus (docs/protocol.md «День рождения», ADR-0013). Absent
-         *     means off. Can be saved on any plan; guests may set their birthday,
-         *     get the bonus and the birthday greeting only while the effective
-         *     plan has the feature `birthday`. Exactly one of `amount` (a fixed
-         *     bonus on `counter`) or `percent` (a percent of the staff accrual on
-         *     its own counter). Checked by the server: both or neither →
-         *     `details.field: "birthday.amount"`; `amount` needs a `counter` of the
-         *     program (`birthday.counter`); `percent` must come without `counter`
+         * @description Birthday gift (docs/protocol.md «День рождения», ADR-0013,
+         *     ADR-0017). Absent means off. Can be saved on any plan; guests may set
+         *     their birthday, get the gift and the birthday greeting only while the
+         *     effective plan has the feature `birthday`. The gift is a fixed bonus
+         *     (`amount` on `counter`), a percent of the staff accrual on its own
+         *     counter (`percent`), a discount the Cashier applies by hand
+         *     (`discountPercent`) or only the Owner's `text`; `text` may also
+         *     accompany any other gift. At most one of `amount`, `percent` and
+         *     `discountPercent`, and at least one of them or `text`; otherwise
+         *     `details.field: "birthday.amount"`. `amount` needs a `counter` of the
+         *     program and every other gift must come without `counter`
          *     (`birthday.counter`).
          */
         BirthdayConfig: {
-            /** @description Days before and after the birthday when the bonus is given. */
+            /** @description Days before and after the birthday when the gift is valid; 0 is the birthday only. */
             windowDays: number;
             /** @description Counter of the fixed bonus. */
             counter?: string;
@@ -2545,6 +2549,18 @@ export interface components {
             amount?: number;
             /** @description Bonus in percent of the staff accrual amount (floor), on its counter. */
             percent?: number;
+            /**
+             * @description Discount in percent on every purchase in the window. The Cashier
+             *     applies it by hand: the server knows no prices, writes no
+             *     Operation and does not count uses.
+             */
+            discountPercent?: number;
+            /**
+             * @description The Owner's words about the gift, plain text in one language, shown
+             *     to the guest, to Staff and in the birthday greeting. The server
+             *     trims it; blank → `details.field: "birthday.text"`.
+             */
+            text?: string;
             /**
              * @description Send the birthday greeting (Reminder `reminder.birthday`) when the
              *     window starts. Not shown to guests.
@@ -2719,8 +2735,9 @@ export interface components {
          * @description `{ [programId]: status }` of the birthday bonus for programs with
          *     `birthday` while the plan has the feature `birthday`, computed at read
          *     time (docs/protocol.md «День рождения»). Never carries the date.
-         *     Staff see only `available` (the next staff accrual gets the bonus)
-         *     and `given` (already given in this birthday window); the guest also
+         *     Staff see only `available` (the next staff accrual gets the bonus, or
+         *     the discount or text gift is valid) and `given` (already given in this
+         *     birthday window; never for a discount or a text-only gift); the guest also
          *     sees `early` (in the window, but the birthday was set less than 30
          *     days before the window started). Programs where the Customer is
          *     outside the window or has no birthday are absent.
@@ -3708,12 +3725,14 @@ export interface components {
             happyHours?: {
                 windows: components["schemas"]["HappyHoursWindow"][];
             } | null;
-            /** @description A `BirthdayConfig`; `null` turns the birthday bonus off. */
+            /** @description A `BirthdayConfig`; `null` turns the birthday gift off. */
             birthday?: {
                 windowDays: number;
                 counter?: string;
                 amount?: number;
                 percent?: number;
+                discountPercent?: number;
+                text?: string;
                 greeting?: boolean;
             } | null;
             active?: boolean;
