@@ -768,8 +768,8 @@ describe("languages", () => {
 });
 
 describe("version", () => {
-  it("is 0.1.2 in the spec and the package constant", () => {
-    expect(spec.info.version).toBe("0.1.2");
+  it("is 0.1.3 in the spec and the package constant", () => {
+    expect(spec.info.version).toBe("0.1.3");
     expect(PROTOCOL_VERSION).toBe(spec.info.version);
   });
 });
@@ -890,5 +890,54 @@ describe("behaviour added in 0.1.2", () => {
     expect(protocolDoc).toMatch(/\| `text` \|/);
     expect(protocolDoc).toMatch(/`attrs\.client\.name`/);
     expect(protocolDoc).toMatch(/`nameConsent`/);
+  });
+});
+
+describe("behaviour added in 0.1.3", () => {
+  const reasons = ["taste", "service", "speed", "cleanliness", "atmosphere", "price"];
+
+  it("takes the reasons of a rating", () => {
+    expect(spec.components.schemas["FeedbackReason"]?.["enum"]).toEqual(reasons);
+    const input = componentValidator("FeedbackInput");
+    expect(input({ rating: 2, reasons: ["speed", "price"] }), JSON.stringify(input.errors)).toBe(true);
+    expect(input({ rating: 5, reasons: [] }), JSON.stringify(input.errors)).toBe(true);
+    expect(input({ rating: 5, reasons: ["music"] })).toBe(false);
+    expect(input({ reasons: ["taste"] })).toBe(false);
+  });
+
+  it("gives the Owner the Cashier, the reasons, the resolution and the note", () => {
+    const base = { id: "fbk_1", customerId: "cus_1", rating: 2, createdAt: "2026-12-12T10:00:00Z" };
+    const feedback = componentValidator("Feedback");
+    expect(feedback(base), JSON.stringify(feedback.errors)).toBe(true);
+    expect(feedback({ ...base, staffId: "stf_1", reasons, resolvedAt: "2026-12-12T11:00:00Z", note: "Позвонить" }), JSON.stringify(feedback.errors)).toBe(true);
+  });
+
+  it("changes Feedback by read, resolved and note, at least one of them", () => {
+    const patch = componentValidator("FeedbackPatch");
+    for (const ok of [{ read: true }, { resolved: true }, { resolved: false }, { note: "Извинились" }, { note: null }, { read: true, resolved: true, note: "Да" }]) {
+      expect(patch(ok), JSON.stringify(patch.errors)).toBe(true);
+    }
+    for (const bad of [{}, { read: false }, { resolved: null }, { note: 1 }, { rating: 5 }]) expect(patch(bad), JSON.stringify(bad)).toBe(false);
+  });
+
+  it("has an Owner's own setting for low rating emails", () => {
+    const patch = componentValidator("StaffPatch");
+    expect(patch({ lowRatingEmails: false }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ lowRatingEmails: null })).toBe(false);
+    const emails = componentValidator("TestEmails");
+    expect(emails({ items: [{ to: "owner@example.com", kind: "low-rating", sentAt: "2026-12-12T10:00:00Z" }] }), JSON.stringify(emails.errors)).toBe(true);
+  });
+
+  it("queries Feedback and its reasons", () => {
+    const query = componentValidator("Query");
+    const definition = new Ajv2020({ strict: false }).compile(JSON.parse(read("packages/protocol/schemas/report-definition.schema.json")) as Schema);
+    for (const dataset of ["feedback", "feedbackReasons"]) {
+      expect(query({ dataset, measures: ["count"] }), JSON.stringify(query.errors)).toBe(true);
+      const report = { id: "r", title: { ru: "Оценка", en: "Rating" }, query: { dataset, measures: ["avg:rating"] }, view: { type: "number", format: "rating" } };
+      expect(definition(report), JSON.stringify(definition.errors)).toBe(true);
+      expect(protocolDoc).toContain(`| \`${dataset}\` |`);
+    }
+    expect(query({ dataset: "feedbacks" })).toBe(false);
+    expect(protocolDoc).toContain("### Письмо о низкой оценке");
   });
 });

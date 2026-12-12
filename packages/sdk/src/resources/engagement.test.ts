@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createClient } from "../index.ts";
-import type { AccrualResult, BirthdayConfig, CustomerBirthdayBonus, CustomerTier, Feedback, GuestBirthday, HappyHoursConfig, ReferralConfig, TiersConfig } from "../index.ts";
+import type { AccrualResult, BirthdayConfig, CustomerBirthdayBonus, CustomerTier, Feedback, FeedbackReason, GuestBirthday, HappyHoursConfig, ReferralConfig, TiersConfig } from "../index.ts";
 import { fakeFetch, header, json } from "../transport/test-helpers.ts";
 
 const base = "http://s/api/v1";
@@ -36,6 +36,26 @@ describe("guest feedback", () => {
     expect(out.id).toBe("fbk_1");
     expect(JSON.parse(String(f.calls[0]?.init.body))).toEqual({ rating: 5 });
     expect(header(f.calls[0]!, "Idempotency-Key")).toBe("fb-key-1");
+  });
+
+  it("sends the reasons of the rating", async () => {
+    const f = fakeFetch([json(201, { id: "fbk_1", createdAt: "2026-12-10T10:00:00Z" })]);
+    const reasons: FeedbackReason[] = ["speed", "price"];
+    await createClient({ baseUrl: base, fetch: f.fetch }).guest.sendFeedback("cus_1", { rating: 2, reasons });
+    expect(JSON.parse(String(f.calls[0]?.init.body))).toEqual({ rating: 2, reasons });
+  });
+
+  it.each([{ read: true as const }, { resolved: true }, { resolved: false }, { note: "Извинились" }, { note: null }])("lets the Owner patch Feedback with %o", async (patch) => {
+    const f = fakeFetch([json(200, { id: "fbk_1", customerId: "cus_1", rating: 2, createdAt: "2026-12-10T10:00:00Z" })]);
+    await createClient({ baseUrl: base, fetch: f.fetch }).entities.update("feedback", "fbk_1", patch);
+    expect(JSON.parse(String(f.calls[0]?.init.body))).toEqual(patch);
+  });
+
+  it.each(["feedback", "feedbackReasons"])("queries the dataset %s", async (dataset) => {
+    const f = fakeFetch([json(200, { columns: [{ name: "avg:rating", type: "number" }], rows: [[4.5]], truncated: false })]);
+    const out = await createClient({ baseUrl: base, fetch: f.fetch }).reports.query({ dataset, measures: ["avg:rating"] });
+    expect(out.rows).toEqual([[4.5]]);
+    expect(JSON.parse(String(f.calls[0]?.init.body))).toEqual({ dataset, measures: ["avg:rating"] });
   });
 
   it("surfaces the daily limit", async () => {

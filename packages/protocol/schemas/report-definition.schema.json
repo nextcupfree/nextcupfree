@@ -25,7 +25,7 @@
         "y": { "type": "string" },
         "series": { "type": "string" },
         "fold": { "enum": ["weekday"], "description": "Fold the day buckets of `x` into days of the week (Monday first)." },
-        "format": { "enum": ["money"], "description": "`money`: the values are kopecks (minor units), shown in rubles." }
+        "format": { "enum": ["money", "rating"], "description": "`money`: the values are kopecks (minor units), shown in rubles. `rating`: average ratings of 1–5, shown with one decimal; a line uses the fixed axis 1–5." }
       }
     },
     "requiresFeature": { "type": "string", "description": "Plan feature; without it the report is shown locked." },
@@ -52,7 +52,7 @@
       "required": ["dataset"],
       "additionalProperties": false,
       "properties": {
-        "dataset": { "type": "string", "pattern": "^(customers|operations|scans|redemptions|notifications|entities:x-[a-z][a-z0-9-]{0,31})$" },
+        "dataset": { "type": "string", "pattern": "^(customers|operations|scans|redemptions|notifications|feedback|feedbackReasons|entities:x-[a-z][a-z0-9-]{0,31})$" },
         "measures": { "type": "array", "items": { "type": "string", "pattern": "^(count|countDistinct:.+|(sum|avg|min|max):.+)$" } },
         "dimensions": { "type": "array", "items": { "type": "string" } },
         "filters": {

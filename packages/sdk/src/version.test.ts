@@ -20,6 +20,7 @@ describe("isProtocolSupported", () => {
     expect(isProtocolSupported(">=0.1.0 <0.2.0", "0.1.0")).toBe(true);
     expect(isProtocolSupported(">=0.1.0 <0.2.0", "0.1.1")).toBe(true);
     expect(isProtocolSupported(">=0.1.0 <0.2.0", "0.1.2")).toBe(true);
+    expect(isProtocolSupported(">=0.1.0 <0.2.0", "0.1.3")).toBe(true);
   });
 
   it("treats an invalid range as unsupported", () => {
@@ -27,7 +28,7 @@ describe("isProtocolSupported", () => {
   });
 
   it("checks the SDK's own protocol version by default", () => {
-    expect(PROTOCOL_VERSION).toBe("0.1.2");
+    expect(PROTOCOL_VERSION).toBe("0.1.3");
     expect(isProtocolSupported(`>=${PROTOCOL_VERSION}`)).toBe(true);
     expect(isProtocolSupported(">=99.0.0")).toBe(false);
   });
