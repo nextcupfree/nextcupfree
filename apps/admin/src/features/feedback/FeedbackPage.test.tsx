@@ -1,8 +1,8 @@
 import type { Feedback } from "@nextcupfree/sdk";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { cashier, cashierSession, customerEntity, errorBody, fakeServer, filterOf, location, ownerSession, renderApp, type Handler, type ServerCall } from "../../test-utils.tsx";
+import { cashier, cashierSession, customerEntity, errorBody, fakeServer, filterOf, location, ownerSession, renderApp, type Handler, type Reply, type ServerCall } from "../../test-utils.tsx";
 
 const newest: Feedback = { id: "fbk_1", customerId: "cus_1", rating: 4, text: "Кофе остыл, но бариста милый", locationId: "loc_1", createdAt: "2026-12-09T10:00:00Z" };
 const older: Feedback = { id: "fbk_2", customerId: "cus_2", rating: 5, readAt: "2026-12-08T12:00:00Z", createdAt: "2026-12-08T09:00:00Z" };
@@ -126,6 +126,60 @@ describe("FeedbackPage", () => {
     await waitFor(() => expect(items()).toHaveLength(2));
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
     expect(listCalls(server)).toHaveLength(2);
+  });
+
+  describe("a page that arrives after the filter changed", () => {
+    const low: Feedback = { ...older, id: "fbk_low", rating: 1 };
+
+    /** The second page of the unfiltered list waits for `answer`; the filtered list has one page or, with `more`, two. */
+    function slowServer({ more = false } = {}) {
+      let answer!: (reply: Reply) => void;
+      const late = new Promise<Reply>((resolve) => {
+        answer = resolve;
+      });
+      const server = feedbackServer({
+        "GET /entities/feedback": (call) => {
+          if (unreadOnly(call)) return { body: { items: [] } };
+          const cursor = new URLSearchParams(call.search).get("cursor");
+          if (cursor === "all_2") return late;
+          if (cursor === "low_2") return { body: { items: [{ ...low, id: "fbk_low2", rating: 2 }] } };
+          return filterOf(call) ? { body: { items: [low], ...(more ? { nextCursor: "low_2" } : {}) } } : { body: { items: [newest], nextCursor: "all_2" } };
+        },
+      });
+      return { server, answer };
+    }
+
+    async function changeFilterWhileLoading(server: ReturnType<typeof feedbackServer>) {
+      renderApp({ route: "/feedback", session: ownerSession(), server });
+      await waitFor(() => expect(items()).toHaveLength(1));
+      await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+      await userEvent.selectOptions(screen.getByLabelText("Rating"), "low");
+      await screen.findByRole("img", { name: "1 of 5" });
+    }
+
+    const stars = () => items().map((item) => within(item).getByRole("img").getAttribute("aria-label"));
+    const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+
+    it("is dropped, and the new list keeps its own next page", async () => {
+      const { server, answer } = slowServer({ more: true });
+      await changeFilterWhileLoading(server);
+      const button = screen.getByRole("button", { name: "Show more" }) as HTMLButtonElement;
+      expect(button.disabled).toBe(false);
+      answer({ body: { items: [older], nextCursor: "all_3" } });
+      await settle();
+      expect(stars()).toEqual(["1 of 5"]);
+      await userEvent.click(button);
+      await waitFor(() => expect(stars()).toEqual(["1 of 5", "2 of 5"]));
+    });
+
+    it("shows no error of the old list", async () => {
+      const { server, answer } = slowServer();
+      await changeFilterWhileLoading(server);
+      answer({ status: 500, body: errorBody("INTERNAL") });
+      await settle();
+      expect(stars()).toEqual(["1 of 5"]);
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
   });
 
   it("says when there is no Feedback yet", async () => {

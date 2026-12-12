@@ -22,11 +22,16 @@ import "./feedback.css";
 const pageSize = 50;
 
 type FeedbackList = {
+  /** One load of the list: a late next page must not join the list of another filter. */
+  listId: symbol;
   /** Newest first, as the server lists them. */
   items: Feedback[];
   nextCursor: string | undefined;
   markers: Record<string, string>;
 };
+
+/** The next page of one list: being loaded, or failed. */
+type Paging = { listId: symbol; failed?: unknown };
 
 type Patch = { read: true } | { resolved: boolean } | { note: string | null };
 
@@ -54,13 +59,13 @@ export function FeedbackPage() {
       page.items.map((f) => f.customerId),
       "feedback",
     );
-    return { ...page, markers };
+    return { listId: Symbol(), ...page, markers };
   }, [sdk, filters]);
   const { state, reload, setData } = useLoad(load, "feedback", address);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   // Feedback already sent `{ read: true }`: opening it again sends nothing.
   const marked = useRef(new Set<string>());
-  const [busy, setBusy] = useState(false);
+  const [paging, setPaging] = useState<Paging | undefined>(undefined);
   // Feedback whose resolution or note is being saved.
   const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
   const [failed, setFailed] = useState<unknown>(null);
@@ -132,7 +137,10 @@ export function FeedbackPage() {
 
   const more = async (data: FeedbackList) => {
     if (!data.nextCursor) return;
-    setBusy(true);
+    const { listId } = data;
+    // The state of a page that another list has replaced is left alone.
+    const settle = (next?: Paging) => setPaging((current) => (current?.listId === listId ? next : current));
+    setPaging({ listId });
     setFailed(null);
     try {
       const page = await loadPage(sdk, listFilter(filters), data.nextCursor);
@@ -142,6 +150,7 @@ export function FeedbackPage() {
         "feedback",
       );
       setData((current) => {
+        if (current.listId !== listId) return current;
         const known = new Set(current.items.map((f) => f.id));
         return {
           ...current,
@@ -150,11 +159,10 @@ export function FeedbackPage() {
           markers: { ...current.markers, ...markers },
         };
       });
+      settle();
     } catch (error) {
       if (import.meta.env.DEV) console.warn("[admin] feedback page failed", errorCode(error));
-      setFailed(error);
-    } finally {
-      setBusy(false);
+      settle({ listId, failed: error });
     }
   };
 
@@ -163,6 +171,9 @@ export function FeedbackPage() {
     if (!item.staffId || places.staff.length === 0) return undefined;
     return places.staff.find((s) => s.id === item.staffId)?.displayName ?? t("filter.unknown");
   };
+
+  const ownPaging = state.status === "ready" && paging?.listId === state.data.listId ? paging : undefined;
+  const error = failed ?? ownPaging?.failed;
 
   return (
     <Stack gap={3}>
@@ -194,10 +205,10 @@ export function FeedbackPage() {
           ))}
         </ul>
       ) : null}
-      {failed ? <ErrorNotice error={failed} /> : null}
+      {error ? <ErrorNotice error={error} /> : null}
       {state.status === "ready" && state.data.nextCursor ? (
         <div>
-          <Button variant="secondary" loading={busy} onClick={() => void more(state.data)}>
+          <Button variant="secondary" loading={ownPaging !== undefined && !ownPaging.failed} onClick={() => void more(state.data)}>
             {t("feedback.more")}
           </Button>
         </div>
