@@ -149,6 +149,33 @@
   border-radius: var(--ncf-radius-s);
 }
 
+.ncf-feedback__reasons-question {
+  margin: 0 0 var(--ncf-space-1);
+}
+
+.ncf-feedback__reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ncf-space-1);
+}
+
+.ncf-feedback__reason {
+  min-height: var(--ncf-touch-target);
+  padding: 0 var(--ncf-space-3);
+  border: 1px solid var(--ncf-color-border);
+  border-radius: var(--ncf-radius-l);
+  background: var(--ncf-color-surface);
+  font: inherit;
+  color: var(--ncf-color-text);
+  cursor: pointer;
+}
+
+.ncf-feedback__reason[aria-pressed="true"] {
+  border-color: var(--ncf-color-accent);
+  background: var(--ncf-color-accent);
+  color: var(--ncf-color-on-accent);
+}
+
 .ncf-feedback__text {
   width: 100%;
   box-sizing: border-box;

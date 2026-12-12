@@ -41,6 +41,51 @@ describe("FeedbackPrompt", () => {
     expect(server.find("POST /guest/customers/cus_1/feedback")[0]?.body).toEqual({ rating: 5 });
   });
 
+  describe("reasons", () => {
+    const open = async () => {
+      const server = afterAccrual("accrual", accepted);
+      renderApp({ route: "/cards/bus_1", server, cards: cardsState([card()]) });
+      const f = await form();
+      const star = (n: number) => fireEvent.click(within(f).getByRole("radio", { name: `${n} of 5` }));
+      const reason = (name: string) => within(f).getByRole("button", { name });
+      const send = async () => {
+        await act(async () => within(f).getByRole("button", { name: "Send" }).click());
+        return server.find("POST /guest/customers/cus_1/feedback")[0]?.body;
+      };
+      return { f, star, reason, send };
+    };
+
+    it("are asked after a star, with a question by rating", async () => {
+      const { f, star } = await open();
+      expect(within(f).queryByRole("group", { name: /liked|wrong/ })).toBeNull();
+      star(3);
+      expect(within(within(f).getByRole("group", { name: "What went wrong? (optional)" })).getAllByRole("button")).toHaveLength(6);
+      star(4);
+      expect(within(f).getByRole("group", { name: "What did you like? (optional)" })).toBeTruthy();
+    });
+
+    it("are sent in the protocol order, a second press removes one", async () => {
+      const { star, reason, send } = await open();
+      star(2);
+      for (const name of ["Price", "Speed", "Taste"]) fireEvent.click(reason(name));
+      expect(reason("Speed").getAttribute("aria-pressed")).toBe("true");
+      fireEvent.click(reason("Taste"));
+      expect(reason("Taste").getAttribute("aria-pressed")).toBe("false");
+      expect(await send()).toEqual({ rating: 2, reasons: ["speed", "price"] });
+    });
+
+    it("stay within low or high ratings and are cleared between them", async () => {
+      const { star, reason, send } = await open();
+      star(5);
+      fireEvent.click(reason("Taste"));
+      star(4);
+      expect(reason("Taste").getAttribute("aria-pressed")).toBe("true");
+      star(3);
+      expect(reason("Taste").getAttribute("aria-pressed")).toBe("false");
+      expect(await send()).toEqual({ rating: 3 });
+    });
+  });
+
   it("explains the daily limit", async () => {
     const server = afterAccrual("accrual", {
       "POST /guest/customers/cus_1/feedback": () => ({

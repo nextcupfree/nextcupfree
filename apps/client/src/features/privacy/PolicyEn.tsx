@@ -24,7 +24,7 @@ export function PolicyEn({ operator }: { operator: OperatorDetails }) {
         <li>
           Your birthday (day and month), if you entered it on a business card to get a gift: no year, with your consent (text version and time). The cashier does not see the date, only that the gift days have come. You can delete the date on the card at any time and change it once a year.
         </li>
-        <li>Feedback to the owner, if you sent any: the rating, the text and the time. Only the business owner reads it; the text is deleted with your data.</li>
+        <li>Feedback to the owner, if you sent any: the rating, the reasons, the text and the time. The cashier who served you and the owner's note about what was done are kept with it. Only the business owner sees all this; the feedback and the note are deleted with your data.</li>
         <li>Your answers to a business's surveys, if you took one: the chosen options, ratings, text and the time. Only the business owner sees them; the answers are deleted with your data.</li>
       </ul>
       <h2 id="partners">Partners of businesses</h2>
