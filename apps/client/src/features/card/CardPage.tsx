@@ -3,6 +3,7 @@ import { Card, GuestMarker, Notice, Spinner, Stack, ThemeScope, useT } from "@ne
 import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
+import { hasCamera } from "../../shared/camera.ts";
 import { useCard, useCards, useCardsActions } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { InstalledAppHint, InstallPanel } from "../install/index.ts";
@@ -10,6 +11,7 @@ import { PushPanel } from "../push/index.ts";
 import { PendingRedemption } from "../redemption/index.ts";
 import { LinkAccount, SocialNotice } from "../social/index.ts";
 import { GuestCodeButton } from "../../shared/GuestCode.tsx";
+import { sharedMessages } from "../../shared/messages.ts";
 import { AddToWallet } from "../wallet/index.ts";
 import type { CustomerTier, GuestCard, Program } from "../../shared/types.ts";
 import { brandingOf, customImageSlot, type Branding, type ImageSlot } from "./brand.ts";
@@ -57,6 +59,7 @@ export function CardPage() {
 
 function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean }) {
   const t = useT(cardMessages);
+  const tShared = useT(sharedMessages);
   const sdk = useSdk();
   const { business, customer, programs } = card;
   const branding = brandingOf(business, sdk.images.url);
@@ -116,6 +119,12 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
         <InviteFriend card={card} />
 
         <PartnerOffers key={business.id} card={card} />
+
+        {hasCamera() ? (
+          <Link className="ncf-button ncf-button--secondary ncf-button--m ncf-card-page__scan" to="/scan" state={{ businessId: business.id }}>
+            {tShared("scan.open")}
+          </Link>
+        ) : null}
 
         <GuestCodeButton />
 

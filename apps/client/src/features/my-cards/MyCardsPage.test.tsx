@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { card, customer, errorBody, fakeServer, meta, renderApp } from "../../test-utils.tsx";
+import { card, customer, errorBody, fakeServer, meta, renderApp, stubCamera } from "../../test-utils.tsx";
 
 const older = card({ customer: customer({ id: "cus_1", lastSeenAt: "2026-12-01T10:00:00Z" }) });
 const newer = card({
@@ -14,6 +14,19 @@ describe("MyCardsPage", () => {
     renderApp({ route: "/", server });
     expect(await screen.findByText("Your cards will appear here. Scan the QR code at the register.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Restore my cards" }).getAttribute("href")).toBe("/settings#recovery");
+  });
+
+  it.each([true, false])("offers the scanner only with a camera API (%s)", async (present) => {
+    const restoreCamera = stubCamera(present);
+    try {
+      const server = fakeServer({ "GET /guest/cards": () => ({ body: { cards: [older] } }) });
+      renderApp({ route: "/", server });
+      await screen.findByText("Кофейня A");
+      const link = screen.queryByRole("link", { name: "Scan a QR code" });
+      expect(link?.getAttribute("href")).toBe(present ? "/scan" : undefined);
+    } finally {
+      restoreCamera();
+    }
   });
 
   it("lists cards, most recently seen first", async () => {

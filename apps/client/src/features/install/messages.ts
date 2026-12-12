@@ -14,6 +14,7 @@ export const installMessages = defineMessages({
     "scanner.title": "Сканировать код кассы",
     "scanner.wrongCode": "Это не QR-код кассы nextcupfree.",
     "scanner.back": "К моим картам",
+    "scanner.backToCard": "К карте",
   },
   en: {
     "install.title": "Add the app to your Home Screen",
@@ -28,6 +29,7 @@ export const installMessages = defineMessages({
     "scanner.title": "Scan the register code",
     "scanner.wrongCode": "This is not a nextcupfree register QR code.",
     "scanner.back": "Back to my cards",
+    "scanner.backToCard": "Back to the card",
   },
   kk: {
     "install.title": "Қосымшаны «Басты экранға» орнатыңыз",
@@ -42,6 +44,7 @@ export const installMessages = defineMessages({
     "scanner.title": "Кассаның кодын сканерлеу",
     "scanner.wrongCode": "Бұл nextcupfree кассасының QR-коды емес.",
     "scanner.back": "Карталарыма оралу",
+    "scanner.backToCard": "Картаға оралу",
   },
   uz: {
     "install.title": "Ilovani “Bosh ekran”ga oʻrnating",
@@ -56,6 +59,7 @@ export const installMessages = defineMessages({
     "scanner.title": "Kassa kodini skanerlash",
     "scanner.wrongCode": "Bu nextcupfree kassasining QR kodi emas.",
     "scanner.back": "Kartalarimga qaytish",
+    "scanner.backToCard": "Kartaga qaytish",
   },
   de: {
     "install.title": "Fügen Sie die App zum Home-Bildschirm hinzu",
@@ -70,5 +74,6 @@ export const installMessages = defineMessages({
     "scanner.title": "Kassencode scannen",
     "scanner.wrongCode": "Das ist kein nextcupfree-Kassen-QR-Code.",
     "scanner.back": "Zu meinen Karten",
+    "scanner.backToCard": "Zurück zur Karte",
   },
 });

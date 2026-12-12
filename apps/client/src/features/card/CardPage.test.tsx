@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { business, card, cardsState, customer, docsProgram, fakeServer, pointsProgram, renderApp, sseResponse } from "../../test-utils.tsx";
+import { business, card, cardsState, customer, docsProgram, fakeServer, pointsProgram, renderApp, sseResponse, stubCamera } from "../../test-utils.tsx";
 import { localDate } from "./promo.ts";
 
 describe("CardPage", () => {
@@ -92,6 +92,38 @@ describe("Guest code", () => {
       await vi.advanceTimersByTimeAsync(5 * 60_000 - 9_000);
     });
     expect(server.find("GET /guest/code")).toHaveLength(2);
+  });
+});
+
+describe("Scan from the card", () => {
+  let restoreCamera = () => {};
+  afterEach(() => restoreCamera());
+
+  it("offers the scanner right before the Guest code and leads back to the card", async () => {
+    restoreCamera = stubCamera(true);
+    const { router } = renderApp({ route: "/cards/bus_1", cards: cardsState([card()]) });
+    const link = await screen.findByRole("link", { name: "Scan a QR code" });
+    expect(link.getAttribute("href")).toBe("/scan");
+    expect(link.nextElementSibling).toBe(screen.getByRole("button", { name: "Show my code" }));
+    fireEvent.click(link);
+    const back = await screen.findByRole("link", { name: "Back to the card" });
+    expect(router.state.location.pathname).toBe("/scan");
+    expect(back.getAttribute("href")).toBe("/cards/bus_1");
+  });
+
+  it("stays on the card right after a Scan", async () => {
+    restoreCamera = stubCamera(true);
+    const { router, container } = renderApp({ route: "/settings", cards: cardsState([card()]) });
+    await act(() => router.navigate("/cards/bus_1", { state: { justScanned: true } }));
+    expect(await screen.findByRole("link", { name: "Scan a QR code" })).toBeTruthy();
+    expect(container.querySelector(".ncf-card-page__marker--scanned")).toBeTruthy();
+  });
+
+  it("is hidden without a camera API; the Guest code stays", async () => {
+    restoreCamera = stubCamera(false);
+    renderApp({ route: "/cards/bus_1", cards: cardsState([card()]) });
+    expect(await screen.findByRole("button", { name: "Show my code" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Scan a QR code" })).toBeNull();
   });
 });
 

@@ -4,7 +4,6 @@ export const myCardsMessages = defineMessages({
   ru: {
     "myCards.title": "Мои карты",
     "myCards.empty": "Здесь появятся ваши карты. Отсканируйте QR-код на кассе.",
-    "myCards.scan": "Сканировать QR-код",
     "myCards.restore": "Восстановить карты",
     "myCards.pushReady": "Уведомления включены",
     "myCards.saveNudge": "Сохраните карты: если браузер очистит данные, баланс можно будет вернуть только с passkey или email.",
@@ -16,7 +15,6 @@ export const myCardsMessages = defineMessages({
   en: {
     "myCards.title": "My cards",
     "myCards.empty": "Your cards will appear here. Scan the QR code at the register.",
-    "myCards.scan": "Scan a QR code",
     "myCards.restore": "Restore my cards",
     "myCards.pushReady": "Notifications on",
     "myCards.saveNudge": "Save your cards: if the browser clears its data, your balance can only be restored with a passkey or email.",
@@ -28,7 +26,6 @@ export const myCardsMessages = defineMessages({
   kk: {
     "myCards.title": "Менің карталарым",
     "myCards.empty": "Карталарыңыз осында пайда болады. Кассадағы QR-кодты сканерлеңіз.",
-    "myCards.scan": "QR-кодты сканерлеу",
     "myCards.restore": "Карталарды қалпына келтіру",
     "myCards.pushReady": "Хабарландырулар қосулы",
     "myCards.saveNudge": "Карталарыңызды сақтаңыз: браузер деректерді тазаласа, балансты тек passkey немесе email арқылы қайтаруға болады.",
@@ -40,7 +37,6 @@ export const myCardsMessages = defineMessages({
   uz: {
     "myCards.title": "Mening kartalarim",
     "myCards.empty": "Kartalaringiz shu yerda paydo boʻladi. Kassadagi QR kodni skanerlang.",
-    "myCards.scan": "QR kodni skanerlash",
     "myCards.restore": "Kartalarni tiklash",
     "myCards.pushReady": "Bildirishnomalar yoqilgan",
     "myCards.saveNudge": "Kartalaringizni saqlang: brauzer maʼlumotlarni tozalasa, balansni faqat passkey yoki email orqali qaytarish mumkin boʻladi.",
@@ -52,7 +48,6 @@ export const myCardsMessages = defineMessages({
   de: {
     "myCards.title": "Meine Karten",
     "myCards.empty": "Hier erscheinen Ihre Karten. Scannen Sie den QR-Code an der Kasse.",
-    "myCards.scan": "QR-Code scannen",
     "myCards.restore": "Karten wiederherstellen",
     "myCards.pushReady": "Benachrichtigungen aktiviert",
     "myCards.saveNudge": "Sichern Sie Ihre Karten: Wenn der Browser seine Daten löscht, lässt sich Ihr Guthaben nur mit einem Passkey oder per E-Mail wiederherstellen.",

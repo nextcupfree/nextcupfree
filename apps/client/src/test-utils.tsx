@@ -122,3 +122,15 @@ export function renderWithProviders(ui: ReactElement, { server = fakeServer(), c
   );
   return { ...view, server };
 }
+
+/** Sets or removes the camera API of the browser; returns a function that puts the original back. */
+export function stubCamera(present: boolean): () => void {
+  const original = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+  // The camera never starts: these tests only need the API to exist.
+  const mediaDevices = present ? { getUserMedia: () => new Promise<MediaStream>(() => undefined) } : undefined;
+  Object.defineProperty(navigator, "mediaDevices", { value: mediaDevices, configurable: true });
+  return () => {
+    if (original) Object.defineProperty(navigator, "mediaDevices", original);
+    else Reflect.deleteProperty(navigator, "mediaDevices");
+  };
+}
