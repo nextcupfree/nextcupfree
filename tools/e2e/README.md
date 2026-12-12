@@ -93,6 +93,7 @@ Other fakes, each limited to what the browser under test cannot do:
 | `feedback.spec.ts` | a guest sends feedback after an Accrual; the Owner reads it; a low rating with a reason is resolved with a note and counted in the statistics; the free plan locks the comparison of Locations and Cashiers |
 | `report-builder.spec.ts` | the Owner builds, saves, edits, deletes and exports a report |
 | `languages.spec.ts` | the guest app in German and Uzbek; the admin in Kazakh, with the sign-in email in Kazakh |
+| `kk-uz-formats.spec.ts` | a points card in Uzbek, then the Register page, Operation log, Statistics and Plan page in Kazakh show dates, weekdays and numbers in the language, not Chromium's substitutes |
 | `social.spec.ts` `@mock-only` | Social sign-in for guests and Owners with the simulated providers |
 | `plan-payment.spec.ts` `@mock-only` | a paid month opens the paid plan; a declined payment changes nothing |
 | `wallet.spec.ts` `@mock-only` | the guest adds the card to Wallet; the cashier finds them by its code |

@@ -27,6 +27,9 @@ function Root() {
 - `{name}` placeholders; numbers are formatted for the locale.
 - Plurals: `{ one, few, many, other }` selected by the `count` param via `Intl.PluralRules` (`other` is the fallback).
 - `useT(bundle)` returns `t(key, params?)`; `useLocale()` gives the language and a setter; `useFormatters()` formats numbers and dates.
+- Dates and numbers go only through `useFormatters()` or, outside React, `formatDate`, `formatNumber`, `formatWeekday`, `formatRelativeMinutes`… with a `locale`. A date takes a style, not `Intl` options: `dateTime` (default), `shortDateTime`, `date`, `longDate`, `dayMonth`, `monthYear`, then an optional time zone. A new style needs a Kazakh and an Uzbek pattern in `format.ts`.
+- Why: Chrome has no Kazakh and Uzbek data and writes «2026 M03 7» and «12,345.6» without an error, so these languages use our own names. `pnpm lint` refuses `Intl` with a UI language elsewhere (`scripts/check-intl.ts`).
+- Node knows both languages and hides the problem: in tests of kk and uz call `stubChromeIntl()` from `@nextcupfree/ui/testing`, which makes `Intl` throw for them.
 - `coreMessages` holds common actions and a message for every protocol error code; `errorMessageKey(error.code)` maps a code (or `"NETWORK"`) to its key, unknown codes to a generic message.
 
 ## Theme
