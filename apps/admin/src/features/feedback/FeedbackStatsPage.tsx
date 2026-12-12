@@ -1,6 +1,6 @@
 // `/feedback/stats` (Owner): Feedback of a period in blocks that load, fail and retry on their own.
 import type { Client } from "@nextcupfree/sdk";
-import { Card, Field, Spinner, Stack, useFormatters, useLocale, useT } from "@nextcupfree/ui";
+import { Card, Field, Spinner, Stack, useFormatters, useT } from "@nextcupfree/ui";
 import { useCallback, useId, useMemo, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
@@ -428,9 +428,7 @@ async function askHours(run: Run, scope: StatsScope, timeZone: string) {
 
 function Hours(props: BlockProps) {
   const t = useT(feedbackMessages);
-  const { locale } = useLocale();
-  // 1 January 2024 was a Monday.
-  const dayName = (weekday: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(Date.UTC(2024, 0, weekday));
+  const { formatWeekday } = useFormatters();
   return (
     <Block {...props} name="hours" title={t("stats.weekdays")} wide ask={askHours}>
       {(hours) =>
@@ -438,7 +436,7 @@ function Hours(props: BlockProps) {
           <Empty />
         ) : (
           <div className="ncf-stats__columns">
-            <RatingTable header={t("stats.weekday")} rows={byWeekday(hours).map((d) => ({ ...d, key: String(d.weekday), label: dayName(d.weekday) }))} />
+            <RatingTable header={t("stats.weekday")} rows={byWeekday(hours).map((d) => ({ ...d, key: String(d.weekday), label: formatWeekday(d.weekday) }))} />
             <RatingTable header={t("stats.dayPart")} rows={byDayPart(hours).map((p) => ({ ...p, key: p.part, label: t(`part.${p.part}`) }))} />
           </div>
         )

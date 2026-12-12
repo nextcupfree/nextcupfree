@@ -1,5 +1,5 @@
 // A single number: the first measure of the only row, or a ratio as a percentage.
-import { useFormatters, useLocale, useT } from "@nextcupfree/ui";
+import { useFormatters, useT } from "@nextcupfree/ui";
 import { reportsMessages } from "./messages.ts";
 
 /** `format` overrides the plain number (e.g. kopecks shown in rubles). */
@@ -18,12 +18,10 @@ export type RatioTileProps = {
 
 export function RatioTile({ value, numerator, denominator, of = "customers" }: RatioTileProps) {
   const t = useT(reportsMessages);
-  const { locale } = useLocale();
   const { formatNumber } = useFormatters();
-  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
   return (
     <>
-      <p className="ncf-report__number">{value === null ? "—" : percent.format(value)}</p>
+      <p className="ncf-report__number">{value === null ? "—" : formatNumber(value, { style: "percent", maximumFractionDigits: 0 })}</p>
       <p className="ncf-muted">
         {value === null || numerator === null || denominator === null
           ? t(of === "feedback" ? "reports.ratioFeedbackEmpty" : "reports.ratioEmpty")

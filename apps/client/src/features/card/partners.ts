@@ -2,7 +2,7 @@
 // offer and the guest's choice to hide the block, kept on this device only (the server does not know it).
 import { formatUnits, pointsCounter, points, stampsCounter, stamps } from "@nextcupfree/mechanics";
 import { ProtocolError } from "@nextcupfree/sdk";
-import type { Locale } from "@nextcupfree/ui";
+import { formatNumber, type Locale } from "@nextcupfree/ui";
 
 export const partnersHiddenPrefix = "ncf.partners.hidden.";
 
@@ -65,7 +65,7 @@ const mechanicOfCounter: Readonly<Record<string, string>> = { [stampsCounter]: s
 /** «2 отметки» for a Partner bonus; a plain number for a counter of another mechanic. */
 export function partnerBonusUnits(locale: Locale, bonus: { amount: number; counter: string }): string {
   const mechanic = Object.hasOwn(mechanicOfCounter, bonus.counter) ? mechanicOfCounter[bonus.counter] : undefined;
-  return mechanic ? formatUnits(locale, { mechanic }, bonus.amount) : new Intl.NumberFormat(locale).format(bonus.amount);
+  return mechanic ? formatUnits(locale, { mechanic }, bonus.amount) : formatNumber(bonus.amount, locale);
 }
 
 /**

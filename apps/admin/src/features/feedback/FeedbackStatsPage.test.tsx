@@ -1,3 +1,4 @@
+import { stubChromeIntl } from "@nextcupfree/ui/testing";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -54,6 +55,21 @@ describe("FeedbackStatsPage", () => {
     expect(await tile("Left feedback after a purchase")).toContain("25%+15 pp");
     const tabs = screen.getByRole("navigation", { name: "Feedback sections" });
     expect(within(tabs).getByRole("link", { current: "page" }).textContent).toBe("Statistics");
+  });
+
+  it("shows numbers, changes and weekdays in Uzbek without the browser's data", async () => {
+    const restore = stubChromeIntl();
+    try {
+      renderApp({ route: "/feedback/stats", session: ownerSession(), server: statsServer(), locale: "uz" });
+      const average = await within(await block("Asosiysi")).findByText("Oʻrtacha baho");
+      expect(average.parentElement!.textContent).toContain("baho4,2");
+      expect(average.parentElement!.textContent).toContain("+0,7");
+      expect(within(await block("Asosiysi")).getByText("70%")).toBeTruthy();
+      const [weekdays] = await within(await block("Hafta kuni va kun vaqti boʻyicha")).findAllByRole("table");
+      expect(rowsIn(weekdays!).map((row) => row[0])).toEqual(["dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba", "yakshanba"]);
+    } finally {
+      restore();
+    }
   });
 
   it("links stars and open low ratings to the filtered list", async () => {

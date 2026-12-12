@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { stubChromeIntl } from "@nextcupfree/ui/testing";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatRubles, maxReceiptAmount, parseRubles, rublesInput } from "./money.ts";
+
+// Chrome has no Kazakh and Uzbek number data.
+let restore: () => void;
+beforeEach(() => {
+  restore = stubChromeIntl();
+});
+afterEach(() => restore());
 
 describe("parseRubles", () => {
   it.each([

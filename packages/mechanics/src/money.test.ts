@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { stubChromeIntl } from "@nextcupfree/ui/testing";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatRubles } from "./money.ts";
+
+// Chrome has no Kazakh and Uzbek number data.
+let restore: () => void;
+beforeEach(() => {
+  restore = stubChromeIntl();
+});
+afterEach(() => restore());
 
 describe("formatRubles", () => {
   // Intl uses no-break and narrow no-break spaces; the tests compare plain ones.

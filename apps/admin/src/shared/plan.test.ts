@@ -1,6 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { stubChromeIntl } from "@nextcupfree/ui/testing";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { business } from "../test-utils.tsx";
 import { broadcastScheduled, broadcastSegments, broadcastsFeature, formatPrice, hasFeature, offerPeriod, paidDaysLeft, remindersFeature, surveysFeature, trialDaysLeft } from "./plan.ts";
+
+// Chrome has no Kazakh and Uzbek number data.
+let restore: () => void;
+beforeEach(() => {
+  restore = stubChromeIntl();
+});
+afterEach(() => restore());
 
 describe("hasFeature", () => {
   it("is false on the free plan", () => {

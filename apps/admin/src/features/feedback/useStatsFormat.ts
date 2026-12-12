@@ -1,15 +1,12 @@
-import { useLocale } from "@nextcupfree/ui";
+import { useFormatters, type NumberOptions } from "@nextcupfree/ui";
 import { useMemo } from "react";
 
 /** Numbers of the statistics in the UI language; an unknown value is "—". */
 export function useStatsFormat() {
-  const { locale } = useLocale();
+  const { formatNumber } = useFormatters();
   return useMemo(() => {
     const oneDigit = { minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
-    const of = (options: Intl.NumberFormatOptions) => {
-      const format = new Intl.NumberFormat(locale, options);
-      return (value: number | null) => (value === null ? "—" : format.format(value));
-    };
+    const of = (options: NumberOptions) => (value: number | null) => (value === null ? "—" : formatNumber(value, options));
     return {
       number: of({}),
       rating: of(oneDigit),
@@ -18,5 +15,5 @@ export function useStatsFormat() {
       percentChange: of({ style: "percent", maximumFractionDigits: 0, signDisplay: "exceptZero" }),
       pointsChange: of({ maximumFractionDigits: 0, signDisplay: "exceptZero" }),
     };
-  }, [locale]);
+  }, [formatNumber]);
 }
