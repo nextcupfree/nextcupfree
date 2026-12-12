@@ -1,7 +1,7 @@
 import { Button, Field, useLocale, useT } from "@nextcupfree/ui";
 import { useState } from "react";
 import type { GuestBirthday } from "../../shared/types.ts";
-import { birthdayInvite, daysInMonth, formatGiftRange, formatMonthDay, giftWindow, type BirthdayProgram, type MonthDay } from "./birthday.ts";
+import { birthdayInvite, daysInMonth, formatFullDate, formatGiftRange, formatMonth, formatMonthDay, giftWindow, type BirthdayProgram, type MonthDay } from "./birthday.ts";
 import { cardMessages } from "./messages.ts";
 
 const months = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -11,7 +11,6 @@ export function BirthdayFields({ program, value, onChange }: { program: Birthday
   const t = useT(cardMessages);
   const { locale } = useLocale();
   const days = value.month > 0 ? daysInMonth(value.month) : 31;
-  const monthName = (m: number) => new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }).format(Date.UTC(2000, m - 1, 1));
   const pickMonth = (month: number) => onChange({ month, day: month > 0 && value.day > daysInMonth(month) ? 0 : value.day });
   return (
     <>
@@ -24,7 +23,7 @@ export function BirthdayFields({ program, value, onChange }: { program: Birthday
               <option value={0}>—</option>
               {months.map((m) => (
                 <option key={m} value={m}>
-                  {monthName(m)}
+                  {formatMonth(m, locale)}
                 </option>
               ))}
             </select>
@@ -66,7 +65,7 @@ export function StoredBirthday({ stored, program, busy, onChange, onDelete }: St
   const { locale } = useLocale();
   const [confirming, setConfirming] = useState(false);
   const changeable = Date.now() >= Date.parse(stored.changeableAt);
-  const changeableOn = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(Date.parse(stored.changeableAt));
+  const changeableOn = formatFullDate(new Date(stored.changeableAt), locale);
   const windowDays = program?.birthday.windowDays ?? 0;
   const giftDays = formatGiftRange(giftWindow(stored, windowDays, new Date()), locale);
   return (
