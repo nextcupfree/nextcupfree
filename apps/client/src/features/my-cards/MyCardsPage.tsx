@@ -2,10 +2,12 @@ import { resolveMechanic } from "@nextcupfree/mechanics";
 import { Card, GuestMarker, Notice, Spinner, Stack, useT } from "@nextcupfree/ui";
 import { useEffect, useMemo } from "react";
 import { Link, useLocation } from "react-router";
+import { hasCamera } from "../../shared/camera.ts";
 import { useCards, useCardsActions } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { InstallAppButton, useClaimInstall } from "../install/index.ts";
 import { RestoreWithAccount, SocialNotice } from "../social/index.ts";
+import { sharedMessages } from "../../shared/messages.ts";
 import type { GuestCard } from "../../shared/types.ts";
 import { myCardsMessages } from "./messages.ts";
 import { useRecoveryNudge } from "./useRecoveryNudge.ts";
@@ -15,13 +17,10 @@ function byLastSeen(a: GuestCard, b: GuestCard): number {
   return (b.customer.lastSeenAt ?? "").localeCompare(a.customer.lastSeenAt ?? "");
 }
 
-function hasCamera(): boolean {
-  return typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function";
-}
-
 /** `/` — all cards of this guest across businesses. */
 export function MyCardsPage() {
   const t = useT(myCardsMessages);
+  const tShared = useT(sharedMessages);
   const { status, error, cards } = useCards();
   const { refresh } = useCardsActions();
   const list = useMemo(() => Object.values(cards).sort(byLastSeen), [cards]);
@@ -88,7 +87,7 @@ export function MyCardsPage() {
       <InstallAppButton />
       {hasCamera() ? (
         <Link className="ncf-my-cards__scan" to="/scan">
-          {t("myCards.scan")}
+          {tShared("scan.open")}
         </Link>
       ) : null}
     </Stack>

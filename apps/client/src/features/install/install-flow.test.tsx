@@ -62,6 +62,27 @@ describe("registerCodePath", () => {
   });
 });
 
+describe("Way back from the scanner", () => {
+  it.each([
+    ["no state", undefined],
+    ["a broken state", { businessId: 5 }],
+    ["an empty id", { businessId: "" }],
+  ])("leads to my cards with %s", async (_name, state) => {
+    const { router } = renderApp({ route: "/settings" });
+    await act(() => router.navigate("/scan", { state }));
+    const back = await screen.findByRole("link", { name: "Back to my cards" });
+    expect(back.getAttribute("href")).toBe("/");
+    expect(screen.queryByRole("link", { name: "Back to the card" })).toBeNull();
+  });
+
+  it("encodes the Business id of the card", async () => {
+    const { router } = renderApp({ route: "/settings" });
+    await act(() => router.navigate("/scan", { state: { businessId: "../settings" } }));
+    const back = await screen.findByRole("link", { name: "Back to the card" });
+    expect(back.getAttribute("href")).toBe("/cards/..%2Fsettings");
+  });
+});
+
 describe("Install app button", () => {
   afterEach(() => {
     vi.restoreAllMocks();

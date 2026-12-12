@@ -32,6 +32,10 @@
   outline: 3px solid var(--ncf-color-accent);
 }
 
+.ncf-card-page__scan {
+  text-decoration: none;
+}
+
 .ncf-promo {
   padding: var(--ncf-space-3);
   border-radius: var(--ncf-radius-l);
