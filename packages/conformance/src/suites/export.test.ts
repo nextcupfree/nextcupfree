@@ -223,4 +223,21 @@ describe("export", () => {
     expect(r.status).toBe(400);
     expect(JSON.parse(r.text)).toMatchObject({ error: { code: "VALIDATION_FAILED", details: { field } } });
   });
+
+  it("exports Feedback without the note, and the reasons of one Feedback in a stable order", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const w = await paid();
+      const customerId = await scanIn(w.a, w.guest);
+      const { id } = await w.guest.client.guest.sendFeedback(customerId, { rating: 2, text: "=1+1", reasons: ["speed", "service", "price"] });
+      await w.ownerA.client.entities.update("feedback", id, { note: "Секрет" });
+      const csv = await rawExport(ctx, w.ownerA, { dataset: "feedback", format: "csv" });
+      expect(csv.text).not.toContain("Секрет");
+      const [header, row] = parseCsv(csv.text.slice(1));
+      expect(header).toEqual(["id", "customerId", "locationId", "staffId", "rating", "text", "readAt", "resolvedAt", "createdAt"]);
+      expect(row?.slice(0, 6)).toEqual([id, customerId, loc(w.a, 0).locationId, "", "2", "'=1+1"]);
+
+      const reasons = await exportObjects(w, { dataset: "feedbackReasons" });
+      expect(reasons.columns.map((c) => c.name)).toEqual(["id", "customerId", "locationId", "staffId", "reason", "rating", "createdAt"]);
+      expect(reasons.objects.map((o) => [o["id"], o["reason"], o["rating"]])).toEqual([[id, "price", 2], [id, "service", 2], [id, "speed", 2]]);
+    }));
 });

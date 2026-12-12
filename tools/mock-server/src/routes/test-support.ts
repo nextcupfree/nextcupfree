@@ -1,6 +1,7 @@
 import { type Handlers, noContent, ok } from "../platform/http.ts";
 import type { S } from "../store/store.ts";
 import { dispatchDue } from "../services/broadcasts.ts";
+import { dispatchLowRatings } from "../services/feedback.ts";
 import { runReminders } from "../services/reminders.ts";
 import { planPaymentView, settlePlanPayment } from "../services/plan-payments.ts";
 import { authorize } from "../services/social.ts";
@@ -38,8 +39,9 @@ export const testSupportHandlers: Handlers = {
   },
   testListWalletUpdates: ({ app, query }) => ok(walletUpdates(app, query["customerId"] as string | undefined)),
   testListEmails: ({ app, query }) => {
+    dispatchLowRatings(app);
     const to = (query["to"] as string | undefined)?.toLowerCase();
-    const items = app.store.emails.filter((e) => to === undefined || e.to === to).map((e) => ({ to: e.to, kind: e.kind, token: e.token, sentAt: iso(e.sentAt) }));
+    const items = app.store.emails.filter((e) => to === undefined || e.to === to).map((e) => ({ to: e.to, kind: e.kind, ...(e.token !== undefined ? { token: e.token } : {}), sentAt: iso(e.sentAt) }));
     return ok({ items });
   },
 };

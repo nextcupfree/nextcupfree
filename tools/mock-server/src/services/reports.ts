@@ -8,7 +8,8 @@ import { logger } from "../platform/log.ts";
 import type { S } from "../store/store.ts";
 import type { StaffCaller } from "./access.ts";
 import { applyFilters } from "./filter.ts";
-import { operation, redemption, staffCustomer } from "./views.ts";
+import { feedbackOf } from "./feedback.ts";
+import { feedback, operation, redemption, staffCustomer } from "./views.ts";
 
 const log = logger("reports");
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -49,6 +50,17 @@ function rowsOf(app: App, businessId: string, dataset: string): Row[] {
           if (n.broadcastId !== undefined) row["broadcastId"] = n.broadcastId;
           return row;
         });
+    // Feedback keeps its own Location (no Register); the Owner's note is not in reports.
+    case "feedback":
+      return feedbackOf(app, businessId).map((f) => {
+        const { note: _note, reasons: _reasons, ...row } = feedback(f);
+        return row as Row;
+      });
+    case "feedbackReasons":
+      return feedbackOf(app, businessId).flatMap((f) => {
+        const { id, customerId, locationId, staffId, rating, createdAt, reasons = [] } = feedback(f);
+        return reasons.map((reason) => ({ id, customerId, locationId, staffId, reason, rating, createdAt }));
+      });
     default:
       return [];
   }

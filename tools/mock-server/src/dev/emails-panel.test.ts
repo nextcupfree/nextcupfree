@@ -11,6 +11,10 @@ describe("emailLink", () => {
       expect(emailLink({ kind, token: "t0k" }, config)).toBe("http://localhost:5174/sign-in?token=t0k");
   });
 
+  it("opens the unread low ratings without a token", () => {
+    expect(emailLink({ kind: "low-rating" }, config)).toBe("http://localhost:5174/feedback?rating=low&status=unread");
+  });
+
   it("opens the guest recovery page for guest recovery emails", () => {
     expect(emailLink({ kind: "guest-recovery", token: "a b" }, config)).toBe("http://localhost:5173/recover?token=a+b");
   });

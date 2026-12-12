@@ -1,14 +1,21 @@
 // Texts of the emails the server sends, per locale (docs/protocol.md «Языки»), and the link each carries.
 import type { Config } from "../platform/config.ts";
-import type { EmailKind, EmailRec } from "../store/store.ts";
+import type { EmailRec, LinkEmailKind } from "../store/store.ts";
+import type { FeedbackReason } from "./feedback.ts";
 import type { Locale } from "./locale.ts";
 
 /** Link the email carries: the contract paths from `docs/protocol.md` ("Ссылки на админку", "Ссылки на клиентское приложение"). */
 export function emailLink(email: Pick<EmailRec, "kind" | "token">, config: Pick<Config, "adminAppUrl" | "guestAppUrl">): string {
+  if (email.kind === "low-rating") return lowRatingLink(config);
   const guest = email.kind === "guest-recovery";
   const url = new URL(guest ? "/recover" : "/sign-in", `${guest ? config.guestAppUrl : config.adminAppUrl}/`);
-  url.searchParams.set("token", email.token);
+  url.searchParams.set("token", email.token ?? "");
   return url.toString();
+}
+
+/** The Owner's list of unread low ratings. */
+export function lowRatingLink(config: Pick<Config, "adminAppUrl">): string {
+  return new URL("/feedback?rating=low&status=unread", `${config.adminAppUrl}/`).toString();
 }
 
 type Template = { subject: string; text: (link: string) => string };
@@ -21,7 +28,7 @@ const once: Record<Locale, string> = {
   de: "Der Link gilt 15 Minuten und nur einmal.",
 };
 
-const templates: Record<EmailKind, Record<Locale, Template>> = {
+const templates: Record<LinkEmailKind, Record<Locale, Template>> = {
   "sign-in": {
     ru: {
       subject: "Ссылка для входа",
@@ -113,7 +120,84 @@ const templates: Record<EmailKind, Record<Locale, Template>> = {
 };
 
 /** Subject and plain text of an email in a locale; the text carries the link. */
-export function emailTexts(kind: EmailKind, locale: Locale, link: string): { subject: string; text: string } {
+export function emailTexts(kind: LinkEmailKind, locale: Locale, link: string): { subject: string; text: string } {
   const t = templates[kind][locale];
   return { subject: t.subject, text: t.text(link) };
+}
+
+/** What an email says about low ratings: one in detail, several only as a number. Never the guest's text. */
+export type LowRatings = { count: number; rating?: number; location?: string; reasons?: readonly FeedbackReason[] };
+
+type LowRatingTemplate = {
+  subject: string;
+  one: (rating: number) => string;
+  location: string;
+  disliked: string;
+  many: (count: number) => string;
+  read: string;
+  off: string;
+  reasons: Record<FeedbackReason, string>;
+};
+
+const lowRating: Record<Locale, LowRatingTemplate> = {
+  ru: {
+    subject: "Низкая оценка",
+    one: (r) => `Гость поставил низкую оценку: ${r} из 5.`,
+    location: "Точка",
+    disliked: "Что не понравилось",
+    many: (n) => `Новых низких оценок: ${n}.`,
+    read: "Прочитать отзывы",
+    off: "Такие письма приходят не чаще раза в час. Отключить их можно на странице отзывов.",
+    reasons: { taste: "вкус", service: "обслуживание", speed: "скорость", cleanliness: "чистота", atmosphere: "атмосфера", price: "цена" },
+  },
+  en: {
+    subject: "Low rating",
+    one: (r) => `A guest left a low rating: ${r} out of 5.`,
+    location: "Location",
+    disliked: "What they disliked",
+    many: (n) => `New low ratings: ${n}.`,
+    read: "Read the feedback",
+    off: "These emails come at most once an hour. You can turn them off on the feedback page.",
+    reasons: { taste: "taste", service: "service", speed: "speed", cleanliness: "cleanliness", atmosphere: "atmosphere", price: "price" },
+  },
+  kk: {
+    subject: "Төмен баға",
+    one: (r) => `Қонақ төмен баға қойды: 5-тен ${r}.`,
+    location: "Нүкте",
+    disliked: "Не ұнамады",
+    many: (n) => `Жаңа төмен бағалар: ${n}.`,
+    read: "Пікірлерді оқу",
+    off: "Мұндай хаттар сағатына бір реттен жиі келмейді. Оларды пікірлер бетінде өшіруге болады.",
+    reasons: { taste: "дәмі", service: "қызмет көрсету", speed: "жылдамдық", cleanliness: "тазалық", atmosphere: "атмосфера", price: "баға" },
+  },
+  uz: {
+    subject: "Past baho",
+    one: (r) => `Mehmon past baho qoʻydi: 5 dan ${r}.`,
+    location: "Nuqta",
+    disliked: "Nima yoqmadi",
+    many: (n) => `Yangi past baholar: ${n}.`,
+    read: "Fikrlarni oʻqish",
+    off: "Bunday xatlar soatiga bir martadan koʻp kelmaydi. Ularni fikrlar sahifasida oʻchirish mumkin.",
+    reasons: { taste: "taʼm", service: "xizmat", speed: "tezlik", cleanliness: "tozalik", atmosphere: "muhit", price: "narx" },
+  },
+  de: {
+    subject: "Niedrige Bewertung",
+    one: (r) => `Ein Gast hat eine niedrige Bewertung abgegeben: ${r} von 5.`,
+    location: "Standort",
+    disliked: "Was nicht gefallen hat",
+    many: (n) => `Neue niedrige Bewertungen: ${n}.`,
+    read: "Feedback lesen",
+    off: "Diese E-Mails kommen höchstens einmal pro Stunde. Sie können sie auf der Feedback-Seite abschalten.",
+    reasons: { taste: "Geschmack", service: "Service", speed: "Schnelligkeit", cleanliness: "Sauberkeit", atmosphere: "Atmosphäre", price: "Preis" },
+  },
+};
+
+/** Subject and plain text of the email about low ratings. */
+export function lowRatingTexts(locale: Locale, low: LowRatings, link: string): { subject: string; text: string } {
+  const t = lowRating[locale];
+  const lines = [low.rating === undefined ? t.many(low.count) : t.one(low.rating)];
+  if (low.location) lines.push(`${t.location}: ${low.location}`);
+  if (low.reasons && low.reasons.length > 0) lines.push(`${t.disliked}: ${low.reasons.map((r) => t.reasons[r]).join(", ")}`);
+  lines.push(`${t.read}: ${link}`, t.off);
+  return { subject: t.subject, text: lines.join("\n") };
 }

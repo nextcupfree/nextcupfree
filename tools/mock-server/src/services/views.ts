@@ -235,6 +235,7 @@ export function staffMember(s: StaffRec, viewer: Viewer, self: boolean): S["Staf
         locationIds: s.locationIds && [...s.locationIds],
         email: viewer === "owner" || self ? s.email : undefined,
         locale: viewer === "owner" || self ? s.locale : undefined,
+        lowRatingEmails: self && s.role === "owner" ? s.lowRatingEmails !== false : undefined,
       },
     ),
     s.attrs,
@@ -252,7 +253,15 @@ export function operation(o: OperationRec): S["Operation"] {
 export function feedback(f: FeedbackRec): S["Feedback"] {
   return optional(
     { id: f.id, customerId: f.customerId, rating: f.rating, createdAt: iso(f.createdAt) },
-    { text: f.text, locationId: f.locationId, readAt: f.readAt === undefined ? undefined : iso(f.readAt) },
+    {
+      reasons: f.reasons.length > 0 ? [...f.reasons] : undefined,
+      text: f.text,
+      locationId: f.locationId,
+      staffId: f.staffId,
+      readAt: f.readAt === undefined ? undefined : iso(f.readAt),
+      resolvedAt: f.resolvedAt === undefined ? undefined : iso(f.resolvedAt),
+      note: f.note,
+    },
   );
 }
 

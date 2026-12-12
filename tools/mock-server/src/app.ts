@@ -20,6 +20,7 @@ import { startDispatcher } from "./services/broadcasts.ts";
 import { startSweeper } from "./services/redemption.ts";
 import { startReminders } from "./services/reminders.ts";
 import { startExpirySweeper } from "./services/expiry.ts";
+import { startLowRatingEmails } from "./services/feedback.ts";
 import { startWalletScanner } from "./services/wallet.ts";
 import { Store } from "./store/store.ts";
 
@@ -103,6 +104,7 @@ export async function start(config: Config): Promise<Running> {
   const stopDispatcher = startDispatcher(app);
   const stopReminders = startReminders(app);
   const stopExpiry = startExpirySweeper(app);
+  const stopLowRatings = startLowRatingEmails(app);
   const stopWallet = startWalletScanner(app);
   return {
     app,
@@ -113,6 +115,7 @@ export async function start(config: Config): Promise<Running> {
       stopDispatcher();
       stopReminders();
       stopExpiry();
+      stopLowRatings();
       stopWallet();
       app.hub.reset();
       server.closeAllConnections();

@@ -6,7 +6,7 @@ import { freePlan } from "../models/plan.ts";
 import { invalid, notFound, unauthenticated } from "../platform/errors.ts";
 import { newId } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
-import type { EmailKind, S, StaffRec, TokenKind } from "../store/store.ts";
+import type { LinkEmailKind, S, StaffRec, TokenKind } from "../store/store.ts";
 import type { StaffCaller } from "./access.ts";
 import { chosenLocale, type LocaleSource } from "./locales.ts";
 import { linkAfterSignUp } from "./social.ts";
@@ -27,7 +27,7 @@ export const localeOf = (v: string | undefined): Locale => (isLocale(v) ? v : "r
 export function sendEmail(
   app: App,
   to: string,
-  kind: EmailKind,
+  kind: LinkEmailKind,
   tokenKind: TokenKind,
   data: Record<string, string | undefined>,
   locale: Locale,
