@@ -2,7 +2,8 @@
 const plotHeight = 100;
 const slot = 10;
 
-export function BarChart({ values }: { values: readonly number[] }) {
+/** `labels`: text shown over each bar on hover. */
+export function BarChart({ values, labels }: { values: readonly number[]; labels?: readonly string[] }) {
   if (values.length === 0) return null;
   const max = Math.max(0, ...values);
   return (
@@ -15,7 +16,11 @@ export function BarChart({ values }: { values: readonly number[] }) {
     >
       {values.map((v, i) => {
         const height = max > 0 ? (Math.max(0, v) * plotHeight) / max : 0;
-        return <rect key={i} x={i * slot + 1} y={plotHeight - height} width={slot - 2} height={height} />;
+        return (
+          <rect key={i} x={i * slot + 1} y={plotHeight - height} width={slot - 2} height={height}>
+            {labels?.[i] ? <title>{labels[i]}</title> : null}
+          </rect>
+        );
       })}
     </svg>
   );
