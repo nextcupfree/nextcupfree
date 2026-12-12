@@ -100,13 +100,13 @@ export function ReportBody({ definition, data, timeZone, names }: ReportBodyProp
     if (column?.type !== "time" || typeof v !== "string") return v === null || v === undefined ? "—" : valueLabel(t, String(v));
     switch (definition.query.timeGrain) {
       case "hour":
-        return formatDate(v, { dateStyle: "short", timeStyle: "short", timeZone });
+        return formatDate(v, "shortDateTime", timeZone);
       case "week":
-        return t("reports.weekOf", { date: formatDate(v, { dateStyle: "medium", timeZone }) });
+        return t("reports.weekOf", { date: formatDate(v, "date", timeZone) });
       case "month":
-        return formatDate(v, { month: "long", year: "numeric", timeZone });
+        return formatDate(v, "monthYear", timeZone);
       default:
-        return formatDate(v, { dateStyle: "medium", timeZone });
+        return formatDate(v, "date", timeZone);
     }
   };
   const header = (column: ReportColumn | undefined): string => {

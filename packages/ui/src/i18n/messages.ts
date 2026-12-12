@@ -1,3 +1,4 @@
+import { formatNumber } from "./format.ts";
 import type { Locale } from "./locale.ts";
 
 /** Plural forms keyed by `Intl.PluralRules` categories; `other` is the fallback. */
@@ -28,7 +29,6 @@ export function defineMessages<M extends Messages>(
 }
 
 const pluralRules = new Map<Locale, Intl.PluralRules>();
-const numberFormats = new Map<Locale, Intl.NumberFormat>();
 
 function pluralRulesFor(locale: Locale): Intl.PluralRules {
   let rules = pluralRules.get(locale);
@@ -37,15 +37,6 @@ function pluralRulesFor(locale: Locale): Intl.PluralRules {
     pluralRules.set(locale, rules);
   }
   return rules;
-}
-
-function numberFormatFor(locale: Locale): Intl.NumberFormat {
-  let format = numberFormats.get(locale);
-  if (!format) {
-    format = new Intl.NumberFormat(locale);
-    numberFormats.set(locale, format);
-  }
-  return format;
 }
 
 function selectPlural(message: PluralMessage, locale: Locale, count: unknown): string {
@@ -70,7 +61,7 @@ function interpolate(template: string, locale: Locale, key: string, params: Mess
       if (import.meta.env.DEV) console.warn("[ui/i18n] missing param", { key, param: name });
       return placeholder;
     }
-    return typeof value === "number" ? numberFormatFor(locale).format(value) : value;
+    return typeof value === "number" ? formatNumber(value, locale) : value;
   });
 }
 

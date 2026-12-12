@@ -327,8 +327,8 @@ function Trend(props: BlockProps) {
   const grain = periodGrain(props.scope.period);
   // Bucket dates are calendar dates of the business: format them without another time zone.
   const dateOf = ({ date }: TrendPoint) => {
-    if (grain === "month") return formatDate(date, { month: "long", year: "numeric", timeZone: "UTC" });
-    const day = formatDate(date, { dateStyle: "medium", timeZone: "UTC" });
+    if (grain === "month") return formatDate(date, "monthYear", "UTC");
+    const day = formatDate(date, "date", "UTC");
     return grain === "week" ? t("stats.weekOf", { date: day }) : day;
   };
   return (

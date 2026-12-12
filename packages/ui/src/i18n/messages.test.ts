@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stubChromeIntl } from "../testing.ts";
 import { defineMessages, translate } from "./messages.ts";
 
 const bundle = defineMessages({
@@ -81,7 +82,16 @@ describe("translate", () => {
   it("formats numbers for the locale", () => {
     expect(translate(bundle, "en", "stamps", { count: 1000 })).toBe("1,000 stamps");
     expect(translate(bundle, "de", "stamps", { count: 1000 })).toBe("1.000 Stempel gesamt");
-    expect(translate(bundle, "kk", "stamps", { count: 1000 }).replace(/\s/g, " ")).toBe("1 000 белгілер");
+  });
+
+  it("formats Kazakh and Uzbek numbers without the browser's data", () => {
+    const restore = stubChromeIntl();
+    try {
+      expect(translate(bundle, "kk", "stamps", { count: 1000 }).replace(/\s/g, " ")).toBe("1 000 белгілер");
+      expect(translate(bundle, "uz", "stamps", { count: 1000 }).replace(/\s/g, " ")).toBe("1 000 ta belgi");
+    } finally {
+      restore();
+    }
   });
 });
 
