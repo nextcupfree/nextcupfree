@@ -19,8 +19,10 @@ export function PolicyEn({ operator }: { operator: OperatorDetails }) {
         <li>A linked Telegram, Yandex ID or VK ID account, if you linked one: only a hash of your id at the provider and the date it was linked. We do not receive or keep the account's name, photo, login or email.</li>
         <li>The code of your invitation link, if you invited friends, and a note of whose link brought you.</li>
         <li>
-          Your birthday (day and month), if you entered it on a business card to get a gift: no year, with your consent (text version and time). The cashier does not see the date,
-          only a 🎂 mark on the gift days. You can delete the date on the card at any time and change it once a year.
+          Your name, if you entered it on a business card: with your consent (text version and time). The staff of that business see it so that they can address you at the register. You can delete or change the name on the card at any time.
+        </li>
+        <li>
+          Your birthday (day and month), if you entered it on a business card to get a gift: no year, with your consent (text version and time). The cashier does not see the date, only that the gift days have come. You can delete the date on the card at any time and change it once a year.
         </li>
         <li>Feedback to the owner, if you sent any: the rating, the text and the time. Only the business owner reads it; the text is deleted with your data.</li>
         <li>Your answers to a business's surveys, if you took one: the chosen options, ratings, text and the time. Only the business owner sees them; the answers are deleted with your data.</li>
@@ -44,9 +46,9 @@ export function PolicyEn({ operator }: { operator: OperatorDetails }) {
       </p>
       <p>When you delete your data, your Wallet cards are voided: the card code stops working and the Wallet card shows that it is no longer valid.</p>
       <h2>What we do not ask</h2>
-      <p>We do not ask for your name, phone number or year of birth, and we do not use geolocation. Your birthday (day and month) only if you enter it yourself for a gift. The email is used only to restore cards, and only if you enter it yourself.</p>
+      <p>We do not ask for your phone number or year of birth, and we do not use geolocation. Your name only if you choose to enter it. Your birthday (day and month) only if you enter it yourself for a gift. The email is used only to restore cards, and only if you enter it yourself.</p>
       <h2>Why</h2>
-      <p>To add stamps, confirm reward redemptions through a notification, restore cards and, with your consent, send offers from businesses and birthday gifts.</p>
+      <p>To add stamps, address you by name at the register if you entered it, confirm reward redemptions through a notification, restore cards and, with your consent, send offers from businesses and birthday gifts.</p>
       <h2>Where the data is stored</h2>
       <p>
         The data is stored on servers in Russia. Notifications are delivered by your browser's notification service (for example Apple, Google or Mozilla), which receives only the
@@ -54,7 +56,7 @@ export function PolicyEn({ operator }: { operator: OperatorDetails }) {
       </p>
       <p>Google Wallet cards are stored by Google, see “Wallet cards”.</p>
       <h2>How long we keep it</h2>
-      <p>While you use your cards or until you delete your data. Your birthday: until you delete it. After deletion, operations stay in business reports without any link to you.</p>
+      <p>While you use your cards or until you delete your data. Your name and birthday: until you delete them. After deletion, operations stay in business reports without any link to you.</p>
       <h2>Your rights</h2>
       <ul>
         <li>Withdraw consent to offers from a business — on the card or in settings.</li>

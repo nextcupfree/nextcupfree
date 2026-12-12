@@ -143,6 +143,19 @@ describe("PolicyPage", () => {
     expect(screen.getByText(line)).toBeTruthy();
   });
 
+    it.each([
+    ["ru", /^Имя, если вы указали его.+видят сотрудники этого заведения.+Удалить или изменить имя можно/, /^Мы не спрашиваем телефон и год рождения .+ Имя — только если вы сами/, /^Пока .+ Имя и день рождения — пока вы их не удалите/],
+    ["en", /^Your name, if you entered it.+staff of that business see it.+delete or change the name/, /^We do not ask for your phone number or year of birth.+ Your name only if you/, /Your name and birthday: until you delete them/],
+    ["kk", /болсаңыз, атыңыз: .+осы мекеменің қызметкерлері көреді.+жоюға/, /^Біз телефоныңызды және туған жылыңызды сұрамаймыз.+Атыңыз — тек өзіңіз/, /Атыңыз бен туған күніңіз — оларды жойғаныңызша/],
+    ["uz", /boʻlsangiz, ismingiz: .+shu muassasa xodimlari koʻradi.+oʻchirish/, /^Biz telefoningiz va tugʻilgan yilingizni soʻramaymiz.+Ism — faqat oʻzingiz/, /Ism va tugʻilgan kun — ularni oʻchirmaguningizcha/],
+    ["de", /^Ihren Namen, falls Sie ihn.+Mitarbeitenden dieses Betriebs sehen ihn.+löschen oder ändern/, /^Wir fragen nicht nach Ihrer Telefonnummer oder Ihrem Geburtsjahr.+Ihren Namen nur, wenn/, /Ihren Namen und Ihren Geburtstag: bis Sie sie löschen/],
+  ] as const)("the %s policy explains the name: who sees it, how to delete it, that it is optional", async (locale, stored, notAsked, kept) => {
+    renderApp({ route: "/p", locale, routes: [{ path: "/p", element: <PolicyPage details={filled} /> }] });
+    expect(await screen.findByText(stored)).toBeTruthy();
+    expect(screen.getByText(notAsked)).toBeTruthy();
+    expect(screen.getByText(kept)).toBeTruthy();
+  });
+
   it.each([
     ["ru", "Партнёры заведений", /Партнёр не узнаёт о вас ничего/, /отдельная карта/],
     ["en", "Partners of businesses", /The partner learns nothing about you/, /a separate card/],

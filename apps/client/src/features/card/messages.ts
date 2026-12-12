@@ -4,7 +4,7 @@ export const cardMessages = defineMessages({
   ru: {
     "card.markerCaption": "Покажите кассиру",
     "card.pushHint": "Чтобы получить награду, нужно включить уведомления.",
-    "card.privacyNote": "Мы не спрашиваем ваших личных данных. Подробнее — в политике конфиденциальности.",
+    "card.privacyNote": "Личные данные указывать не обязательно. Подробнее — в политике конфиденциальности.",
     "card.privacyLink": "Политика конфиденциальности",
     "card.notFound": "Карта не найдена. Отсканируйте QR-код на кассе.",
     "card.home": "К моим картам",
@@ -87,7 +87,7 @@ export const cardMessages = defineMessages({
   en: {
     "card.markerCaption": "Show this to the cashier",
     "card.pushHint": "To get a reward, turn on notifications.",
-    "card.privacyNote": "We do not ask for your personal data. Read more in the privacy policy.",
+    "card.privacyNote": "You do not have to give any personal data. Read more in the privacy policy.",
     "card.privacyLink": "Privacy policy",
     "card.notFound": "Card not found. Scan the QR code at the register.",
     "card.home": "Back to my cards",
@@ -170,7 +170,7 @@ export const cardMessages = defineMessages({
   kk: {
     "card.markerCaption": "Кассирге көрсетіңіз",
     "card.pushHint": "Сыйлық алу үшін хабарландыруларды қосу керек.",
-    "card.privacyNote": "Біз жеке деректеріңізді сұрамаймыз. Толығырақ — құпиялылық саясатында.",
+    "card.privacyNote": "Жеке деректеріңізді көрсету міндетті емес. Толығырақ — құпиялылық саясатында.",
     "card.privacyLink": "Құпиялылық саясаты",
     "card.notFound": "Карта табылмады. Кассадағы QR-кодты сканерлеңіз.",
     "card.home": "Карталарыма оралу",
@@ -253,7 +253,7 @@ export const cardMessages = defineMessages({
   uz: {
     "card.markerCaption": "Kassirga koʻrsating",
     "card.pushHint": "Sovgʻa olish uchun bildirishnomalarni yoqish kerak.",
-    "card.privacyNote": "Biz shaxsiy maʼlumotlaringizni soʻramaymiz. Batafsil — maxfiylik siyosatida.",
+    "card.privacyNote": "Shaxsiy maʼlumotlarni kiritish shart emas. Batafsil — maxfiylik siyosatida.",
     "card.privacyLink": "Maxfiylik siyosati",
     "card.notFound": "Karta topilmadi. Kassadagi QR kodni skanerlang.",
     "card.home": "Kartalarimga qaytish",
@@ -336,7 +336,7 @@ export const cardMessages = defineMessages({
   de: {
     "card.markerCaption": "An der Kasse vorzeigen",
     "card.pushHint": "Um eine Prämie zu erhalten, aktivieren Sie Benachrichtigungen.",
-    "card.privacyNote": "Wir fragen nicht nach Ihren persönlichen Daten. Mehr dazu in der Datenschutzerklärung.",
+    "card.privacyNote": "Sie müssen keine persönlichen Daten angeben. Mehr dazu in der Datenschutzerklärung.",
     "card.privacyLink": "Datenschutzerklärung",
     "card.notFound": "Karte nicht gefunden. Scannen Sie den QR-Code an der Kasse.",
     "card.home": "Zu meinen Karten",

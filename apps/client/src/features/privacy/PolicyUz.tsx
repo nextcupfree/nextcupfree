@@ -22,8 +22,10 @@ export function PolicyUz({ operator }: { operator: OperatorDetails }) {
         </li>
         <li>Agar doʻstlaringizni taklif qilgan boʻlsangiz, taklif havolangiz kodi va siz kimning havolasi orqali kelganingiz haqidagi belgi.</li>
         <li>
-          Sovgʻa olish uchun muassasa kartasida kiritgan boʻlsangiz, tugʻilgan kuningiz va oyingiz: yilsiz, sizning roziligingiz bilan (matn versiyasi va vaqti). Kassir sanani koʻrmaydi —
-          faqat sovgʻa kunlarida 🎂 belgisini koʻradi. Sanani kartada istalgan vaqtda oʻchirish mumkin, oʻzgartirish esa — yiliga bir marta.
+          Muassasa kartasida kiritgan boʻlsangiz, ismingiz: sizning roziligingiz bilan (matn versiyasi va vaqti). Uni kassada sizga ismingiz bilan murojaat qilish uchun shu muassasa xodimlari koʻradi. Ismni kartada istalgan vaqtda oʻchirish yoki oʻzgartirish mumkin.
+        </li>
+        <li>
+          Sovgʻa olish uchun muassasa kartasida kiritgan boʻlsangiz, tugʻilgan kuningiz va oyingiz: yilsiz, sizning roziligingiz bilan (matn versiyasi va vaqti). Kassir sanani koʻrmaydi — faqat sovgʻa kunlari kelganini koʻradi. Sanani kartada istalgan vaqtda oʻchirish mumkin, oʻzgartirish esa — yiliga bir marta.
         </li>
         <li>Egasiga yuborgan fikrlaringiz: baho, matn va vaqt. Ularni faqat muassasa egasi oʻqiydi; matn maʼlumotlaringiz bilan birga oʻchiriladi.</li>
         <li>
@@ -51,12 +53,12 @@ export function PolicyUz({ operator }: { operator: OperatorDetails }) {
       <p>Maʼlumotlaringizni oʻchirganingizda Wallet’dagi kartalar bekor qilinadi: karta kodi ishlamay qoladi, Wallet’dagi karta esa yaroqsizligini koʻrsatadi.</p>
       <h2>Biz nimani soʻramaymiz</h2>
       <p>
-        Biz ismingiz, telefoningiz va tugʻilgan yilingizni soʻramaymiz va geolokatsiyadan foydalanmaymiz. Tugʻilgan kun va oy — faqat sovgʻa uchun oʻzingiz kiritsangiz. Email faqat
+        Biz telefoningiz va tugʻilgan yilingizni soʻramaymiz va geolokatsiyadan foydalanmaymiz. Ism — faqat oʻzingiz kiritishni istasangiz. Tugʻilgan kun va oy — faqat sovgʻa uchun oʻzingiz kiritsangiz. Email faqat
         kartalarni tiklash uchun va faqat oʻzingiz kiritsangiz kerak.
       </p>
       <h2>Nima uchun</h2>
       <p>
-        Belgilarni hisoblash, sovgʻalarni yechib olishni bildirishnoma orqali tasdiqlash, kartalarni tiklash va roziligingiz bilan muassasalarning aksiyalarini yuborish hamda tugʻilgan kun
+        Belgilarni hisoblash, ismingizni kiritgan boʻlsangiz, kassada sizga ismingiz bilan murojaat qilish, sovgʻalarni yechib olishni bildirishnoma orqali tasdiqlash, kartalarni tiklash va roziligingiz bilan muassasalarning aksiyalarini yuborish hamda tugʻilgan kun
         sovgʻasini berish uchun.
       </p>
       <h2>Maʼlumotlar qayerda saqlanadi</h2>
@@ -67,7 +69,7 @@ export function PolicyUz({ operator }: { operator: OperatorDetails }) {
       <p>Google Wallet’dagi kartalarni Google saqlaydi, «Wallet’dagi kartalar» boʻlimiga qarang.</p>
       <h2>Qancha vaqt saqlaymiz</h2>
       <p>
-        Kartalardan foydalanayotganingizcha yoki maʼlumotlar oʻchirilgunga qadar. Tugʻilgan kun — uni oʻchirmaguningizcha. Oʻchirilgandan keyin muassasalar hisobotlaridagi operatsiyalar
+        Kartalardan foydalanayotganingizcha yoki maʼlumotlar oʻchirilgunga qadar. Ism va tugʻilgan kun — ularni oʻchirmaguningizcha. Oʻchirilgandan keyin muassasalar hisobotlaridagi operatsiyalar
         siz bilan bogʻlanmagan holda qoladi.
       </p>
       <h2>Sizning huquqlaringiz</h2>
