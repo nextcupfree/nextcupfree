@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { cashierSession, customer, customerEntity, docsProgram, errorBody, fakeServer, feedScan, location, operation, register, renderApp, type Handler } from "../../test-utils.tsx";
+import { cashierSession, customer, customerEntity, docsProgram, errorBody, fakeServer, feedScan, location, operation, pointsProgram, register, renderApp, type Handler } from "../../test-utils.tsx";
 
 function panelServer(extra: Record<string, Handler> = {}) {
   return fakeServer({
@@ -182,6 +182,20 @@ describe("Customer panel: tiers and bonuses", () => {
     );
     expect(within(panel).getByText(text)).toBeTruthy();
     expect(within(panel).queryByText("Whole <b>menu</b>") !== null).toBe(withText);
+  });
+
+  it.each([
+    ["a discount in a receipt-based Program", { discountPercent: 10 }, true, "available", true],
+    ["a discount in a Program without a bill", { discountPercent: 10 }, false, "available", false],
+    ["an accrual gift", { percent: 50 }, true, "available", false],
+    ["a gift given before the switch", { discountPercent: 10 }, true, "given", false],
+  ] as const)("asks for the bill after the discount only when it matters: %s", async (_name, gift, byReceipt, status, asks) => {
+    const program = (byReceipt ? pointsProgram : docsProgram)({ id: "prg_1", birthday: { windowDays: 7, ...gift } });
+    const guest = customer({ birthdayBonus: { prg_1: status } });
+    const panel = await openPanel(
+      panelServer({ "GET /entities/program": () => ({ body: { items: [program] } }), "GET /registers/reg_1/scans": () => ({ body: { items: [feedScan({ customer: guest })] } }) }),
+    );
+    expect(within(panel).queryByText("Enter the bill after the discount.") !== null).toBe(asks);
   });
 
   it("shows a text gift", async () => {

@@ -21,7 +21,7 @@ export type CustomerPanelProps = {
 };
 
 /** 🎂 while the birthday gift of a Program is due or was given in this window; staff never see the date. */
-function BirthdayFlag({ program, status }: { program: ProgramEntity; status: string | undefined }) {
+function BirthdayFlag({ program, status, byReceipt }: { program: ProgramEntity; status: string | undefined; byReceipt: boolean }) {
   const t = useT(scanFeedMessages);
   if (status !== "available" && status !== "given") return null;
   const gift = program.birthday;
@@ -31,6 +31,7 @@ function BirthdayFlag({ program, status }: { program: ProgramEntity; status: str
   return (
     <div className={`ncf-birthday-flag ncf-birthday-flag--${status}`}>
       <p>{t(`panel.birthday.${status === "given" ? "given" : due}`, { percent: gift?.discountPercent ?? 0 })}</p>
+      {status === "available" && due === "discount" && byReceipt ? <p className="ncf-birthday-flag__text">{t("panel.birthday.bill")}</p> : null}
       {status === "available" && gift?.text ? <p className="ncf-birthday-flag__text">{gift.text}</p> : null}
     </div>
   );
@@ -67,6 +68,7 @@ export function CustomerPanel({ customer, register, programs, redemptions, dispa
         {programs.map((program) => {
           const { AdminView } = resolveMechanic(program.mechanic);
           const counter = mainCounter(program);
+          const byReceipt = counter !== undefined && program.counters[counter]?.earn !== undefined;
           const onAccrued = (accrued: string, balance: number) => dispatch({ type: "balance", customer, programId: program.id, counter: accrued, balance });
           const prefill = rest[program.id];
           return (
@@ -77,8 +79,8 @@ export function CustomerPanel({ customer, register, programs, redemptions, dispa
                 balanceExpiresAt={customer.balanceExpiresAt?.[program.id]}
                 tier={customer.tiers?.[program.id]}
               />
-              <BirthdayFlag program={program} status={customer.birthdayBonus?.[program.id]} />
-              {counter && program.counters[counter]?.earn ? (
+              <BirthdayFlag program={program} status={customer.birthdayBonus?.[program.id]} byReceipt={byReceipt} />
+              {byReceipt ? (
                 <ReceiptAccrualForm
                   key={prefill?.n ?? 0}
                   customer={customer}
