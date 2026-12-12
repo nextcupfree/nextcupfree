@@ -1,4 +1,4 @@
-// Birthday (docs/protocol.md «День рождения», ADR-0013): config checks, the guest's date, the yearly
+// Birthday (docs/protocol.md «День рождения», ADR-0013, ADR-0017): config checks, the guest's date, the yearly
 // change limit, the birthday window, the bonus status and the bonus of an accrual.
 import { Failure, invalid as invalidField } from "../platform/errors.ts";
 import type { S } from "../store/store.ts";
@@ -16,16 +16,36 @@ export type BirthdayStatus = "available" | "given" | "early";
 
 type Config = { counters: Record<string, unknown>; birthday?: S["BirthdayConfig"] | undefined };
 
-/** Exactly one of `amount` (with a counter of the program) or `percent` (without a counter). */
+/** What the gift is: an accrual (`fixed`, `percent`), a discount the Cashier applies by hand, or only the Owner's text. */
+export type BirthdayMode = "fixed" | "percent" | "discount" | "text";
+
+export function birthdayMode(b: S["BirthdayConfig"]): BirthdayMode {
+  if (b.amount !== undefined) return "fixed";
+  if (b.percent !== undefined) return "percent";
+  return b.discountPercent !== undefined ? "discount" : "text";
+}
+
+/** Whether the gift is an Operation; a discount and a text write nothing and stay available in the window. */
+export const birthdayAccrues = (b: S["BirthdayConfig"]): boolean => b.amount !== undefined || b.percent !== undefined;
+
+/** The block as it is stored: the text without spaces around it. */
+export function storedBirthday(b: S["BirthdayConfig"]): S["BirthdayConfig"] {
+  return b.text === undefined ? { ...b } : { ...b, text: b.text.trim() };
+}
+
+/** At most one of `amount`, `percent` and `discountPercent`, at least one of them or `text`; a counter only with `amount`. */
 export function validateBirthday(config: Config, prefix = ""): void {
   const b = config.birthday;
   if (!b) return;
   const invalid = (field: string, message: string) => invalidField(`${prefix}birthday.${field}`, message);
-  if ((b.amount === undefined) === (b.percent === undefined)) throw invalid("amount", "give exactly one of amount and percent");
+  if (b.text !== undefined && b.text.trim() === "") throw invalid("text", "the text is blank");
+  const gifts = [b.amount, b.percent, b.discountPercent].filter((v) => v !== undefined).length;
+  if (gifts > 1) throw invalid("amount", "give at most one of amount, percent and discountPercent");
+  if (gifts === 0 && b.text === undefined) throw invalid("amount", "give amount, percent, discountPercent or text");
   if (b.amount !== undefined && (b.counter === undefined || !(b.counter in config.counters))) {
     throw invalid("counter", "a fixed bonus needs a counter of the program");
   }
-  if (b.percent !== undefined && b.counter !== undefined) throw invalid("counter", "a percent bonus goes to the accrual's counter");
+  if (b.amount === undefined && b.counter !== undefined) throw invalid("counter", "only a fixed bonus has a counter");
 }
 
 const isLeap = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -81,7 +101,7 @@ export function changeBirthday(s: { current?: BirthdayDate | undefined; setAt?: 
   return s.current ? "changed" : "set";
 }
 
-/** The bonus of an accrual: the fixed `amount` on `counter`, or `percent` of the accrual on its counter. */
+/** The bonus of an accrual: the fixed `amount` on `counter`, or `percent` of the accrual on its counter; 0 for a discount or a text. */
 export function birthdayBonusAmount(config: S["BirthdayConfig"], accrual: { amount: number; counter: string }): { counter: string; amount: number } {
   if (config.amount !== undefined && config.counter !== undefined) return { counter: config.counter, amount: config.amount };
   return { counter: accrual.counter, amount: Math.floor((accrual.amount * (config.percent ?? 0)) / 100) };
@@ -97,16 +117,47 @@ export function earliestGreeting<P extends { birthday?: S["BirthdayConfig"] | un
   return best;
 }
 
-const greetings: Record<Locale, (business: string, gift: string, percent: boolean) => { title: string; body: string }> = {
-  ru: (b, g, p) => ({ title: `${b}: с днём рождения!`, body: `Приходите за подарком: ${g}${p ? " к покупке" : ""}.` }),
-  en: (b, g, p) => ({ title: `${b}: happy birthday!`, body: `Drop by for your gift: ${g}${p ? " on your purchase" : ""}.` }),
-  kk: (b, g, p) => ({ title: `${b}: туған күніңізбен!`, body: `Сыйлығыңызға келіңіз: ${g}${p ? " сатып алуға" : ""}.` }),
-  uz: (b, g, p) => ({ title: `${b}: tugʻilgan kuningiz bilan!`, body: `Sovgʻangiz uchun keling: ${g}${p ? " xaridingizga" : ""}.` }),
-  de: (b, g, p) => ({ title: `${b}: alles Gute zum Geburtstag!`, body: `Kommen Sie vorbei und holen Sie Ihr Geschenk ab: ${g}${p ? " auf Ihren Einkauf" : ""}.` }),
+type GreetingTexts = { title: (business: string) => string; gift: (gift: string) => string; percent: (n: number) => string; discount: (n: number) => string };
+
+const greetings: Record<Locale, GreetingTexts> = {
+  ru: {
+    title: (b) => `${b}: с днём рождения!`,
+    gift: (g) => `Приходите за подарком: ${g}.`,
+    percent: (n) => `+${n} % к покупке`,
+    discount: (n) => `скидка ${n} % на покупку`,
+  },
+  en: {
+    title: (b) => `${b}: happy birthday!`,
+    gift: (g) => `Drop by for your gift: ${g}.`,
+    percent: (n) => `+${n} % on your purchase`,
+    discount: (n) => `${n} % off your purchase`,
+  },
+  kk: {
+    title: (b) => `${b}: туған күніңізбен!`,
+    gift: (g) => `Сыйлығыңызға келіңіз: ${g}.`,
+    percent: (n) => `+${n} % сатып алуға`,
+    discount: (n) => `сатып алуға ${n} % жеңілдік`,
+  },
+  uz: {
+    title: (b) => `${b}: tugʻilgan kuningiz bilan!`,
+    gift: (g) => `Sovgʻangiz uchun keling: ${g}.`,
+    percent: (n) => `+${n} % xaridingizga`,
+    discount: (n) => `xaridingizga ${n} % chegirma`,
+  },
+  de: {
+    title: (b) => `${b}: alles Gute zum Geburtstag!`,
+    gift: (g) => `Kommen Sie vorbei und holen Sie Ihr Geschenk ab: ${g}.`,
+    percent: (n) => `+${n} % auf Ihren Einkauf`,
+    discount: (n) => `${n} % Rabatt auf Ihren Einkauf`,
+  },
 };
 
-/** Title and body of the birthday greeting in the Owner's language: the bonus as `+N` units or `+N %` of the purchase. */
+/** Title and body of the birthday greeting in the Owner's language: the gift, then the Owner's text. */
 export function greetingTexts(locale: Locale, business: string, config: S["BirthdayConfig"]): { title: string; body: string } {
-  const gift = config.amount !== undefined ? `+${config.amount}` : `+${config.percent ?? 0} %`;
-  return greetings[locale](business, gift, config.percent !== undefined);
+  const t = greetings[locale];
+  let gift: string | undefined;
+  if (config.amount !== undefined) gift = `+${config.amount}`;
+  else if (config.percent !== undefined) gift = t.percent(config.percent);
+  else if (config.discountPercent !== undefined) gift = t.discount(config.discountPercent);
+  return { title: t.title(business), body: [gift === undefined ? undefined : t.gift(gift), config.text].filter(Boolean).join(" ") };
 }

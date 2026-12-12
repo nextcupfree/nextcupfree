@@ -135,7 +135,7 @@ export function happyHoursProgram(
   return { ...exampleProgram({ carryOver: true, ...counter }), happyHours: { windows } };
 }
 
-/** The program example (with carry-over) and the birthday bonus: ±3 days, +2 stamps, greeting on. */
+/** The program example (with carry-over) and the birthday gift: ±3 days, +2 stamps, greeting on. */
 export function birthdayProgram(birthday: Partial<NonNullable<ProgramConfig["birthday"]>> = { counter: "stamps", amount: 2 }, counter: Partial<ProgramConfig["counters"][string]> = {}): ProgramConfig {
   return { ...exampleProgram({ carryOver: true, ...counter }), birthday: { windowDays: 3, greeting: true, ...birthday } };
 }
