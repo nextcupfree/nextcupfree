@@ -37,7 +37,7 @@ export function LineChart({ values, domain, labels }: LineChartProps) {
         <polyline key={line[0]!.index} points={line.map((p) => `${p.x},${p.y}`).join(" ")} vectorEffect="non-scaling-stroke" />
       ))}
       {lines.flat().map((p) => (
-        <circle key={p.index} cx={p.x} cy={p.y} r={1.5} vectorEffect="non-scaling-stroke">
+        <circle key={p.index} cx={p.x} cy={p.y} r={0.01} vectorEffect="non-scaling-stroke">
           {labels?.[p.index] ? <title>{labels[p.index]}</title> : null}
         </circle>
       ))}

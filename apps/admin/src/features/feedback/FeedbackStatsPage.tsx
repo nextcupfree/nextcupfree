@@ -302,7 +302,7 @@ function LowRatings(props: BlockProps) {
         const open = Math.max(0, total - resolved);
         return (
           <>
-            <dl className="ncf-stats__tiles">
+            <dl className="ncf-stats__tiles ncf-stats__tiles--small">
               {([["stats.lowTotal", total], ["stats.lowResolved", resolved], ["stats.lowOpen", open]] as const).map(([label, value]) => (
                 <div key={label}>
                   <dt>{t(label)}</dt>

@@ -41,12 +41,10 @@ export function ReportsPage() {
   return (
     <Stack gap={3}>
       <h1>{t("reports.title")}</h1>
-      <p>
+      <Stack direction="row" gap={3} wrap>
         <Link to="/reports/builder">{builder ? t("reports.builderLink") : `${t("reports.builderLink")} 🔒`}</Link>
-      </p>
-      <p>
         <Link to="/feedback/stats">{t("reports.feedbackLink")}</Link>
-      </p>
+      </Stack>
       {state.status === "loading" ? <Spinner /> : null}
       {state.status === "error" ? <ErrorNotice error={state.error} onRetry={reload} /> : null}
       {state.status === "ready" ? (

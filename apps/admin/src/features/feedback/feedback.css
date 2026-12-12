@@ -115,7 +115,7 @@
 
 .ncf-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
   gap: var(--ncf-space-3);
 }
 
@@ -142,6 +142,10 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: var(--ncf-space-3);
   margin: 0;
+}
+
+.ncf-stats__tiles--small {
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
 }
 
 .ncf-stats__tiles dd {
@@ -219,7 +223,7 @@
 .ncf-stats__columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--ncf-space-3);
+  gap: var(--ncf-space-4);
 }
 
 .ncf-rating-table {
@@ -237,4 +241,8 @@
   padding: var(--ncf-space-2) var(--ncf-space-2) var(--ncf-space-2) 0;
   border-bottom: 1px solid var(--ncf-color-border);
   text-align: start;
+}
+
+.ncf-rating-table th[scope="row"] {
+  min-width: 6.5rem;
 }
