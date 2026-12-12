@@ -46,7 +46,8 @@ describe("ScanPage", () => {
       "GET /guest/cards": () => ({ body: { cards: [{ business, customer: scanResult.customer, programs: [program], marketingConsent: true, birthday }] } }),
     });
     renderApp({ route: "/q/ABCD2345", server });
-    expect(await screen.findByText("Your birthday: March 16")).toBeTruthy();
+    // The button says «My details» only when the card has a name or a birthday.
+    expect(await screen.findByRole("button", { name: "My details" })).toBeTruthy();
     expect(server.find("GET /guest/cards")).toHaveLength(1);
   });
 

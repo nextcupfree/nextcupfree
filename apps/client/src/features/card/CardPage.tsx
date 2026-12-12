@@ -16,6 +16,7 @@ import { AddToWallet } from "../wallet/index.ts";
 import type { CustomerTier, GuestCard, Program } from "../../shared/types.ts";
 import { brandingOf, customImageSlot, type Branding, type ImageSlot } from "./brand.ts";
 import { BirthdayBlock } from "./BirthdayBlock.tsx";
+import { GuestDetails } from "./GuestDetails.tsx";
 import { FeedbackPrompt } from "./FeedbackPrompt.tsx";
 import { InviteFriend } from "./InviteFriend.tsx";
 import { PartnerOffers } from "./PartnerOffers.tsx";
@@ -127,6 +128,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
         ) : null}
 
         <GuestCodeButton />
+
+        <GuestDetails key={customer.id} card={card} />
 
         <AddToWallet card={card} />
 
