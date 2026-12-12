@@ -1,6 +1,6 @@
-import { Field, NumberField, Stack, Switch, useT } from "@nextcupfree/ui";
+import { Field, NumberField, Stack, Switch, TextField, useT } from "@nextcupfree/ui";
 import { useId } from "react";
-import { amountRange, birthdayErrors, percentRange, windowRange, type BirthdayForm, type BirthdayMode } from "./birthday.ts";
+import { amountRange, birthdayErrors, discountRange, percentRange, textMax, windowRange, type BirthdayErrors, type BirthdayForm, type BirthdayMode } from "./birthday.ts";
 import { programsMessages } from "./messages.ts";
 import { useCounterLabel } from "../../shared/counter-label.ts";
 
@@ -15,16 +15,18 @@ export type BirthdaySectionProps = {
   locked?: boolean;
 };
 
-const modes: readonly BirthdayMode[] = ["fixed", "percent"];
+const modes: readonly BirthdayMode[] = ["discount", "fixed", "percent", "text"];
 
-/** The birthday bonus of a program: the window, a fixed gift or a percent of the purchase, the greeting. */
+/** The birthday gift of a program: the window, what the guest gets, the Owner's text, the greeting. */
 export function BirthdaySection({ value, onChange, counters, refused, locked = false }: BirthdaySectionProps) {
   const t = useT(programsMessages);
   const counterLabel = useCounterLabel();
   const name = useId();
   const errors = birthdayErrors(value);
   const set = (patch: Partial<BirthdayForm>) => onChange({ ...value, ...patch });
-  const failed = (field: "windowDays" | "amount" | "percent") => errors[field] !== undefined || refused === field;
+  const failed = (field: keyof BirthdayErrors) => errors[field] !== undefined || refused === field;
+  const textError =
+    errors.text === "required" ? t("birthday.textRequired") : failed("text") ? t("birthday.textLong", { max: textMax }) : undefined;
 
   return (
     <fieldset className="ncf-program-section">
@@ -74,7 +76,8 @@ export function BirthdaySection({ value, onChange, counters, refused, locked = f
                   error={failed("amount") ? t("form.range", amountRange) : undefined}
                 />
               </>
-            ) : (
+            ) : null}
+            {value.mode === "percent" ? (
               <NumberField
                 label={t("birthday.percent")}
                 value={value.percent}
@@ -82,7 +85,25 @@ export function BirthdaySection({ value, onChange, counters, refused, locked = f
                 disabled={locked}
                 error={failed("percent") ? t("form.range", percentRange) : undefined}
               />
-            )}
+            ) : null}
+            {value.mode === "discount" ? (
+              <NumberField
+                label={t("birthday.discount")}
+                hint={t("birthday.discountHint")}
+                value={value.discountPercent}
+                onChange={(discountPercent) => set({ discountPercent })}
+                disabled={locked}
+                error={failed("discountPercent") ? t("form.range", discountRange) : undefined}
+              />
+            ) : null}
+            <TextField
+              label={t("birthday.text")}
+              hint={t("birthday.textHint")}
+              value={value.text}
+              onChange={(text) => set({ text })}
+              disabled={locked}
+              error={textError}
+            />
             <Switch label={t("birthday.greeting")} hint={t("birthday.greetingHint")} checked={value.greeting} disabled={locked} onChange={(greeting) => set({ greeting })} />
             {refused === "birthday" ? <p className="ncf-field__error">{t("birthday.refused")}</p> : null}
           </>

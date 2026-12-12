@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { cashierSession, customer, docsProgram, errorBody, fakeServer, feedScan, location, operation, register, renderApp, type Handler } from "../../test-utils.tsx";
+import { cashierSession, customer, customerEntity, docsProgram, errorBody, fakeServer, feedScan, location, operation, register, renderApp, type Handler } from "../../test-utils.tsx";
 
 function panelServer(extra: Record<string, Handler> = {}) {
   return fakeServer({
@@ -19,6 +19,57 @@ async function openPanel(server: ReturnType<typeof panelServer>) {
 }
 
 const limit = (details: Record<string, unknown>): Handler => () => ({ status: 422, body: errorBody("LIMIT_EXCEEDED", details) });
+
+/** The feed has no attrs: the name comes with the entity. */
+const entityServer = (overrides: Parameters<typeof customerEntity>[0], extra: Record<string, Handler> = {}) =>
+  panelServer({ "GET /entities/customer/cus_1": () => ({ body: customerEntity(overrides) }), ...extra });
+const nameLine = () => document.querySelector(".ncf-customer-panel__name");
+
+describe("Customer panel: the guest's name", () => {
+  it("appears next to the marker and stays after an accrual", async () => {
+    const server = entityServer({ attrs: { client: { name: " <b>Аня</b> " } } }, { "POST /commands/accrual.create": () => ({ body: { operation: {}, balance: 5 } }) });
+    const panel = await openPanel(server);
+    expect(await within(panel).findByText("<b>Аня</b>")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Add 2" }));
+    await screen.findByText("2 stamps added");
+    expect(nameLine()?.textContent).toBe("<b>Аня</b>");
+  });
+
+  it("is cut to 40 characters", async () => {
+    const panel = await openPanel(entityServer({ attrs: { client: { name: "я".repeat(60) } } }));
+    expect(await within(panel).findByText("я".repeat(40))).toBeTruthy();
+  });
+
+  it.each([[undefined], [null], [7], [{ a: 1 }], ["  "]])("no line for %j", async (name) => {
+    const server = entityServer({ attrs: { client: { name } }, birthdayBonus: { prg_1: "available" } });
+    const panel = await openPanel(server);
+    // The flag comes with the same answer.
+    await within(panel).findByText(/🎂/);
+    expect(nameLine()).toBeNull();
+  });
+
+  it("the panel works when the load fails", async () => {
+    const panel = await openPanel(panelServer({ "GET /entities/customer/cus_1": () => ({ status: 500, body: errorBody("INTERNAL") }) }));
+    expect(within(panel).getByRole("button", { name: "Add 1" })).toBeTruthy();
+    expect(nameLine()).toBeNull();
+  });
+
+  it("is loaded again on a new scan of the open Customer, so a deleted name goes away", async () => {
+    let name: string | undefined = "Аня";
+    let send: (text: string) => void = () => undefined;
+    const body = new ReadableStream<Uint8Array>({ start: (c) => void (send = (text) => c.enqueue(new TextEncoder().encode(text))) });
+    const server = panelServer({
+      "GET /entities/customer/cus_1": () => ({ body: customerEntity(name ? { attrs: { client: { name } } } : {}) }),
+      "GET /registers/reg_1/events": () => new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } }),
+    });
+    const panel = await openPanel(server);
+    await within(panel).findByText("Аня");
+    name = undefined;
+    const scan = feedScan({ scannedAt: new Date(Date.now() + 1000).toISOString() });
+    act(() => send(`id: e1\nevent: scan.created\ndata: ${JSON.stringify(scan)}\n\n`));
+    await waitFor(() => expect(nameLine()).toBeNull());
+  });
+});
 
 describe("Customer panel: accrual", () => {
   it("offers +1 … +maxPerOperation", async () => {
@@ -118,6 +169,31 @@ describe("Customer panel: tiers and bonuses", () => {
     const guest = customer({ birthdayBonus: { prg_1: status } });
     const panel = await openPanel(panelServer({ "GET /registers/reg_1/scans": () => ({ body: { items: [feedScan({ customer: guest })] } }) }));
     expect(within(panel).getByText(text)).toBeTruthy();
+  });
+
+  it.each([
+    ["available", "🎂 Birthday: 10% discount, apply it at the register", true],
+    ["given", "🎂 Birthday gift received", false],
+  ] as const)("shows a discount gift (%s) with the Owner's text", async (status, text, withText) => {
+    const program = docsProgram({ birthday: { windowDays: 7, discountPercent: 10, text: "Whole <b>menu</b>" } });
+    const guest = customer({ birthdayBonus: { prg_1: status } });
+    const panel = await openPanel(
+      panelServer({ "GET /entities/program": () => ({ body: { items: [program] } }), "GET /registers/reg_1/scans": () => ({ body: { items: [feedScan({ customer: guest })] } }) }),
+    );
+    expect(within(panel).getByText(text)).toBeTruthy();
+    expect(within(panel).queryByText("Whole <b>menu</b>") !== null).toBe(withText);
+  });
+
+  it("shows a text gift", async () => {
+    const program = docsProgram({ birthday: { windowDays: 7, text: "Dessert" } });
+    const panel = await openPanel(
+      panelServer({
+        "GET /entities/program": () => ({ body: { items: [program] } }),
+        "GET /registers/reg_1/scans": () => ({ body: { items: [feedScan({ customer: customer({ birthdayBonus: { prg_1: "available" } }) })] } }),
+      }),
+    );
+    expect(within(panel).getByText("🎂 Birthday: give the gift")).toBeTruthy();
+    expect(within(panel).getByText("Dessert")).toBeTruthy();
   });
 
   it("no birthday flag otherwise", async () => {
