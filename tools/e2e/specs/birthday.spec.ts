@@ -3,24 +3,10 @@
 // the accrual gives the gift once; the guest can delete the date.
 import { accrue, customerPanel, openCustomer, openRegister } from "../src/admin.ts";
 import { expect, test } from "../src/fixtures.ts";
-import { scan, stamps, turnOnNotifications } from "../src/guest.ts";
+import { openDetails, pickBirthday, scan, stamps, turnOnNotifications } from "../src/guest.ts";
+import { moscow } from "../src/time.ts";
 
 const day = 86400;
-
-/** Moscow local parts of `at`. */
-function moscow(at: Date): { seconds: number; month: number; day: number } {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Moscow",
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(at);
-  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  return { seconds: part("hour") * 3600 + part("minute") * 60 + part("second"), month: part("month"), day: part("day") };
-}
 
 test("the guest sets a birthday, gets a greeting and the gift with a purchase", async ({ mock, staff, guest }) => {
   // Noon in Moscow (the Location has no time zone): the greeting is not held by quiet hours.
@@ -41,14 +27,17 @@ test("the guest sets a birthday, gets a greeting and the gift with a purchase", 
   const birthday = moscow(new Date(Date.parse(start) + 40 * day * 1000));
   const { marker } = await scan(guest, registerCode);
   await turnOnNotifications(guest);
-  const block = guest.getByRole("region", { name: "Birthday" });
-  await expect(block.getByText("Tell us your birthday: a gift of +2 stamps")).toBeVisible();
-  await block.getByLabel("Month", { exact: true }).selectOption(String(birthday.month));
-  await block.getByLabel("Day", { exact: true }).selectOption(String(birthday.day));
-  await block.getByRole("checkbox").check();
-  await block.getByRole("button", { name: "Save" }).click();
-  await expect(block.getByText(/^Your birthday: /)).toBeVisible();
-  await expect(block.getByText(/^Gift from .+ with a purchase$/)).toBeVisible();
+  const details = await openDetails(guest, "Add your name");
+  await expect(details.getByText("Tell us your birthday: a gift of +2 stamps")).toBeVisible();
+  await pickBirthday(details, birthday);
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect(details).toBeHidden();
+  const saved = await openDetails(guest, "My details");
+  await expect(saved.getByText(/^Your birthday: /)).toBeVisible();
+  await expect(saved.getByText(/^Gift from .+ with a purchase$/)).toBeVisible();
+  await saved.getByRole("button", { name: "Close" }).click();
+  // Nothing about the birthday on the card outside the gift days.
+  await expect(guest.getByRole("region", { name: "Birthday" })).toHaveCount(0);
 
   // The window starts: the greeting goes out.
   await mock.sdk.testSupport.setClock(noon + 33 * day);
@@ -70,8 +59,9 @@ test("the guest sets a birthday, gets a greeting and the gift with a purchase", 
   await expect(stamps(guest, 4)).toBeVisible();
   await expect(guest.getByText("Gift received")).toBeVisible();
 
-  // The guest deletes the date: the block invites again.
-  await guest.getByRole("button", { name: "Delete the date" }).click();
-  await guest.getByRole("button", { name: "Yes, delete" }).click();
-  await expect(guest.getByText("Tell us your birthday: a gift of +2 stamps")).toBeVisible();
+  // The guest deletes the date: the window invites again.
+  const opened = await openDetails(guest, "My details");
+  await opened.getByRole("button", { name: "Delete the date" }).click();
+  await opened.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(opened.getByText("Tell us your birthday: a gift of +2 stamps")).toBeVisible();
 });

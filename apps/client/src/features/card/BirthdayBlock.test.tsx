@@ -1,14 +1,16 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { card, cardsState, customer, docsProgram, fakeServer, renderApp } from "../../test-utils.tsx";
+import { card, cardsState, customer, docsProgram, renderApp } from "../../test-utils.tsx";
 import type { GuestCard } from "../../shared/types.ts";
 import { birthdayConsentVersion, daysInMonth, giftWindow } from "./birthday.ts";
 
-const fixed = { windowDays: 7, counter: "stamps", amount: 3 };
-const percent = { windowDays: 7, percent: 50 };
-const withBirthday = (birthday: { windowDays: number; counter?: string; amount?: number; percent?: number } = fixed, extra: Partial<GuestCard> = {}) => card({ programs: [{ ...docsProgram, birthday }], ...extra });
+type Birthday = NonNullable<GuestCard["programs"][number]["birthday"]>;
+const fixed: Birthday = { windowDays: 7, counter: "stamps", amount: 3 };
 const stored = { month: 3, day: 16, setAt: "2027-01-10T09:00:00Z", changeableAt: "2028-01-10T09:00:00Z" };
-const block = () => screen.getByRole("region", { name: /рождени|birthday/i });
+/** A card with a stored date and the status of the gift. */
+const withStatus = (birthday: Birthday, status?: "available" | "given" | "early") =>
+  card({ programs: [{ ...docsProgram, birthday }], birthday: stored, customer: customer(status ? { birthdayBonus: { prg_1: status } } : {}) });
+const show = (c: GuestCard) => renderApp({ route: "/cards/bus_1", cards: cardsState([c]), locale: "ru" });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -40,99 +42,37 @@ describe("birthday helpers", () => {
 });
 
 describe("BirthdayBlock", () => {
-  it("is not shown when no program has the birthday bonus", async () => {
-    renderApp({ route: "/cards/bus_1", cards: cardsState([card()]), locale: "ru" });
-    await screen.findByRole("heading", { name: "Кофейня A" });
-    expect(screen.queryByRole("region", { name: /рождени/i })).toBeNull();
-  });
-
-  it("invites to set the date with the gift of the program", async () => {
-    const { unmount } = renderApp({ route: "/cards/bus_1", cards: cardsState([withBirthday()]), locale: "ru" });
-    expect(await screen.findByText("Укажите день рождения — подарок +3 отметки")).toBeTruthy();
-    unmount();
-    renderApp({ route: "/cards/bus_1", cards: cardsState([withBirthday(percent)]), locale: "ru" });
-    expect(await screen.findByText("Укажите день рождения — подарок +50 % к покупке")).toBeTruthy();
-  });
-
-  it("saves day and month only with the consent, then shows the date and the gift days", async () => {
-    const server = fakeServer({ "PUT /guest/customers/cus_1/birthday": () => ({ body: stored }) });
-    renderApp({ route: "/cards/bus_1", cards: cardsState([withBirthday()]), locale: "ru", server });
-    await screen.findByText("Укажите день рождения — подарок +3 отметки");
-    const region = block();
-    fireEvent.change(within(region).getByLabelText("Месяц"), { target: { value: "3" } });
-    fireEvent.change(within(region).getByLabelText("День"), { target: { value: "16" } });
-    const save = within(region).getByRole("button", { name: "Сохранить" }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
-    const consent = within(region).getByRole("checkbox");
-    expect(within(region).getByRole("link", { name: /политик/i }).getAttribute("href")).toBe("/privacy");
-    fireEvent.click(consent);
-    expect(save.disabled).toBe(false);
-    await act(async () => save.click());
-    const [call] = server.find("PUT /guest/customers/cus_1/birthday");
-    expect(call?.body).toEqual({ month: 3, day: 16, consent: { textVersion: "birthday-v1" } });
-    expect(call?.headers.get("idempotency-key")).toBeTruthy();
-    expect(await screen.findByText("Ваш день рождения: 16 марта")).toBeTruthy();
-    expect(screen.getByText("Подарок при покупке в дни 9–23 марта")).toBeTruthy();
-  });
-
-  it("the days follow the month", async () => {
-    renderApp({ route: "/cards/bus_1", cards: cardsState([withBirthday()]), locale: "ru" });
-    await screen.findByText("Укажите день рождения — подарок +3 отметки");
-    fireEvent.change(within(block()).getByLabelText("Месяц"), { target: { value: "2" } });
-    const day = within(block()).getByLabelText("День") as HTMLSelectElement;
-    expect([...day.options].map((o) => o.value).at(-1)).toBe("29");
+  it("shows nothing on the card without a gift program or outside the gift days", async () => {
+    for (const c of [card(), withStatus(fixed)]) {
+      const { unmount } = show(c);
+      await screen.findByRole("heading", { name: "Кофейня A" });
+      expect(screen.queryByRole("region", { name: "День рождения" })).toBeNull();
+      expect(screen.queryByText(/16 марта/)).toBeNull();
+      unmount();
+    }
   });
 
   it.each([
-    ["available", "С днём рождения! Подарок при следующей покупке"],
-    ["given", "Подарок получен"],
-    ["early", "Дата указана меньше чем за 30 дней до дня рождения — подарок в следующем году"],
-  ] as const)("shows the bonus status %s", async (status, text) => {
-    const c = withBirthday(fixed, { birthday: stored, customer: customer({ birthdayBonus: { prg_1: status } }) });
-    renderApp({ route: "/cards/bus_1", cards: cardsState([c]), locale: "ru" });
-    expect(await screen.findByText(text)).toBeTruthy();
+    ["available", fixed, "С днём рождения! Подарок при следующей покупке"],
+    ["available", { windowDays: 7, percent: 50 }, "С днём рождения! Подарок при следующей покупке"],
+    ["available", { windowDays: 0, discountPercent: 10 }, "С днём рождения! Ваша скидка — 10 %, её сделает кассир"],
+    ["available", { windowDays: 7, text: "Десерт" }, "С днём рождения! Вас ждёт подарок"],
+    ["given", fixed, "Подарок получен"],
+    ["early", fixed, "Дата указана меньше чем за 30 дней до дня рождения — подарок в следующем году"],
+    ["early", { windowDays: 7, discountPercent: 10 }, "Дата указана меньше чем за 30 дней до дня рождения — подарок в следующем году"],
+  ] as const)("shows %s of %j", async (status, birthday, text) => {
+    show(withStatus(birthday, status));
+    const region = await screen.findByRole("region", { name: "День рождения" });
+    expect(within(region).getByText(text)).toBeTruthy();
   });
 
-  it("the date can be changed only after a year", async () => {
-    const { unmount } = renderApp({ route: "/cards/bus_1", cards: cardsState([withBirthday(fixed, { birthday: stored })]), locale: "ru" });
-    expect(((await screen.findByRole("button", { name: "Изменить" })) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Изменить дату можно с 10 января 2028 г.")).toBeTruthy();
+  it("adds the Owner's text only while the gift waits", async () => {
+    const gift = { ...fixed, text: "И <b>десерт</b>" };
+    const { unmount } = show(withStatus(gift, "available"));
+    expect(await screen.findByText("И <b>десерт</b>")).toBeTruthy();
     unmount();
-    const old = { ...stored, setAt: "2025-12-01T09:00:00Z", changeableAt: "2026-12-01T09:00:00Z" };
-    renderApp({ route: "/cards/bus_1", cards: cardsState([withBirthday(fixed, { birthday: old })]), locale: "ru" });
-    const change = (await screen.findByRole("button", { name: "Изменить" })) as HTMLButtonElement;
-    expect(change.disabled).toBe(false);
-    fireEvent.click(change);
-    expect((within(block()).getByLabelText("Месяц") as HTMLSelectElement).value).toBe("3");
-  });
-
-  it("explains the yearly limit", async () => {
-    const server = fakeServer({
-      "PUT /guest/customers/cus_1/birthday": () => ({ status: 422, body: { error: { code: "LIMIT_EXCEEDED", message: "no", details: { limit: "birthday", retryAfterSeconds: 100 } } } }),
-    });
-    renderApp({ route: "/cards/bus_1", cards: cardsState([withBirthday()]), locale: "ru", server });
-    await screen.findByText("Укажите день рождения — подарок +3 отметки");
-    const region = block();
-    fireEvent.change(within(region).getByLabelText("Месяц"), { target: { value: "5" } });
-    fireEvent.change(within(region).getByLabelText("День"), { target: { value: "1" } });
-    fireEvent.click(within(region).getByRole("checkbox"));
-    await act(async () => within(region).getByRole("button", { name: "Сохранить" }).click());
-    expect(await screen.findByText("Дату можно менять раз в год.")).toBeTruthy();
-  });
-
-  it("deletes the date after a confirmation", async () => {
-    const server = fakeServer({ "DELETE /guest/customers/cus_1/birthday": () => ({ status: 204 }) });
-    renderApp({ route: "/cards/bus_1", cards: cardsState([withBirthday(fixed, { birthday: stored })]), locale: "ru", server });
-    fireEvent.click(await screen.findByRole("button", { name: "Удалить дату" }));
-    expect(server.find("DELETE /guest/customers/cus_1/birthday")).toHaveLength(0);
-    await act(async () => screen.getByRole("button", { name: "Да, удалить" }).click());
-    expect(server.find("DELETE /guest/customers/cus_1/birthday")).toHaveLength(1);
-    expect(await screen.findByText("Укажите день рождения — подарок +3 отметки")).toBeTruthy();
-  });
-
-  it("English strings", async () => {
-    renderApp({ route: "/cards/bus_1", cards: cardsState([withBirthday(percent, { birthday: stored })]) });
-    expect(await screen.findByText("Your birthday: March 16")).toBeTruthy();
-    expect(screen.getByText("Gift from March 9 – 23 with a purchase")).toBeTruthy();
+    show(withStatus(gift, "given"));
+    await screen.findByText("Подарок получен");
+    expect(screen.queryByText("И <b>десерт</b>")).toBeNull();
   });
 });

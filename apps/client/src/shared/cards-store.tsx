@@ -23,6 +23,7 @@ export type CardsAction =
   | { type: "loaded"; cards: readonly GuestCard[] }
   | { type: "scanned"; result: GuestScanResult }
   | { type: "customer"; customer: Customer }
+  | { type: "customerAttrs"; customerId: string; attrs: NonNullable<Customer["attrs"]> }
   | { type: "redemption"; redemption: Redemption }
   | { type: "accrued"; customerId: string; at: number }
   | { type: "surveyRewarded"; customerId: string; programId: string }
@@ -31,11 +32,17 @@ export type CardsAction =
 
 export const initialCardsState: CardsState = { status: "idle", error: null, cards: {}, redemptions: {}, accruals: {} };
 
+/** Events and scans may bring a Customer without `attrs`: the known ones (the guest's name) stay. */
+function keepingAttrs(customer: Customer, previous: Customer | undefined): Customer {
+  if (customer.attrs !== undefined || previous?.attrs === undefined || previous.id !== customer.id) return customer;
+  return { ...customer, attrs: previous.attrs };
+}
+
 function withCustomer(cards: Record<string, GuestCard>, customer: Customer): Record<string, GuestCard> {
   const entry = Object.entries(cards).find(([, card]) => card.customer.id === customer.id);
   if (!entry) return cards;
   const [businessId, card] = entry;
-  return { ...cards, [businessId]: { ...card, customer } };
+  return { ...cards, [businessId]: { ...card, customer: keepingAttrs(customer, card.customer) } };
 }
 
 function withoutPendingReferral(cards: Record<string, GuestCard>, customerId: string): Record<string, GuestCard> {
@@ -58,7 +65,7 @@ export function cardsReducer(state: CardsState, action: CardsAction): CardsState
       const previous = state.cards[business.id];
       const card: GuestCard = {
         business,
-        customer,
+        customer: keepingAttrs(customer, previous?.customer),
         programs,
         marketingConsent: previous?.marketingConsent ?? false,
         ...(previous?.birthday ? { birthday: previous.birthday } : {}),
@@ -70,6 +77,10 @@ export function cardsReducer(state: CardsState, action: CardsAction): CardsState
     }
     case "customer":
       return { ...state, cards: withCustomer(state.cards, action.customer) };
+    case "customerAttrs": {
+      const entry = Object.entries(state.cards).find(([, card]) => card.customer.id === action.customerId);
+      return entry ? { ...state, cards: withCustomer(state.cards, { ...entry[1].customer, attrs: action.attrs }) } : state;
+    }
     case "redemption":
       return { ...state, redemptions: { ...state.redemptions, [action.redemption.customerId]: action.redemption } };
     case "accrued":

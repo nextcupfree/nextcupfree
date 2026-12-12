@@ -20,7 +20,10 @@ export type FeedState = {
 export type FeedAction =
   | { type: "loaded"; scans: FeedScan[]; pending: Redemption[] }
   | { type: "scanCreated"; scan: FeedScan }
-  | { type: "customer"; customer: Customer }
+  /** `partial`: a view without the birthday gift and the tier; the known ones stay. */
+  | { type: "customer"; customer: Customer; partial?: true }
+  /** The Customer entity: the only view that always has the attrs. It may come later than newer events. */
+  | { type: "customerDetails"; customer: Customer }
   /** A new balance from a command result, applied to the latest copy of the Customer (events may have changed the rest). */
   | { type: "balance"; customer: Customer; programId: string; counter: string; balance: number }
   | { type: "redemption"; redemption: Redemption; customer?: Customer }
@@ -40,8 +43,29 @@ function upsertScan(scans: FeedScan[], scan: FeedScan): FeedScan[] {
   return [scan, ...scans.filter((s) => s.id !== scan.id)].sort(byNewest);
 }
 
+/** Stores a newer view of a Customer; the feed and events have no `attrs` (the guest's name), so the known ones stay. */
 function withCustomer(customers: Record<string, Customer>, customer: Customer): Record<string, Customer> {
-  return { ...customers, [customer.id]: customer };
+  const attrs = customer.attrs ?? customers[customer.id]?.attrs;
+  return { ...customers, [customer.id]: attrs ? { ...customer, attrs } : customer };
+}
+
+/** What `known` says of the birthday gift and the tier where `customer` says nothing. */
+function fillVisit(customer: Customer, known: Customer | undefined): Customer {
+  const birthdayBonus = customer.birthdayBonus ?? known?.birthdayBonus;
+  const tiers = customer.tiers ?? known?.tiers;
+  return { ...customer, ...(birthdayBonus ? { birthdayBonus } : {}), ...(tiers ? { tiers } : {}) };
+}
+
+/** Like `withCustomer`, for a view without the birthday gift and the tier (only scans and accruals have them). */
+function withPartial(customers: Record<string, Customer>, customer: Customer): Record<string, Customer> {
+  return withCustomer(customers, fillVisit(customer, customers[customer.id]));
+}
+
+function withDetails(customers: Record<string, Customer>, details: Customer): Record<string, Customer> {
+  const current = customers[details.id];
+  if (!current) return { ...customers, [details.id]: details };
+  const { attrs: _old, ...rest } = current;
+  return { ...customers, [details.id]: { ...fillVisit(rest, details), ...(details.attrs ? { attrs: details.attrs } : {}) } };
 }
 
 /**
@@ -65,7 +89,7 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
         if (known && Date.parse(known.scannedAt) > Date.parse(scan.scannedAt)) continue;
         scans = upsertScan(scans, scan);
         // The snapshot is fresher than what the page saw before it was hidden.
-        customers = withCustomer(customers, scan.customer);
+        customers = withPartial(customers, scan.customer);
       }
       let redemptions = state.redemptions;
       for (const redemption of action.pending) {
@@ -77,14 +101,16 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
     case "scanCreated":
       return { ...state, scans: upsertScan(state.scans, action.scan), customers: withCustomer(state.customers, action.scan.customer) };
     case "customer":
-      return { ...state, customers: withCustomer(state.customers, action.customer) };
+      return { ...state, customers: (action.partial ? withPartial : withCustomer)(state.customers, action.customer) };
+    case "customerDetails":
+      return { ...state, customers: withDetails(state.customers, action.customer) };
     case "balance": {
       const latest = state.customers[action.customer.id] ?? action.customer;
       return { ...state, customers: withCustomer(state.customers, withBalance(latest, action.programId, action.counter, action.balance)) };
     }
     case "redemption": {
       const key = redemptionKey(action.redemption.customerId, action.redemption.programId);
-      const customers = action.customer ? withCustomer(state.customers, action.customer) : state.customers;
+      const customers = action.customer ? withPartial(state.customers, action.customer) : state.customers;
       if (!replaces(state.redemptions[key], action.redemption)) return { ...state, customers };
       return { ...state, customers, redemptions: { ...state.redemptions, [key]: action.redemption } };
     }
@@ -103,8 +129,9 @@ export function eventActions(event: RegisterEvent): FeedAction[] {
     case "scan.created":
       return [{ type: "scanCreated", scan: event.data }];
     case "accrual.created":
-    case "customer.pushReady":
       return [{ type: "customer", customer: event.data.customer }];
+    case "customer.pushReady":
+      return [{ type: "customer", customer: event.data.customer, partial: true }];
     case "redemption.requested":
     case "redemption.confirmed":
     case "redemption.expired":

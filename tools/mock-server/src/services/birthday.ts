@@ -1,7 +1,7 @@
 // Birthday (docs/protocol.md «День рождения», ADR-0013): the guest's date with consent, the bonus status,
 // the bonus with a staff accrual. The date itself is never logged.
 import type { App } from "../app.ts";
-import { type BirthdayStatus, birthdayBonusAmount, birthdayStatus, birthdayWindow, changeBirthday, changeMs, checkBirthdayDate } from "../models/birthday.ts";
+import { type BirthdayStatus, birthdayAccrues, birthdayBonusAmount, birthdayMode, birthdayStatus, birthdayWindow, changeBirthday, changeMs, checkBirthdayDate } from "../models/birthday.ts";
 import { birthdayFeature, effectivePlan, hasFeature } from "../models/plan.ts";
 import { featureNotInPlan, invalid, notFound } from "../platform/errors.ts";
 import { logger } from "../platform/log.ts";
@@ -76,10 +76,8 @@ export function birthdayStatusOf(app: App, c: CustomerRec, p: ProgramRec, timeZo
   if (!c.birthday || !p.birthday || c.birthdaySetAt === undefined) return undefined;
   const window = birthdayWindow(c.birthday, p.birthday.windowDays, app.clock.now(), timeZone);
   if (!window) return undefined;
-  let given = false;
-  for (const o of app.store.operations.values()) {
-    if (o.kind === "birthday" && o.customerId === c.id && o.programId === p.id && o.createdAt >= window.start) given = true;
-  }
+  const isGift = (o: OperationRec) => o.kind === "birthday" && o.customerId === c.id && o.programId === p.id && o.createdAt >= window.start;
+  const given = birthdayAccrues(p.birthday) && [...app.store.operations.values()].some(isGift);
   return birthdayStatus({ setAt: c.birthdaySetAt, windowStart: window.start, given });
 }
 
@@ -102,7 +100,7 @@ export function birthdayBonusOf(app: App, business: BusinessRec, program: Progra
     return undefined;
   }
   const status = birthdayStatusOf(app, customer, program, timeZone);
-  const mode = program.birthday.amount !== undefined ? "fixed" : "percent";
+  const mode = birthdayMode(program.birthday);
   const bonus = birthdayBonusAmount(program.birthday, accrual);
   log.debug("birthday", { programId: program.id, status: status ?? "outside", mode, bonus: status === "available" ? bonus.amount : 0 });
   if (status !== "available" || bonus.amount <= 0) return undefined;

@@ -50,7 +50,7 @@ describe("birthday", () => {
   const guestCard = async (guest = w.guest) => (await guest.client.guest.cards()).cards.find((c) => c.business.id === w.a.businessId);
 
   describe("program block", () => {
-    it("needs exactly one of a fixed amount on a counter or a percent", async (ctx) => {
+    it("takes at most one of a fixed amount on a counter, a percent and a discount", async (ctx) => {
       const patch = (birthday: NonNullable<ProgramConfig["birthday"]>) => w.ownerA.client.entities.update("program", w.a.programId, { birthday });
       expect(await refusal(ctx, () => patch({ windowDays: 3, counter: "stamps", amount: 2, percent: 50 }))).toMatchObject({
         code: "VALIDATION_FAILED",
@@ -60,6 +60,18 @@ describe("birthday", () => {
       expect(await refusal(ctx, () => patch({ windowDays: 3, counter: "coins", amount: 2 }))).toMatchObject({ details: { field: "birthday.counter" } });
       expect(await refusal(ctx, () => patch({ windowDays: 3, amount: 2 }))).toMatchObject({ details: { field: "birthday.counter" } });
       expect(await refusal(ctx, () => patch({ windowDays: 3, counter: "stamps", percent: 50 }))).toMatchObject({ details: { field: "birthday.counter" } });
+      expect(await refusal(ctx, () => patch({ windowDays: 3, percent: 50, discountPercent: 10 }))).toMatchObject({ details: { field: "birthday.amount" } });
+      expect(await refusal(ctx, () => patch({ windowDays: 3, counter: "stamps", discountPercent: 10 }))).toMatchObject({ details: { field: "birthday.counter" } });
+      expect(await refusal(ctx, () => patch({ windowDays: 3, discountPercent: 101 }))).toMatchObject({ details: { field: "birthday.discountPercent" } });
+      expect(await refusal(ctx, () => patch({ windowDays: 3, discountPercent: 10, text: "  " }))).toMatchObject({ details: { field: "birthday.text" } });
+      expect(await refusal(ctx, () => patch({ windowDays: 3, text: "я".repeat(141) }))).toMatchObject({ details: { field: "birthday.text" } });
+    });
+
+    it("shows the discount and the trimmed text to the guest and Staff, replacing the old gift", async (ctx) => {
+      const birthday = { windowDays: 0, discountPercent: 10, text: "На всё меню" };
+      await skipIfNotImplemented(ctx, () => w.ownerA.client.entities.update("program", w.a.programId, { birthday: { ...birthday, text: " На всё меню ", greeting: false } }));
+      expect((await guestCard())?.programs[0]?.birthday).toEqual(birthday);
+      expect(await w.cashierA.client.entities.get("program", w.a.programId)).toMatchObject({ birthday });
     });
 
     it("turns the birthday bonus off with null and hides `greeting` from guests", async (ctx) => {
@@ -162,6 +174,40 @@ describe("birthday", () => {
       expect(birthdayBonuses(await accrue(1))).toEqual([]);
     });
 
+    it("writes nothing for a discount or a text, which stay available in the window", async (ctx) => {
+      for (const gift of [{ discountPercent: 10 }, { text: "Десерт в подарок" }]) {
+        await setup(birthdayProgram(gift));
+        await skipIfNotImplemented(ctx, () => setIn(40));
+        await later(40 * day);
+        for (const balance of [1, 2]) {
+          const r = await accrue(1);
+          expect(birthdayBonuses(r)).toEqual([]);
+          expect(r.balance).toBe(balance);
+          expect((await staffCustomer()).birthdayBonus).toEqual({ [w.a.programId]: "available" });
+        }
+        expect((await guestCard())?.customer.birthdayBonus).toEqual({ [w.a.programId]: "available" });
+      }
+    });
+
+    it("keeps the 30 days rule for a discount and never shows the date to Staff", async (ctx) => {
+      await setup(birthdayProgram({ discountPercent: 10 }));
+      await skipIfNotImplemented(ctx, () => setIn(10));
+      await later(10 * day);
+      expect((await guestCard())?.customer.birthdayBonus).toEqual({ [w.a.programId]: "early" });
+      const seen = await staffCustomer();
+      expect(seen.birthdayBonus ?? {}).toEqual({});
+      expect(seen).not.toHaveProperty("birthday");
+    });
+
+    it("is available again when a given gift becomes a discount", async (ctx) => {
+      await skipIfNotImplemented(ctx, () => setIn(40));
+      await later(40 * day);
+      await accrue(1);
+      expect((await staffCustomer()).birthdayBonus).toEqual({ [w.a.programId]: "given" });
+      await w.ownerA.client.entities.update("program", w.a.programId, { birthday: { windowDays: 3, discountPercent: 10 } });
+      expect((await staffCustomer()).birthdayBonus).toEqual({ [w.a.programId]: "available" });
+    });
+
     it("gives nothing outside the window", async (ctx) => {
       await skipIfNotImplemented(ctx, () => setIn(40));
       await later(30 * day);
@@ -182,6 +228,15 @@ describe("birthday", () => {
       await later(37 * day);
       const [greeting] = await waitForNotifications(customerId, 1, "reminder.birthday", 8000);
       expect(greeting?.payload).toMatchObject({ kind: "reminder.birthday", businessId: w.a.businessId });
+    });
+
+    it("carries the Owner's text", async (ctx) => {
+      await greetingSetup(birthdayProgram({ discountPercent: 15, text: "На всё меню" }));
+      await skipIfNotImplemented(ctx, () => setIn(40));
+      await later(37 * day);
+      const [greeting] = await waitForNotifications(customerId, 1, "reminder.birthday", 8000);
+      expect(greeting?.payload.body).toContain("15 %");
+      expect(greeting?.payload.body).toMatch(/На всё меню$/);
     });
 
     it("is not sent with `greeting: false`, without consent or for an early date", async (ctx) => {

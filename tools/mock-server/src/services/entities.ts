@@ -1,5 +1,6 @@
 // Generic CRUD over core and custom (`x-*`) entities with role rights and plan quotas.
 import type { App } from "../app.ts";
+import { storedBirthday } from "../models/birthday.ts";
 import { isSegmentField } from "../models/broadcast.ts";
 import { isTimeZone } from "../models/zoned-time.ts";
 import { brandingFeature, effectivePlan, hasFeature, quotaOf } from "../models/plan.ts";
@@ -359,7 +360,7 @@ const kinds: Record<string, Kind> = {
         ...(config.referral !== undefined ? { referral: structuredClone(config.referral) } : {}),
         ...(config.tiers !== undefined ? { tiers: structuredClone(config.tiers) } : {}),
         ...(config.happyHours !== undefined ? { happyHours: storedHappyHours(config.happyHours) } : {}),
-        ...(config.birthday !== undefined ? { birthday: structuredClone(config.birthday) } : {}),
+        ...(config.birthday !== undefined ? { birthday: storedBirthday(config.birthday) } : {}),
         active,
         ...(locationIds !== undefined ? { locationIds } : {}),
         attrs: initialAttrs(app, c.business.id, "program", c.viewer, input["attrs"]),
@@ -392,7 +393,7 @@ const kinds: Record<string, Kind> = {
       if (happyHours === undefined) delete p.happyHours;
       else p.happyHours = storedHappyHours(happyHours);
       if (birthday === undefined) delete p.birthday;
-      else p.birthday = structuredClone(birthday);
+      else p.birthday = storedBirthday(birthday);
       set(p, patch, ["mechanic", "assetPack", "active"]);
     },
     remove: (app, _c, rec) => {

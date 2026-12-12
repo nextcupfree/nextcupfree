@@ -86,6 +86,7 @@ Other fakes, each limited to what the browser under test cannot do:
 | `tiers.spec.ts` | the Owner turns on tiers; a regular guest gets the Tier bonus with an Accrual |
 | `happy-hours.spec.ts` | an Accrual during happy hours gets the bonus |
 | `birthday.spec.ts` | the guest sets a birthday, gets a greeting and the gift with a purchase |
+| `guest-name.spec.ts` | the Owner sets a birthday discount with a text; the guest enters a name and a birthday in one window; the cashier sees the name and the discount on the gift days; the guest deletes the name |
 | `referrals.spec.ts` | a guest invites a friend; both get their bonus after the friend's first purchase |
 | `partners.spec.ts` | a guest takes a card at a partner and gets the partner bonus with the first purchase |
 | `surveys.spec.ts` | the guest answers a survey and gets its reward; the Owner invites another guest by push |

@@ -77,12 +77,14 @@ function RegisterScreen({ info }: { info: RegisterInfo }) {
   const selected = selectedId ? state.customers[selectedId] : undefined;
   const [lookingUp, setLookingUp] = useState(false);
 
-  // A Customer opened by link (or found by Guest code elsewhere) may not be in the feed yet.
+  // The feed has neither the guest's name nor, after a reload, the birthday gift; a Customer opened by link
+  // may not be in it at all. Loaded on opening and again on every new Scan of the open Customer.
+  const lastScanAt = state.scans.find((scan) => scan.customerId === selectedId)?.scannedAt;
   useEffect(() => {
-    if (!selectedId || selected) return undefined;
+    if (!selectedId) return undefined;
     let active = true;
     sdk.entities.get("customer", selectedId).then(
-      (customer) => active && dispatch({ type: "customer", customer: customer as CustomerEntity }),
+      (customer) => active && dispatch({ type: "customerDetails", customer: customer as CustomerEntity }),
       (error: unknown) => {
         if (import.meta.env.DEV) console.warn("[admin] customer failed", errorCode(error));
       },
@@ -90,7 +92,7 @@ function RegisterScreen({ info }: { info: RegisterInfo }) {
     return () => {
       active = false;
     };
-  }, [sdk, selectedId, selected, dispatch]);
+  }, [sdk, selectedId, lastScanAt, dispatch]);
 
   const select = useCallback(
     (customerId: string | null) => {

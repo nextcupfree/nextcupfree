@@ -467,6 +467,7 @@ describe("ProgramEditorPage", () => {
     it.each([
       ["happyHours.windows.0.to", () => within(screen.getByRole("group", { name: "Window 1" })).getByLabelText("To")],
       ["birthday.amount", () => screen.getByLabelText("Gift amount")],
+      ["birthday.text", () => screen.getByLabelText("Text for the guest and the cashier")],
       ["birthday.windowDays", () => screen.getByLabelText("Days before and after the birthday")],
     ])("marks the field the server refused (%s)", async (field, input) => {
       const refusing = programServer({

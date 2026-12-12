@@ -21,23 +21,45 @@ export type CustomerPanelProps = {
 };
 
 /** 🎂 while the birthday gift of a Program is due or was given in this window; staff never see the date. */
-function BirthdayFlag({ status }: { status: string | undefined }) {
+function BirthdayFlag({ program, status, byReceipt }: { program: ProgramEntity; status: string | undefined; byReceipt: boolean }) {
   const t = useT(scanFeedMessages);
   if (status !== "available" && status !== "given") return null;
-  return <p className={`ncf-birthday-flag ncf-birthday-flag--${status}`}>{t(`panel.birthday.${status}`)}</p>;
+  const gift = program.birthday;
+  const accrues = gift === undefined || gift === null || gift.amount !== undefined || gift.percent !== undefined;
+  // The Cashier gives a discount or a gift told by the text; an accrual comes by itself.
+  const due = accrues ? "available" : gift.discountPercent !== undefined ? "discount" : "text";
+  return (
+    <div className={`ncf-birthday-flag ncf-birthday-flag--${status}`}>
+      <p>{t(`panel.birthday.${status === "given" ? "given" : due}`, { percent: gift?.discountPercent ?? 0 })}</p>
+      {status === "available" && due === "discount" && byReceipt ? <p className="ncf-birthday-flag__text">{t("panel.birthday.bill")}</p> : null}
+      {status === "available" && gift?.text ? <p className="ncf-birthday-flag__text">{gift.text}</p> : null}
+    </div>
+  );
+}
+
+const nameMax = 40;
+
+/** The name the guest gave (`attrs.client.name`): guest input, so only a string, cut to the allowed length. */
+function guestName(customer: Customer): string {
+  const value = customer.attrs?.client?.["name"];
+  return typeof value === "string" ? [...value.trim()].slice(0, nameMax).join("") : "";
 }
 
 /** The selected Customer: marker, push state and balance per Program, with the Cashier's actions. */
 export function CustomerPanel({ customer, register, programs, redemptions, dispatch, onClose }: CustomerPanelProps) {
   const t = useT(scanFeedMessages);
   const owner = useIsOwner();
+  const name = guestName(customer);
   // The paid part of a bill after a points discount, per Program; `n` remounts the bill form with it.
   const [rest, setRest] = useState<Record<string, { receiptAmount: number; n: number }>>({});
   return (
     <Card className="ncf-customer-panel" aria-label={t("panel.title", { marker: customer.marker })} role="region">
       <Stack gap={3}>
         <Stack direction="row" justify="between" align="center">
-          <GuestMarker marker={customer.marker} size="xl" />
+          <div className="ncf-customer-panel__who">
+            <GuestMarker marker={customer.marker} size="xl" />
+            {name ? <p className="ncf-customer-panel__name">{name}</p> : null}
+          </div>
           <Button variant="ghost" onClick={onClose}>
             {t("panel.close")}
           </Button>
@@ -46,6 +68,7 @@ export function CustomerPanel({ customer, register, programs, redemptions, dispa
         {programs.map((program) => {
           const { AdminView } = resolveMechanic(program.mechanic);
           const counter = mainCounter(program);
+          const byReceipt = counter !== undefined && program.counters[counter]?.earn !== undefined;
           const onAccrued = (accrued: string, balance: number) => dispatch({ type: "balance", customer, programId: program.id, counter: accrued, balance });
           const prefill = rest[program.id];
           return (
@@ -56,8 +79,8 @@ export function CustomerPanel({ customer, register, programs, redemptions, dispa
                 balanceExpiresAt={customer.balanceExpiresAt?.[program.id]}
                 tier={customer.tiers?.[program.id]}
               />
-              <BirthdayFlag status={customer.birthdayBonus?.[program.id]} />
-              {counter && program.counters[counter]?.earn ? (
+              <BirthdayFlag program={program} status={customer.birthdayBonus?.[program.id]} byReceipt={byReceipt} />
+              {byReceipt ? (
                 <ReceiptAccrualForm
                   key={prefill?.n ?? 0}
                   customer={customer}

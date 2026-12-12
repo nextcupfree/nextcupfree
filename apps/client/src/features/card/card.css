@@ -178,12 +178,6 @@
   cursor: pointer;
 }
 
-.ncf-birthday {
-  padding: var(--ncf-space-3);
-  border: 1px solid var(--ncf-color-border);
-  border-radius: var(--ncf-radius-m);
-}
-
 .ncf-birthday__text {
   margin: 0;
   font-weight: 600;
@@ -201,14 +195,32 @@
   font: inherit;
 }
 
-.ncf-birthday__consent {
+.ncf-birthday__owner {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ncf-birthday__status {
+  margin: 0;
+}
+
+.ncf-details__birthday {
+  padding-top: var(--ncf-space-3);
+  border-top: 1px solid var(--ncf-color-border);
+}
+
+.ncf-details__failed {
+  font-weight: 600;
+}
+
+.ncf-details__consent {
   display: flex;
   gap: var(--ncf-space-2);
   align-items: flex-start;
   font-size: var(--ncf-font-size-s);
 }
 
-.ncf-birthday__consent input {
+.ncf-details__consent input {
   width: 20px;
   height: 20px;
   flex: none;

@@ -768,8 +768,8 @@ describe("languages", () => {
 });
 
 describe("version", () => {
-  it("is 0.1.1 in the spec and the package constant", () => {
-    expect(spec.info.version).toBe("0.1.1");
+  it("is 0.1.2 in the spec and the package constant", () => {
+    expect(spec.info.version).toBe("0.1.2");
     expect(PROTOCOL_VERSION).toBe(spec.info.version);
   });
 });
@@ -850,5 +850,45 @@ describe("behaviour added in 0.1.1", () => {
     expect(create(base), JSON.stringify(create.errors)).toBe(true);
     expect(create({ ...base, url: null })).toBe(false);
     expect(create({ ...base, imageUrl: null })).toBe(false);
+  });
+});
+
+describe("behaviour added in 0.1.2", () => {
+  it("takes a discount and the Owner's text as a birthday gift", () => {
+    const validate = componentValidator("BirthdayConfig");
+    for (const ok of [
+      { windowDays: 0, discountPercent: 10 },
+      { windowDays: 14, discountPercent: 100, text: "Скидка на всё меню" },
+      { windowDays: 3, text: "Десерт в подарок" },
+      { windowDays: 7, counter: "stamps", amount: 2, text: "Две отметки сверху" },
+      { windowDays: 7, percent: 50, text: "я".repeat(140) },
+    ]) {
+      expect(validate(ok), JSON.stringify(validate.errors)).toBe(true);
+    }
+    expect(validate({ windowDays: 7, discountPercent: 0 })).toBe(false);
+    expect(validate({ windowDays: 7, discountPercent: 101 })).toBe(false);
+    expect(validate({ windowDays: 7, text: "" })).toBe(false);
+    expect(validate({ windowDays: 7, text: "я".repeat(141) })).toBe(false);
+  });
+
+  it("takes the same gifts in a program patch", () => {
+    const patch = componentValidator("ProgramPatch");
+    expect(patch({ birthday: { windowDays: 0, discountPercent: 10, text: "На всё меню" } }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ birthday: { windowDays: 0, discountPercent: 101 } })).toBe(false);
+    // The nullable copy in ProgramPatch must keep the fields and bounds of BirthdayConfig.
+    const bounds = (s: Schema | undefined) =>
+      Object.fromEntries(
+        Object.entries((s?.["properties"] ?? {}) as Record<string, Schema>).map(([k, v]) => [k, [v["type"], v["minimum"], v["maximum"], v["minLength"], v["maxLength"]]]),
+      );
+    const copy = (spec.components.schemas["ProgramPatch"]?.["properties"] as Record<string, Schema>)["birthday"];
+    expect(bounds(copy)).toEqual(bounds(spec.components.schemas["BirthdayConfig"]));
+  });
+
+  it("describes the gift rules and the guest's name", () => {
+    expect(String(spec.components.schemas["BirthdayConfig"]?.["description"])).toMatch(/At most one of `amount`, `percent` and\s+`discountPercent`/);
+    expect(protocolDoc).toMatch(/\| `discountPercent` \|/);
+    expect(protocolDoc).toMatch(/\| `text` \|/);
+    expect(protocolDoc).toMatch(/`attrs\.client\.name`/);
+    expect(protocolDoc).toMatch(/`nameConsent`/);
   });
 });

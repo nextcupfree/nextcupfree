@@ -57,8 +57,11 @@ export type HappyHoursWindowLike = { days: number[]; from: string; to: string; b
 /** Happy hours of a Program (`HappyHoursConfig`); `timeZone` comes only in the guest view. */
 export type HappyHoursLike = { windows: HappyHoursWindowLike[]; timeZone?: string };
 
-/** The birthday bonus of a Program (`BirthdayConfig`): fixed `amount` on `counter`, or `percent` of the purchase. */
-export type BirthdayLike = { windowDays: number; counter?: string; amount?: number; percent?: number; greeting?: boolean };
+/**
+ * The birthday gift of a Program (`BirthdayConfig`): fixed `amount` on `counter`, `percent` of the accrual,
+ * a `discountPercent` the Cashier applies by hand, or only the Owner's `text`, which may go with any gift.
+ */
+export type BirthdayLike = { windowDays: number; counter?: string; amount?: number; percent?: number; discountPercent?: number; text?: string; greeting?: boolean };
 
 /** Program configuration fields the mechanics read and write (`ProgramConfig`). */
 export type ProgramLike = {

@@ -75,4 +75,37 @@ describe("cardsReducer", () => {
     expect(cardsReducer(before, { type: "surveyRewarded", customerId: "cus_x", programId: "prg_1" })).toBe(before);
     expect(cardsReducer(before, { type: "surveyRewarded", customerId: "cus_1", programId: "prg_1" }).cards["bus_1"]?.surveyReward).toBeUndefined();
   });
+
+  describe("the guest's own attrs", () => {
+    const attrs = { client: { name: "Аня" } };
+    const named = () => cardsState([card({ customer: customer({ attrs }) })]);
+    const nameOf = (state: ReturnType<typeof named>, businessId = "bus_1") => state.cards[businessId]?.customer.attrs?.client?.["name"];
+
+    it("stay when an event or a scan brings the Customer without attrs", () => {
+      const event = cardsReducer(named(), { type: "customer", customer: customer({ balances: { prg_1: { stamps: 4 } } }) });
+      expect(nameOf(event)).toBe("Аня");
+      expect(event.cards["bus_1"]?.customer.balances["prg_1"]?.["stamps"]).toBe(4);
+      const scan = cardsReducer(named(), { type: "scanned", result: { scan: {} as never, business, customer: customer(), programs: [docsProgram] } });
+      expect(nameOf(scan)).toBe("Аня");
+    });
+
+    it("follow attrs that did come and the full cards", () => {
+      expect(nameOf(cardsReducer(named(), { type: "customer", customer: customer({ attrs: { client: { name: "Анна" } } }) }))).toBe("Анна");
+      expect(nameOf(cardsReducer(named(), { type: "loaded", cards: [card()] }))).toBeUndefined();
+    });
+
+    it("are not carried to a new Customer of the same business", () => {
+      const scan = cardsReducer(named(), { type: "scanned", result: { scan: {} as never, business, customer: customer({ id: "cus_new" }), programs: [docsProgram] } });
+      expect(nameOf(scan)).toBeUndefined();
+    });
+
+    it("are set by the answer of a change, only on that Customer's card", () => {
+      const other = card({ business: { ...business, id: "bus_2" }, customer: customer({ id: "cus_2", attrs }) });
+      const before = cardsState([card({ customer: customer({ attrs }) }), other]);
+      const after = cardsReducer(before, { type: "customerAttrs", customerId: "cus_1", attrs: { client: {} } });
+      expect(nameOf(after)).toBeUndefined();
+      expect(nameOf(after, "bus_2")).toBe("Аня");
+      expect(cardsReducer(before, { type: "customerAttrs", customerId: "cus_x", attrs: {} }).cards).toBe(before.cards);
+    });
+  });
 });

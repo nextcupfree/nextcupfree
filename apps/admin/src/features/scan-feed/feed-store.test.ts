@@ -29,6 +29,46 @@ describe("feedReducer", () => {
     expect(state.customers["cus_9"]?.pushReady).toBe(true);
   });
 
+  describe("the name, the birthday and the tier (not every view has them)", () => {
+    const tiers = { prg_1: { level: "silver", value: 5 } };
+    const named = customer({ attrs: { client: { name: "Аня" } }, birthdayBonus: { prg_1: "available" }, tiers });
+    const known = run([{ type: "customer", customer: named }]);
+
+    it("keeps the known attrs when an event has none, and takes new ones", () => {
+      const scan = feedScan({ customer: customer({ balances: { prg_1: { stamps: 4 } } }) });
+      const state = run([{ type: "scanCreated", scan }], known);
+      expect(state.customers["cus_1"]).toMatchObject({ balances: { prg_1: { stamps: 4 } }, attrs: { client: { name: "Аня" } } });
+      const renamed = run([{ type: "customer", customer: customer({ attrs: { client: { name: "Анна" } } }) }], known);
+      expect(renamed.customers["cus_1"]?.attrs).toEqual({ client: { name: "Анна" } });
+    });
+
+    it("a scan and an accrual tell the birthday and the tier of now; the other views keep the known ones", () => {
+      const plain = customer({ pushReady: true });
+      expect(run([{ type: "scanCreated", scan: feedScan({ customer: plain }) }], known).customers["cus_1"]).not.toHaveProperty("birthdayBonus");
+      expect(run([{ type: "customer", customer: plain }], known).customers["cus_1"]).not.toHaveProperty("birthdayBonus");
+      for (const action of [
+        { type: "customer", customer: plain, partial: true },
+        { type: "redemption", redemption: redemption(), customer: plain },
+        { type: "loaded", scans: [feedScan({ customer: plain })], pending: [] },
+      ] satisfies FeedAction[]) {
+        expect(run([action], known).customers["cus_1"]).toMatchObject({ pushReady: true, birthdayBonus: { prg_1: "available" }, tiers });
+      }
+    });
+
+    it("loaded details bring the attrs and only fill what is missing", () => {
+      const bare = run([{ type: "customer", customer: customer({ balances: { prg_1: { stamps: 4 } } }) }]);
+      const filled = run([{ type: "customerDetails", customer: named }], bare).customers["cus_1"];
+      expect(filled).toEqual({ ...named, balances: { prg_1: { stamps: 4 } } });
+      const given = run([{ type: "customer", customer: customer({ birthdayBonus: { prg_1: "given" } }) }]);
+      expect(run([{ type: "customerDetails", customer: named }], given).customers["cus_1"]?.birthdayBonus).toEqual({ prg_1: "given" });
+    });
+
+    it("loaded details without a name remove it; an unknown Customer is stored whole", () => {
+      expect(run([{ type: "customerDetails", customer: customer() }], known).customers["cus_1"]?.attrs).toBeUndefined();
+      expect(run([{ type: "customerDetails", customer: named }]).customers["cus_1"]).toEqual(named);
+    });
+  });
+
   it("merges a snapshot: fresher customers, no duplicate scans", () => {
     const scan = feedScan({ scannedAt: at(2) });
     const fresh = feedScan({ scannedAt: at(2), customer: customer({ balances: { prg_1: { stamps: 5 } } }) });

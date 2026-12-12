@@ -93,9 +93,28 @@
   font-weight: 600;
 }
 
-.ncf-birthday-flag {
+.ncf-customer-panel__who {
+  min-width: 0;
+}
+
+.ncf-customer-panel__name {
   margin: 0;
+  font-size: var(--ncf-font-size-l);
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ncf-birthday-flag {
+  font-weight: 600;
+}
+
+.ncf-birthday-flag p {
+  margin: 0;
+}
+
+.ncf-birthday-flag .ncf-birthday-flag__text {
+  font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 .ncf-birthday-flag--given {

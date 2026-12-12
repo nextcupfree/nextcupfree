@@ -23,8 +23,11 @@ export function PolicyDe({ operator }: { operator: OperatorDetails }) {
         </li>
         <li>Den Code Ihres Einladungslinks, falls Sie Freunde eingeladen haben, und einen Vermerk, über wessen Link Sie gekommen sind.</li>
         <li>
+          Ihren Namen, falls Sie ihn auf der Karte eines Betriebs angegeben haben: mit Ihrer Einwilligung (Textversion und Zeitpunkt). Die Mitarbeitenden dieses Betriebs sehen ihn, um Sie an der Kasse anzusprechen. Sie können den Namen jederzeit auf der Karte löschen oder ändern.
+        </li>
+        <li>
           Tag und Monat Ihres Geburtstags, falls Sie sie auf der Karte eines Betriebs angegeben haben, um ein Geschenk zu erhalten: ohne Jahr, mit Ihrer Einwilligung (Textversion und
-          Zeitpunkt). Das Kassenpersonal sieht das Datum nicht, nur ein 🎂-Zeichen an den Geschenktagen. Sie können das Datum jederzeit auf der Karte löschen und einmal im Jahr ändern.
+          Zeitpunkt). Das Kassenpersonal sieht das Datum nicht, nur dass die Geschenktage gekommen sind. Sie können das Datum jederzeit auf der Karte löschen und einmal im Jahr ändern.
         </li>
         <li>Feedback an den Inhaber, falls Sie welches gesendet haben: die Bewertung, den Text und den Zeitpunkt. Es liest nur der Inhaber des Betriebs; der Text wird mit Ihren Daten gelöscht.</li>
         <li>
@@ -52,12 +55,12 @@ export function PolicyDe({ operator }: { operator: OperatorDetails }) {
       <p>Wenn Sie Ihre Daten löschen, werden Ihre Karten in Wallet ungültig: Der Kartencode funktioniert nicht mehr, und die Karte in Wallet zeigt, dass sie nicht mehr gilt.</p>
       <h2>Wonach wir nicht fragen</h2>
       <p>
-        Wir fragen nicht nach Ihrem Namen, Ihrer Telefonnummer oder Ihrem Geburtsjahr und verwenden keine Standortdaten. Tag und Monat Ihres Geburtstags nur, wenn Sie sie selbst für
+        Wir fragen nicht nach Ihrer Telefonnummer oder Ihrem Geburtsjahr und verwenden keine Standortdaten. Ihren Namen nur, wenn Sie ihn selbst angeben möchten. Tag und Monat Ihres Geburtstags nur, wenn Sie sie selbst für
         ein Geschenk angeben. Die E-Mail-Adresse wird nur zur Wiederherstellung der Karten verwendet und nur, wenn Sie sie selbst angeben.
       </p>
       <h2>Wozu</h2>
       <p>
-        Um Stempel gutzuschreiben, die Einlösung von Prämien per Benachrichtigung zu bestätigen, Karten wiederherzustellen und, mit Ihrer Einwilligung, Angebote der Betriebe zu senden
+        Um Stempel gutzuschreiben, Sie an der Kasse mit Ihrem Namen anzusprechen, falls Sie ihn angegeben haben, die Einlösung von Prämien per Benachrichtigung zu bestätigen, Karten wiederherzustellen und, mit Ihrer Einwilligung, Angebote der Betriebe zu senden
         und Ihnen ein Geburtstagsgeschenk zu machen.
       </p>
       <h2>Wo die Daten gespeichert werden</h2>
@@ -68,7 +71,7 @@ export function PolicyDe({ operator }: { operator: OperatorDetails }) {
       <p>Karten in Google Wallet speichert Google, siehe „Karten in Wallet“.</p>
       <h2>Wie lange wir sie speichern</h2>
       <p>
-        Solange Sie Ihre Karten nutzen oder bis Sie Ihre Daten löschen. Ihren Geburtstag: bis Sie ihn löschen. Nach dem Löschen bleiben die Vorgänge in den Berichten der Betriebe ohne
+        Solange Sie Ihre Karten nutzen oder bis Sie Ihre Daten löschen. Ihren Namen und Ihren Geburtstag: bis Sie sie löschen. Nach dem Löschen bleiben die Vorgänge in den Berichten der Betriebe ohne
         Bezug zu Ihnen erhalten.
       </p>
       <h2>Ihre Rechte</h2>

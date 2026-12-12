@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   birthdayBonusAmount,
+  birthdayMode,
   birthdayStatus,
   birthdayWindow,
   changeBirthday,
@@ -8,6 +9,7 @@ import {
   earliestGreeting,
   occurrence,
   greetingTexts,
+  storedBirthday,
   validateBirthday,
 } from "./birthday.ts";
 import { locales } from "./locale.ts";
@@ -25,12 +27,29 @@ describe("validateBirthday", () => {
     expect(() => validateBirthday({ counters })).not.toThrow();
   });
 
+  it("accepts a discount, a text, and a text next to any gift", () => {
+    for (const birthday of [
+      { windowDays: 0, discountPercent: 10 },
+      { windowDays: 3, discountPercent: 10, text: "На всё меню" },
+      { windowDays: 3, text: "Десерт в подарок" },
+      { windowDays: 3, counter: "stamps", amount: 2, text: "Две отметки" },
+      { windowDays: 3, percent: 50, text: "К любой покупке" },
+    ]) {
+      expect(() => validateBirthday({ counters, birthday })).not.toThrow();
+    }
+  });
+
   it.each([
     ["both", { windowDays: 3, counter: "stamps", amount: 2, percent: 50 }, "birthday.amount"],
     ["neither", { windowDays: 3 }, "birthday.amount"],
     ["an unknown counter", { windowDays: 3, counter: "coins", amount: 2 }, "birthday.counter"],
     ["an amount without a counter", { windowDays: 3, amount: 2 }, "birthday.counter"],
     ["a percent with a counter", { windowDays: 3, counter: "stamps", percent: 50 }, "birthday.counter"],
+    ["an amount and a discount", { windowDays: 3, counter: "stamps", amount: 2, discountPercent: 10 }, "birthday.amount"],
+    ["a percent and a discount", { windowDays: 3, percent: 50, discountPercent: 10 }, "birthday.amount"],
+    ["a discount with a counter", { windowDays: 3, counter: "stamps", discountPercent: 10 }, "birthday.counter"],
+    ["a text with a counter", { windowDays: 3, counter: "stamps", text: "Десерт" }, "birthday.counter"],
+    ["a blank text", { windowDays: 3, discountPercent: 10, text: "  " }, "birthday.text"],
   ])("refuses %s", (_name, birthday, field) => {
     expect(() => validateBirthday({ counters, birthday })).toThrow(expect.objectContaining({ code: "VALIDATION_FAILED", details: { field } }));
   });
@@ -128,6 +147,38 @@ describe("earliestGreeting", () => {
     ];
     expect(earliestGreeting(programs)?.id).toBe("p2");
     expect(earliestGreeting([programs[2]!, programs[3]!])).toBeUndefined();
+  });
+});
+
+describe("gifts that do not accrue", () => {
+  it("knows a discount and a text only from an accrual", () => {
+    expect(birthdayMode({ windowDays: 3, counter: "stamps", amount: 2, text: "Две" })).toBe("fixed");
+    expect(birthdayMode({ windowDays: 3, percent: 50 })).toBe("percent");
+    expect(birthdayMode({ windowDays: 3, discountPercent: 10, text: "На всё" })).toBe("discount");
+    expect(birthdayMode({ windowDays: 3, text: "Десерт" })).toBe("text");
+    expect(birthdayBonusAmount({ windowDays: 3, discountPercent: 10 }, { amount: 5, counter: "stamps" }).amount).toBe(0);
+    expect(birthdayBonusAmount({ windowDays: 3, text: "Десерт" }, { amount: 5, counter: "stamps" }).amount).toBe(0);
+  });
+
+  it("trims the stored text", () => {
+    expect(storedBirthday({ windowDays: 3, text: "  Десерт \n" })).toEqual({ windowDays: 3, text: "Десерт" });
+    expect(storedBirthday({ windowDays: 3, percent: 50 })).toEqual({ windowDays: 3, percent: 50 });
+  });
+
+  it("names the discount in every language and ends with the Owner's text", () => {
+    const body = (locale: (typeof locales)[number], text?: string) => greetingTexts(locale, "К", { windowDays: 3, discountPercent: 10, ...(text ? { text } : {}) }).body;
+    expect(locales.map((l) => [l, body(l)])).toEqual(
+      expect.arrayContaining([
+        ["ru", "Приходите за подарком: скидка 10 % на покупку."],
+        ["en", "Drop by for your gift: 10 % off your purchase."],
+        ["kk", "Сыйлығыңызға келіңіз: сатып алуға 10 % жеңілдік."],
+        ["uz", "Sovgʻangiz uchun keling: xaridingizga 10 % chegirma."],
+        ["de", "Kommen Sie vorbei und holen Sie Ihr Geschenk ab: 10 % Rabatt auf Ihren Einkauf."],
+      ]),
+    );
+    expect(body("ru", "На всё меню.")).toBe("Приходите за подарком: скидка 10 % на покупку. На всё меню.");
+    expect(greetingTexts("ru", "К", { windowDays: 3, text: "Десерт в подарок" })).toEqual({ title: "К: с днём рождения!", body: "Десерт в подарок" });
+    expect(greetingTexts("ru", "К", { windowDays: 3, percent: 50, text: "Ждём!" }).body).toBe("Приходите за подарком: +50 % к покупке. Ждём!");
   });
 });
 

@@ -2,7 +2,7 @@ import { checkBundles, type MessageBundle, type Messages } from "@nextcupfree/ui
 import { describe, expect, it } from "vitest";
 
 // Every message bundle of the app: `messages.ts` files and the consent texts kept next to their code.
-const modules = import.meta.glob<Record<string, unknown>>(["./**/messages.ts", "./features/card/birthday.ts", "./features/card/survey.ts", "./features/push/consent.ts"], {
+const modules = import.meta.glob<Record<string, unknown>>(["./**/messages.ts", "./features/card/birthday.ts", "./features/card/guest-name.ts", "./features/card/survey.ts", "./features/push/consent.ts"], {
   eager: true,
 });
 

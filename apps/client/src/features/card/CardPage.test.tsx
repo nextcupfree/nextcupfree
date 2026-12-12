@@ -25,9 +25,9 @@ describe("CardPage", () => {
     expect(screen.getByText("Every day 00:00–24:00 · +100%")).toBeTruthy();
   });
 
-  it("places the birthday block after the programs, before the push panel", async () => {
+  it("places the birthday gift after the programs, before the push panel", async () => {
     const programs = [{ ...docsProgram, birthday: { windowDays: 7, counter: "stamps", amount: 2 } }];
-    const { container } = renderApp({ route: "/cards/bus_1", cards: cardsState([card({ programs })]) });
+    const { container } = renderApp({ route: "/cards/bus_1", cards: cardsState([card({ programs, customer: customer({ birthdayBonus: { prg_1: "available" } }) })]) });
     const birthday = await screen.findByRole("region", { name: "Birthday" });
     const program = container.querySelector(".ncf-stamps");
     const hint = screen.getByText("To get a reward, turn on notifications.");
@@ -66,6 +66,26 @@ describe("CardPage", () => {
     renderApp({ route: "/cards/bus_x", server });
     expect(await screen.findByText("Card not found. Scan the QR code at the register.")).toBeTruthy();
     expect(server.find("GET /guest/cards")).toHaveLength(1);
+  });
+});
+
+describe("Guest details button", () => {
+  it("comes right after the Guest code and looks like it", async () => {
+    renderApp({ route: "/cards/bus_1", cards: cardsState([card()]), locale: "ru" });
+    const details = await screen.findByRole("button", { name: "Указать имя" });
+    const code = screen.getByRole("button", { name: "Показать мой код" });
+    expect(details.className).toBe(code.className);
+    expect(code.nextElementSibling).toBe(details);
+  });
+
+  it("says «Мои данные» once a name or a birthday is stored", async () => {
+    const birthday = { month: 3, day: 16, setAt: "2027-01-10T09:00:00Z", changeableAt: "2028-01-10T09:00:00Z" };
+    for (const c of [card({ birthday }), card({ customer: customer({ attrs: { client: { name: "Аня" } } }) })]) {
+      const { unmount } = renderApp({ route: "/cards/bus_1", cards: cardsState([c]), locale: "ru" });
+      expect(await screen.findByRole("button", { name: "Мои данные" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Указать имя" })).toBeNull();
+      unmount();
+    }
   });
 });
 
