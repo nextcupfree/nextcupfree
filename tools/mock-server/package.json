@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@nextcupfree/protocol": "workspace:*",
-    "@simplewebauthn/server": "14.1.0",
+    "@simplewebauthn/server": "14.2.0",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "yaml": "2.9.1"
