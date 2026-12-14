@@ -5,7 +5,25 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    # One weekly PR for all minor and patch updates; major updates still come one by one.
+    groups:
+      npm-minor-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # The root package stays on TypeScript 5: openapi-typescript (`generate`) uses the compiler API
+      # and fails on TypeScript 7. CI does not run `generate`, so it would not catch this.
+      # The rule covers the whole workspace: bump TypeScript majors by hand.
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions-minor-patch:
+        update-types:
+          - minor
+          - patch
