@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { type Running, start } from "../app.ts";
+import { type Running, start } from "../server.ts";
 import { loadConfig } from "../platform/config.ts";
 import { createPlanPayment } from "../services/plan-payments.ts";
 import { createStaffSession, createTestBusiness } from "../services/test-support.ts";

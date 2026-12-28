@@ -1,8 +1,8 @@
 // Wallet passes (docs/protocol.md «Карты в Wallet», ADR-0016) with simulated Apple and Google:
 // the .pkpass signature is the bytes `simulated`, the Google save link opens `/_dev/wallet/google/<jwt>`,
 // and pass updates are recorded for `/_test/wallet-updates` instead of being sent.
-import { createHash, timingSafeEqual } from "node:crypto";
-import { crc32, deflateSync } from "node:zlib";
+import { passZip, solidPng } from "#pass-files";
+import { sameText } from "#runtime";
 import type { App } from "../app.ts";
 import { preferredLocale } from "../models/locale.ts";
 import { brandingFeature, effectivePlan, hasFeature, tiersFeature } from "../models/plan.ts";
@@ -19,10 +19,10 @@ import {
   rgbOf,
   voidedPassTtlMs,
 } from "../models/wallet.ts";
+import { textFromBase64Url, toBase64Url } from "../platform/bytes.ts";
 import { invalid, notFound, unauthenticated } from "../platform/errors.ts";
 import { newCode, newId, newToken } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
-import { writeZip } from "../platform/zip.ts";
 import type { CustomerRec, S, WalletPassRec, WalletUpdateRec } from "../store/store.ts";
 import type { GuestCaller } from "./access.ts";
 import { issueToken, peekToken } from "./tokens.ts";
@@ -95,23 +95,6 @@ const classFingerprint = (c: PassContent) => JSON.stringify([c.organizationName,
 const googleClassId = (pass: WalletPassRec) => `${googleIssuer}.${pass.businessId}_${pass.programId}`;
 const googleObjectId = (pass: WalletPassRec) => `${googleIssuer}.${pass.id}`;
 
-/** A 1×1 PNG of a color: the icon and logo of a pass without a usable logo. */
-function solidPng(css: string): Uint8Array {
-  const { r, g, b } = rgbOf(css) ?? { r: 107, g: 62, b: 38 };
-  const chunk = (type: string, data: Buffer) => {
-    const head = Buffer.alloc(8);
-    head.writeUInt32BE(data.length, 0);
-    head.write(type, 4, "ascii");
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
-    return Buffer.concat([head, data, crc]);
-  };
-  const ihdr = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
-  const idat = deflateSync(Buffer.from([0, r, g, b]));
-  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-  return new Uint8Array(Buffer.concat([signature, chunk("IHDR", ihdr), chunk("IDAT", idat), chunk("IEND", Buffer.alloc(0))]));
-}
-
 /** The .pkpass of an Apple pass: pass.json, images, manifest.json and the simulated signature. */
 export function pkpass(app: App, pass: WalletPassRec): Uint8Array {
   const content = contentOf(app, pass);
@@ -124,18 +107,17 @@ export function pkpass(app: App, pass: WalletPassRec): Uint8Array {
   });
   const business = app.store.businesses.get(pass.businessId);
   const logo = content.branded && business?.logoImageId ? app.store.images.get(business.logoImageId) : undefined;
-  const icon = solidPng(content.hexBackground);
+  const icon = solidPng(rgbOf(content.hexBackground) ?? { r: 107, g: 62, b: 38 });
   const files = [
     { name: "pass.json", bytes: new TextEncoder().encode(JSON.stringify(json)) },
     { name: "icon.png", bytes: icon },
     { name: "icon@2x.png", bytes: icon },
     { name: "logo.png", bytes: logo?.contentType === "image/png" ? logo.bytes : icon },
   ];
-  const manifest = Object.fromEntries(files.map((f) => [f.name, createHash("sha1").update(f.bytes).digest("hex")]));
-  return writeZip([...files, { name: "manifest.json", bytes: new TextEncoder().encode(JSON.stringify(manifest)) }, { name: "signature", bytes: simulatedSignature }]);
+  return passZip(files, simulatedSignature);
 }
 
-const b64 = (v: unknown) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString("base64url");
+const b64 = (v: unknown) => toBase64Url(typeof v === "string" ? v : JSON.stringify(v));
 
 /** The Google save JWT of a pass (signature simulated) and the simulated save page that takes it. */
 function googleSaveUrl(app: App, pass: WalletPassRec): string {
@@ -161,7 +143,7 @@ export function saveJwtClaims(jwt: string): { payload?: { loyaltyClasses?: Recor
   const [, claims] = jwt.split(".");
   if (!claims) return undefined;
   try {
-    return JSON.parse(Buffer.from(claims, "base64url").toString("utf8")) as ReturnType<typeof saveJwtClaims>;
+    return JSON.parse(textFromBase64Url(claims)) as ReturnType<typeof saveJwtClaims>;
   } catch {
     return undefined;
   }
@@ -355,7 +337,8 @@ export function syncWalletPasses(app: App): void {
 
 export function startWalletScanner(app: App): () => void {
   const timer = setInterval(() => syncWalletPasses(app), scanMs);
-  timer.unref();
+  // A browser timer is a number without `unref`.
+  timer.unref?.();
   return () => clearInterval(timer);
 }
 
@@ -366,7 +349,7 @@ function authorizedPass(app: App, authorization: string | undefined, passType: s
   requireProvider(app, "apple");
   const token = /^ApplePass (\S+)$/.exec(authorization ?? "")?.[1] ?? "";
   const pass = app.store.walletPasses.get(serial);
-  const same = pass !== undefined && pass.authToken.length === token.length && timingSafeEqual(Buffer.from(pass.authToken), Buffer.from(token));
+  const same = pass !== undefined && sameText(pass.authToken, token);
   if (!pass || pass.provider !== "apple" || passType !== applePassType || !same) {
     log.debug("apple auth refused", { known: pass !== undefined });
     throw unauthenticated("invalid pass authorization");

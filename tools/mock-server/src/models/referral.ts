@@ -1,6 +1,6 @@
 // Referrals (docs/protocol.md «Приглашение друга»): config checks, codes, the settlement decision and
 // the carry-over cut of server bonuses.
-import { randomBytes } from "node:crypto";
+import { randomBytes } from "#runtime";
 import { invalid as invalidField } from "../platform/errors.ts";
 import type { S } from "../store/store.ts";
 import type { Locale } from "./locale.ts";

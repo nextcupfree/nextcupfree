@@ -183,6 +183,7 @@ export function dispatchDue(app: App): void {
 export function startDispatcher(app: App): () => void {
   log.info("dispatcher started", { intervalMs: dispatchMs });
   const timer = setInterval(() => dispatchDue(app), dispatchMs);
-  timer.unref();
+  // A browser timer is a number without `unref`.
+  timer.unref?.();
   return () => clearInterval(timer);
 }

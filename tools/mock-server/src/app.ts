@@ -1,28 +1,13 @@
-// The mock server: shared state and the HTTP server.
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+// The mock server: shared state of the HTTP server (`server.ts`) and the in-browser one (`browser.ts`).
 import { Hub } from "./events/hub.ts";
-import { generateVapidPublicKey } from "./push/vapid.ts";
-import { checkoutPage } from "./dev/checkout-page.ts";
-import { emailsPanel } from "./dev/emails-panel.ts";
-import { socialPage } from "./dev/social-page.ts";
-import { walletPage } from "./dev/wallet-page.ts";
-import { devPanel } from "./push/dev-panel.ts";
+import { generateVapidPublicKey } from "#runtime";
 import { Clock } from "./platform/clock.ts";
 import type { Config } from "./platform/config.ts";
 import { Contract } from "./platform/contract.ts";
 import { IdempotencyStore } from "./platform/idempotency.ts";
 import { logger } from "./platform/log.ts";
 import { RateLimiter } from "./platform/rate-limit.ts";
-import { createRouter } from "./platform/router.ts";
-import { handlers } from "./routes/index.ts";
-import { startDispatcher } from "./services/broadcasts.ts";
-import { startSweeper } from "./services/redemption.ts";
-import { startReminders } from "./services/reminders.ts";
-import { startExpirySweeper } from "./services/expiry.ts";
-import { startLowRatingEmails } from "./services/feedback.ts";
-import { startWalletScanner } from "./services/wallet.ts";
-import { Store } from "./store/store.ts";
+import { type S, Store } from "./store/store.ts";
 
 const log = logger("app");
 
@@ -33,6 +18,8 @@ export class App {
   readonly clock = new Clock();
   readonly hub = new Hub();
   readonly idempotency = new IdempotencyStore();
+  /** Called with every recorded notification: the in-browser mock shows them. */
+  readonly notificationListeners = new Set<(payload: S["NotificationPayload"]) => void>();
   readonly limiters = {
     /** Scans per device. */
     scan: new RateLimiter("scan", 20, 60_000),
@@ -87,39 +74,4 @@ export class App {
     this.limiters.partnerJoin.clear();
     this.limiters.wallet.clear();
   }
-}
-
-export type Running = { app: App; server: Server; url: string; close: () => Promise<void> };
-
-export async function start(config: Config): Promise<Running> {
-  const app = new App(config);
-  const router = createRouter(app, handlers, (req, res, path) => devPanel(app, req, res, path) || emailsPanel(app, req, res, path) || checkoutPage(app, req, res, path) || socialPage(app, req, res, path) || walletPage(app, req, res, path));
-  const server = createServer((req, res) => void router(req, res));
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(config.port, config.host, resolve);
-  });
-  app.listening((server.address() as AddressInfo).port);
-  const stopSweeper = startSweeper(app);
-  const stopDispatcher = startDispatcher(app);
-  const stopReminders = startReminders(app);
-  const stopExpiry = startExpirySweeper(app);
-  const stopLowRatings = startLowRatingEmails(app);
-  const stopWallet = startWalletScanner(app);
-  return {
-    app,
-    server,
-    url: app.baseUrl,
-    close: async () => {
-      stopSweeper();
-      stopDispatcher();
-      stopReminders();
-      stopExpiry();
-      stopLowRatings();
-      stopWallet();
-      app.hub.reset();
-      server.closeAllConnections();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-    },
-  };
 }

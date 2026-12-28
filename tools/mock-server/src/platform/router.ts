@@ -1,9 +1,10 @@
 // HTTP entry point: matches a contract route, checks Origin, validates input,
 // applies Idempotency-Key and renders protocol errors.
-import { createHash } from "node:crypto";
+import { digest } from "#runtime";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { maxImageBytes } from "../models/image.ts";
 import type { App } from "../app.ts";
+import { concatBytes, fromUtf8 } from "./bytes.ts";
 import { invalidFrom, type OperationId } from "./contract.ts";
 import { deviceCookie, parseCookies, staffCookie } from "./cookies.ts";
 import { Failure, invalid, notFound, notImplemented } from "./errors.ts";
@@ -98,7 +99,7 @@ export function createRouter(app: App, handlers: Handlers, extra?: Extra) {
         if (key.length < 8 || key.length > 128) throw invalid("Idempotency-Key", "Idempotency-Key must be 8–128 characters");
         const who = cookies[staffCookie] ?? cookies[deviceCookie] ?? "anonymous";
         scope = `${route.operationId}\u0000${who}\u0000${key}`;
-        const rawHash = raw && { contentType: raw.contentType, sha256: createHash("sha256").update(raw.bytes).digest("hex") };
+        const rawHash = raw && { contentType: raw.contentType, sha256: digest(raw.bytes) };
         hash = requestHash({ params: matched.params, body: rawHash ?? body });
         const stored = app.idempotency.lookup(scope, hash, app.clock.now());
         if (stored) {
@@ -157,31 +158,29 @@ function elapsed(started: number): number {
  * Keeps at most `limit + 1` bytes of a body and discards the rest while reading it to the end,
  * so the connection stays usable for the error response.
  */
-export function readRaw(req: NodeJS.ReadableStream, limit: number): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    req.on("data", (chunk: Buffer) => {
-      const take = Math.min(chunk.length, limit + 1 - size);
-      if (take <= 0) return;
-      chunks.push(chunk.subarray(0, take));
-      size += take;
-    });
-    req.on("end", () => resolve(new Uint8Array(Buffer.concat(chunks))));
-    req.on("error", reject);
-  });
-}
-
-async function readJson(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
+export async function readRaw(req: AsyncIterable<unknown>, limit: number): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
   let size = 0;
   for await (const chunk of req) {
-    const buf = chunk as Buffer;
+    const bytes = chunk as Uint8Array;
+    const take = Math.min(bytes.length, limit + 1 - size);
+    if (take <= 0) continue;
+    chunks.push(bytes.subarray(0, take));
+    size += take;
+  }
+  return concatBytes(chunks);
+}
+
+async function readJson(req: AsyncIterable<unknown>): Promise<unknown> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buf = chunk as Uint8Array;
     size += buf.length;
     if (size > maxBodyBytes) throw invalid("body", "request body is too large");
     chunks.push(buf);
   }
-  const text = Buffer.concat(chunks).toString("utf8");
+  const text = fromUtf8(concatBytes(chunks));
   if (text.trim() === "") return undefined;
   try {
     return JSON.parse(text) as unknown;

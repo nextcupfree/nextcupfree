@@ -1,5 +1,5 @@
 // Card imports (docs/protocol.md, «Перенос карт»): create rows with Claim links, new links, claims.
-import { createHash } from "node:crypto";
+import { digest } from "#runtime";
 import type { App } from "../app.ts";
 import { amountLimit, cardImportsQuota, cardImportTtlMs, checkRows, labelOf, statusOf } from "../models/card-import.ts";
 import { effectivePlan, quotaOf } from "../models/plan.ts";
@@ -16,7 +16,7 @@ import { cardImport, cards } from "./views.ts";
 
 const log = logger("card-imports");
 
-const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
+const hashOf = (token: string) => digest(token);
 
 /** Gives the Card import a new token (the earlier one stops working) and returns its Claim link. */
 function rotate(app: App, rec: CardImportRec): string {

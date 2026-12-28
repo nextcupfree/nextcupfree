@@ -1,6 +1,6 @@
 // Staff session lifetime in the mock; the protocol rule is covered by packages/conformance (auth suite).
 import { afterEach, describe, expect, it } from "vitest";
-import { type Running, start } from "../app.ts";
+import { type Running, start } from "../server.ts";
 import { loadConfig } from "../platform/config.ts";
 
 let running: Running | undefined;

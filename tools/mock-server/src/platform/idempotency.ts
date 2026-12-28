@@ -1,5 +1,5 @@
 // Idempotency-Key store: a retry with the same key and request returns the stored response.
-import { createHash } from "node:crypto";
+import { digest } from "#runtime";
 import { invalid } from "./errors.ts";
 import type { Reply } from "./http.ts";
 import { logger } from "./log.ts";
@@ -22,7 +22,7 @@ export function stableStringify(value: unknown): string {
 }
 
 export function requestHash(request: unknown): string {
-  return createHash("sha256").update(stableStringify(request)).digest("hex");
+  return digest(stableStringify(request));
 }
 
 export class IdempotencyStore {

@@ -16,4 +16,5 @@ export function recordNotification(
   if (source.broadcastId !== undefined) rec.broadcastId = source.broadcastId;
   app.store.notifications.unshift(rec);
   log.info("notification recorded", { kind: payload.kind, customerId, redemptionId: payload.redemptionId });
+  for (const listener of app.notificationListeners) listener(payload);
 }

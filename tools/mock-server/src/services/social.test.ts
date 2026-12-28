@@ -1,6 +1,6 @@
 // Mock-specific behaviour of Social sign-in; the protocol rules are covered by packages/conformance.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type Running, start } from "../app.ts";
+import { type Running, start } from "../server.ts";
 import { loadConfig } from "../platform/config.ts";
 import { setLogLevel } from "../platform/log.ts";
 

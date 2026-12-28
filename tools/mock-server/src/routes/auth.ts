@@ -1,3 +1,4 @@
+import { fromUtf8 } from "../platform/bytes.ts";
 import { clearCookie, staffCookie } from "../platform/cookies.ts";
 import { accepted, type Handlers, noContent, ok } from "../platform/http.ts";
 import type { S, StaffRec } from "../store/store.ts";
@@ -81,5 +82,5 @@ function postedForm(ctx: Ctx): URLSearchParams {
   if (raw.bytes.length > maxReturnBody) throw invalid("body", `the form is larger than ${maxReturnBody} bytes`);
   const type = (raw.contentType ?? "").split(";")[0]?.trim().toLowerCase();
   if (type !== "application/x-www-form-urlencoded") throw invalid("body", "expected an application/x-www-form-urlencoded form");
-  return new URLSearchParams(Buffer.from(raw.bytes).toString("utf8"));
+  return new URLSearchParams(fromUtf8(raw.bytes));
 }

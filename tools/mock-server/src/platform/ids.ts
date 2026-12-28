@@ -1,13 +1,14 @@
 // Opaque identifiers and unguessable tokens.
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "#runtime";
+import { toBase64Url } from "./bytes.ts";
 
 export function newId(prefix: string): string {
-  return `${prefix}_${randomUUID().replaceAll("-", "")}`;
+  return `${prefix}_${crypto.randomUUID().replaceAll("-", "")}`;
 }
 
 /** URL-safe random token (`bytes` of entropy). */
 export function newToken(bytes = 24): string {
-  return randomBytes(bytes).toString("base64url");
+  return toBase64Url(randomBytes(bytes));
 }
 
 const codeAlphabet = "abcdefghjkmnpqrstuvwxyz23456789";

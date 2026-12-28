@@ -1,4 +1,5 @@
 // Attrs scopes: who reads and writes which scope (docs/protocol.md, "Attrs и права").
+import { utf8 } from "../platform/bytes.ts";
 import { Failure, forbidden, quotaExceeded } from "../platform/errors.ts";
 import type { Attrs, Scope, ScopeData } from "../store/store.ts";
 
@@ -51,7 +52,7 @@ export function mergePatch(target: unknown, patch: unknown): unknown {
 }
 
 export function scopeBytes(data: ScopeData | undefined): number {
-  return data ? Buffer.byteLength(JSON.stringify(data), "utf8") : 0;
+  return data ? utf8(JSON.stringify(data)).length : 0;
 }
 
 /** Throws QUOTA_EXCEEDED when a scope is larger than `attrs.maxBytes`. */

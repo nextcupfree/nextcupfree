@@ -4,9 +4,34 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
+  "exports": {
+    "./browser": "./src/browser.ts"
+  },
+  "imports": {
+    "#runtime": {
+      "browser": "./src/platform/runtime.browser.ts",
+      "default": "./src/platform/runtime.ts"
+    },
+    "#schemas": {
+      "browser": "./src/platform/schemas.browser.ts",
+      "default": "./src/platform/schemas.ts"
+    },
+    "#spec": {
+      "browser": "./src/platform/spec.browser.ts",
+      "default": "./src/platform/spec.ts"
+    },
+    "#webauthn": {
+      "browser": "./src/platform/webauthn.browser.ts",
+      "default": "./src/platform/webauthn.ts"
+    },
+    "#pass-files": {
+      "browser": "./src/platform/pass-files.browser.ts",
+      "default": "./src/platform/pass-files.ts"
+    }
+  },
   "scripts": {
     "start": "node src/main.ts",
-    "generate": "openapi-typescript ../../packages/protocol/openapi/openapi.yaml --no-default-non-nullable -o src/generated/schema.ts",
+    "generate": "openapi-typescript ../../packages/protocol/openapi/openapi.yaml --no-default-non-nullable -o src/generated/schema.ts && node src/generate-routes.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
@@ -18,6 +43,7 @@
     "yaml": "2.9.1"
   },
   "devDependencies": {
+    "@nextcupfree/sdk": "workspace:*",
     "@types/node": "26.6.12",
     "typescript": "7.0.2",
     "vite": "8.4.2",

@@ -1,5 +1,6 @@
 // Report-language filters on entity lists (`?filter=[{"field","op","value"}]`).
 import type { App } from "../app.ts";
+import { textFromBase64Url, toBase64Url } from "../platform/bytes.ts";
 import { invalid } from "../platform/errors.ts";
 import type { S } from "../store/store.ts";
 
@@ -77,10 +78,11 @@ export function applyFilters<T>(app: App, items: T[], filters: Filter[]): T[] {
 export function page<T>(items: T[], cursor: string | undefined, limit: number): { items: T[]; nextCursor?: string } {
   let offset = 0;
   if (cursor !== undefined) {
-    offset = Number(Buffer.from(cursor, "base64url").toString("utf8"));
-    if (!Number.isInteger(offset) || offset < 0) throw invalid("cursor", "unknown cursor");
+    const text = textFromBase64Url(cursor);
+    if (!/^\d+$/.test(text)) throw invalid("cursor", "unknown cursor");
+    offset = Number(text);
   }
   const slice = items.slice(offset, offset + limit);
   const next = offset + limit;
-  return next < items.length ? { items: slice, nextCursor: Buffer.from(String(next)).toString("base64url") } : { items: slice };
+  return next < items.length ? { items: slice, nextCursor: toBase64Url(String(next)) } : { items: slice };
 }

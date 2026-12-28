@@ -47,7 +47,8 @@ export function startSweeper(app: App): () => void {
       expireIfDue(app, r);
     }
   }, sweepMs);
-  timer.unref();
+  // A browser timer is a number without `unref`.
+  timer.unref?.();
   return () => clearInterval(timer);
 }
 
