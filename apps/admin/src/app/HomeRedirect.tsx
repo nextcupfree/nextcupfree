@@ -1,5 +1,5 @@
-// `/`: a page opened before sign-in (e.g. a Partner invite), else the remembered Register, else setup
-// for a new Owner, else the Register picker.
+// `/`: a page opened before sign-in (e.g. a Partner invite), else the remembered Register, else the
+// Quick start for a new Owner, else the Register picker.
 import { Spinner } from "@nextcupfree/ui";
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router";
@@ -30,7 +30,7 @@ export function HomeRedirect() {
     if (target !== null) return;
     let cancelled = false;
     sdk.entities.list("location", { limit: 1 }).then(
-      (page) => !cancelled && setTarget(page.items.length === 0 ? "/setup" : "/registers"),
+      (page) => !cancelled && setTarget(page.items.length === 0 ? "/quick-start" : "/registers"),
       (error: unknown) => {
         if (import.meta.env.DEV) console.warn("[admin] locations failed", errorCode(error));
         if (!cancelled) setTarget("/registers");

@@ -42,9 +42,9 @@ describe("RegistersPage", () => {
     expect(rememberedRegister()).toBe("reg_1");
   });
 
-  it("points an Owner without Registers to setup", async () => {
+  it("points an Owner without Registers to the Quick start", async () => {
     renderApp({ route: "/registers", session: ownerSession() });
-    expect(await screen.findByRole("link", { name: "Create a location and a register" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Open the quick start" })).toBeTruthy();
   });
 
   it("tells a Cashier without Registers to ask the Owner", async () => {

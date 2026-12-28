@@ -6,6 +6,8 @@ import { useSignedIn } from "../../app/session.tsx";
 import { useConfirm } from "../../shared/ConfirmDialog.tsx";
 import { listAll } from "../../shared/entities.ts";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
+import { hasAccrual } from "../../shared/first-accrual.ts";
+import { errorCode } from "../../shared/errors.ts";
 import { quotaLeft, quotaLimit } from "../../shared/quota.ts";
 import type { Location, Register } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
@@ -16,7 +18,7 @@ import { GuestCardForm } from "./GuestCardForm.tsx";
 import { LocationCard } from "./LocationCard.tsx";
 import { businessMessages } from "./messages.ts";
 
-type SetupData = { locations: Location[]; registers: Register[]; hasProgram: boolean };
+type SetupData = { locations: Location[]; registers: Register[]; hasProgram: boolean; started: boolean };
 
 function upsert<T extends { id: string }>(items: T[], item: T): T[] {
   return items.some((i) => i.id === item.id) ? items.map((i) => (i.id === item.id ? item : i)) : [...items, item];
@@ -29,12 +31,17 @@ export function SetupPage() {
   const { business } = useSignedIn();
   const { confirm, dialog } = useConfirm();
   const load = useCallback(async (): Promise<SetupData> => {
-    const [locations, registers, programs] = await Promise.all([
+    const [locations, registers, programs, started] = await Promise.all([
       listAll<Location>(sdk, "location"),
       listAll<Register>(sdk, "register"),
       sdk.entities.list("program", { limit: 1 }),
+      // Only decides on the Quick start link: the page works without it.
+      hasAccrual(sdk).catch((error: unknown) => {
+        if (import.meta.env.DEV) console.warn("[admin] first accrual failed", errorCode(error));
+        return true;
+      }),
     ]);
-    return { locations: locations.items, registers: registers.items, hasProgram: programs.items.length > 0 };
+    return { locations: locations.items, registers: registers.items, hasProgram: programs.items.length > 0, started };
   }, [sdk]);
   const { state, reload, setData } = useLoad(load, "setup");
 
@@ -43,6 +50,11 @@ export function SetupPage() {
   return (
     <Stack gap={4}>
       <h1>{t("setup.title")}</h1>
+      {state.status === "ready" && !state.data.started ? (
+        <Notice tone="info">
+          {t("setup.quickStart")} <Link to="/quick-start">{t("setup.quickStartLink")}</Link>
+        </Notice>
+      ) : null}
       <BusinessNameForm />
       <GuestCardForm />
       <BrandingSection />
