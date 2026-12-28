@@ -1,0 +1,45 @@
+.ncf-signals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-2);
+}
+
+.ncf-signals h2,
+.ncf-signals p {
+  margin: 0;
+}
+
+.ncf-signals__scroll {
+  overflow-x: auto;
+}
+
+.ncf-signals table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ncf-font-size-s);
+}
+
+.ncf-signals th,
+.ncf-signals td {
+  padding: var(--ncf-space-2);
+  border-bottom: 1px solid var(--ncf-color-border);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.ncf-signals thead th {
+  font-weight: 600;
+}
+
+.ncf-signals tbody th {
+  font-weight: 400;
+}
+
+.ncf-signals__number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ncf-signals__details {
+  background: var(--ncf-color-surface);
+}
