@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { type Running, start } from "../app.ts";
+import { type Running, start } from "../server.ts";
 import { loadConfig, parseWalletProviders } from "../platform/config.ts";
 
 describe("MOCK_WALLET_PROVIDERS", () => {

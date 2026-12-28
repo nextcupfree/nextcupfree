@@ -17,3 +17,5 @@ export const mockOnlyTag = "@mock-only";
 export const guestUrl = "http://localhost:4173";
 /** Admin app production build served by `vite preview`. */
 export const adminUrl = "http://localhost:4174";
+/** The live demo's production build served by `vite preview`; it needs no server. */
+export const demoUrl = "http://localhost:4175";

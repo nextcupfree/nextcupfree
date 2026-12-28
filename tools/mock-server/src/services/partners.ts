@@ -1,7 +1,7 @@
 // Partners (docs/protocol.md «Партнёры», ADR-0015): Partner invites, the `partner` kind seen from either side,
 // offers on guest cards, joining a partner and the Partner bonus with the first staff accrual. Only counts cross
 // businesses. Tokens and offer texts are never logged.
-import { createHash } from "node:crypto";
+import { digest } from "#runtime";
 import type { App } from "../app.ts";
 import {
   acceptRefusal,
@@ -31,7 +31,7 @@ import { cards, publicBusiness } from "./views.ts";
 
 const log = logger("partners");
 const iso = (ms: number) => new Date(ms).toISOString();
-const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
+const hashOf = (token: string) => digest(token);
 
 /** Counters and rewards of an active program of a business. */
 const programsOf =

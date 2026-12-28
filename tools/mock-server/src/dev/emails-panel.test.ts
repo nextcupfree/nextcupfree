@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { type Running, start } from "../app.ts";
+import { type Running, start } from "../server.ts";
 import { loadConfig } from "../platform/config.ts";
 import { emailLink } from "./emails-panel.ts";
 

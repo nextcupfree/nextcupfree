@@ -238,6 +238,7 @@ export function runReminders(app: App): void {
 export function startReminders(app: App): () => void {
   log.info("reminders started", { intervalMs: tickMs });
   const timer = setInterval(() => runReminders(app), tickMs);
-  timer.unref();
+  // A browser timer is a number without `unref`.
+  timer.unref?.();
   return () => clearInterval(timer);
 }

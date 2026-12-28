@@ -4,9 +4,8 @@ import {
   generateRegistrationOptions,
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
-  type AuthenticationResponseJSON,
-  type RegistrationResponseJSON,
-} from "@simplewebauthn/server";
+} from "#webauthn";
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import type { App } from "../app.ts";
 import { invalid, unauthenticated } from "../platform/errors.ts";
 import { newId } from "../platform/ids.ts";

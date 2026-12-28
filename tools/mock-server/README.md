@@ -52,6 +52,16 @@ Every business starts on the free plan. `POST /api/v1/_test/businesses` takes `p
 
 `POST /export` (plan feature `export`) writes the rows of a dataset as JSON or CSV with the rules of docs/protocol.md («Выгрузка»): default columns, order by `createdAt` and `id`, BOM, `,` or `;`, local time in `timeZone`, quoting and the `'` prefix against spreadsheet formulas. The datasets `operations`, `scans` and `redemptions` have `locationId`, the current Location of the row's Register.
 
+## In the browser
+
+`@nextcupfree/mock-server/browser` runs the same services in a page, for the live demo (`apps/demo`). `createBrowserMock({ origin })` returns:
+
+- `createFetch()`: a `fetch` for one visitor role with its own cookies, event streams included;
+- `onNotification(cb)` and `onRequest(cb)`: every recorded notification and the id of every operation that succeeded;
+- `close()`: stops the timers and streams.
+
+Code that needs Node (`node:*`, `Buffer`, reading `openapi.yaml`, `ajv`, passkey checks) sits behind the `#…` entries of `imports` in `package.json`; each has a `*.browser.ts` twin. The browser build does not check requests against JSON Schema, because `ajv` generates code and the page's CSP forbids that. `*.browser.test.ts` files run with the browser twins. After changing `openapi.yaml`, run `generate`: it also writes the route table the browser uses.
+
 ## Not implemented
 
 Nothing: the mock answers every operation of the protocol. `notImplementedOperations` in `src/platform/router.ts` stays for future protocol operations, which answer HTTP 501 `NOT_IMPLEMENTED` with `details.operation` until the mock covers them.

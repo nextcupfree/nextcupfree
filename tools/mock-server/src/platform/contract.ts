@@ -1,10 +1,7 @@
 // Loads the protocol contract (openapi.yaml) and builds routes and validators from it.
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
-import { Ajv2020 } from "ajv/dist/2020.js";
-import addFormatsModule from "ajv-formats";
-import { parse } from "yaml";
+import type { ErrorObject } from "ajv";
+import { schemaChecks, type SchemaChecks } from "#schemas";
+import { loadSpec } from "#spec";
 import type { operations } from "../generated/schema.ts";
 import { Failure, invalid } from "./errors.ts";
 import { logger } from "./log.ts";
@@ -13,8 +10,10 @@ const log = logger("contract");
 
 export type OperationId = keyof operations;
 
-type SchemaObject = Record<string, unknown>;
-type ParamSpec = { name: string; in: "path" | "query" | "header" | "cookie"; required?: boolean; schema?: SchemaObject; $ref?: string };
+/** A schema check in ajv's shape: `errors` describe the last failure. */
+export type Validate = ((value: unknown) => unknown) & { errors?: ErrorObject[] | null };
+export type SchemaObject = Record<string, unknown>;
+export type ParamSpec = { name: string; in: "path" | "query" | "header" | "cookie"; required?: boolean; schema?: SchemaObject; $ref?: string };
 type OperationSpec = {
   operationId: OperationId;
   parameters?: ParamSpec[];
@@ -22,7 +21,7 @@ type OperationSpec = {
   "x-test-only"?: boolean;
   "x-read-only"?: boolean;
 };
-type Spec = {
+export type Spec = {
   info: { version: string };
   paths: Record<string, Record<string, OperationSpec>>;
   components: { parameters: Record<string, ParamSpec>; schemas: Record<string, SchemaObject> };
@@ -37,16 +36,13 @@ export type Route = {
   testOnly: boolean;
   /** Mutation that needs no Idempotency-Key handling (WebAuthn option endpoints). */
   readOnly: boolean;
-  validateBody: ValidateFunction | undefined;
+  validateBody: Validate | undefined;
   /** Whether the request body must be present (`requestBody.required`). */
   bodyRequired: boolean;
   /** Non-JSON media types of the body (image uploads): read as raw bytes, checked by the handler. */
   rawTypes: string[];
-  params: Array<{ name: string; in: string; required: boolean; validate: ValidateFunction }>;
+  params: Array<{ name: string; in: string; required: boolean; validate: Validate }>;
 };
-
-// ajv-formats is CommonJS; its default export shape differs between loaders.
-const addFormats = ((addFormatsModule as unknown as { default?: unknown }).default ?? addFormatsModule) as (ajv: Ajv) => Ajv;
 
 /** Converts an ajv error into a dotted field path. */
 export function fieldOf(err: ErrorObject | undefined, prefix = ""): string {
@@ -63,15 +59,12 @@ export function fieldOf(err: ErrorObject | undefined, prefix = ""): string {
 export class Contract {
   readonly version: string;
   readonly routes: Route[];
-  private readonly ajv: Ajv;
-  private readonly schemaCache = new Map<string, ValidateFunction>();
+  private readonly checks: SchemaChecks;
+  private readonly schemaCache = new Map<string, Validate>();
 
   constructor(spec: Spec) {
     this.version = spec.info.version;
-    this.ajv = addFormats(new Ajv({ strict: false, validateSchema: false, allErrors: false }));
-    this.ajv.addSchema(spec as unknown as SchemaObject, "openapi");
-    const coercing = addFormats(new Ajv({ strict: false, validateSchema: false, coerceTypes: true }));
-    coercing.addSchema(spec as unknown as SchemaObject, "openapi");
+    this.checks = schemaChecks(spec);
 
     const resolveParam = (p: ParamSpec): ParamSpec => {
       if (!p.$ref) return p;
@@ -80,9 +73,6 @@ export class Contract {
       if (!found) throw new Error(`unknown parameter ${p.$ref}`);
       return found;
     };
-    const rewrite = (schema: SchemaObject | undefined): SchemaObject =>
-      JSON.parse(JSON.stringify(schema ?? {}).replaceAll('"#/components/', '"openapi#/components/')) as SchemaObject;
-
     this.routes = [];
     for (const [path, item] of Object.entries(spec.paths)) {
       for (const [method, op] of Object.entries(item)) {
@@ -103,14 +93,14 @@ export class Contract {
           operationId: op.operationId,
           testOnly: op["x-test-only"] === true,
           readOnly: op["x-read-only"] === true,
-          validateBody: bodySchema ? this.ajv.compile(rewrite(bodySchema)) : undefined,
+          validateBody: bodySchema ? this.checks.body(bodySchema) : undefined,
           bodyRequired: op.requestBody?.required === true,
           rawTypes,
           params: params.map((p) => ({
             name: p.name,
             in: p.in,
             required: p.required === true,
-            validate: coercing.compile({ type: "object", properties: { v: rewrite(p.schema) } }),
+            validate: this.checks.param(p.schema ?? {}),
           })),
         });
       }
@@ -119,9 +109,7 @@ export class Contract {
   }
 
   static load(): Contract {
-    const require = createRequire(import.meta.url);
-    const file = require.resolve("@nextcupfree/protocol/openapi.yaml");
-    return new Contract(parse(readFileSync(file, "utf8")) as Spec);
+    return new Contract(loadSpec());
   }
 
   match(method: string, path: string): { route: Route; params: Record<string, string> } | undefined {
@@ -142,7 +130,7 @@ export class Contract {
   validate(name: string, value: unknown, prefix = ""): void {
     let fn = this.schemaCache.get(name);
     if (!fn) {
-      fn = this.ajv.compile({ $ref: `openapi#/components/schemas/${name}` });
+      fn = this.checks.component(name);
       this.schemaCache.set(name, fn);
     }
     if (!fn(value)) throw invalidFrom(fn.errors?.[0], prefix);
@@ -152,9 +140,4 @@ export class Contract {
 export function invalidFrom(err: ErrorObject | undefined, prefix = ""): Failure {
   const field = fieldOf(err, prefix);
   return invalid(field, `${field}: ${err?.message ?? "invalid"}`);
-}
-
-/** Draft 2020-12 validator for attrs schemas registered by businesses. */
-export function createAttrsAjv(): Ajv2020 {
-  return addFormats(new Ajv2020({ strict: false, allErrors: false }) as unknown as Ajv) as unknown as Ajv2020;
 }

@@ -36,6 +36,7 @@ export function sweepExpiries(app: App): number {
 export function startExpirySweeper(app: App): () => void {
   log.info("expiry sweeper started", { intervalMs: sweepMs });
   const timer = setInterval(() => sweepExpiries(app), sweepMs);
-  timer.unref();
+  // A browser timer is a number without `unref`.
+  timer.unref?.();
   return () => clearInterval(timer);
 }

@@ -1,25 +1,25 @@
 // Writing attrs: merge patch within one scope, registered entity schema, attrs.maxBytes.
-import type { ValidateFunction } from "ajv";
+import { attrsCompiler } from "#schemas";
 import type { App } from "../app.ts";
 import { assertCanWrite, assertScopeData, checkScopeSize, isScope, mergePatch, type Viewer } from "../models/attrs.ts";
 import { effectivePlan, quotaOf } from "../models/plan.ts";
-import { createAttrsAjv, fieldOf } from "../platform/contract.ts";
+import { fieldOf, type Validate } from "../platform/contract.ts";
 import { invalid } from "../platform/errors.ts";
 import { logger } from "../platform/log.ts";
 import type { Attrs, Scope, ScopeData } from "../store/store.ts";
 
 const log = logger("attrs");
-const ajv = createAttrsAjv();
-const compiled = new WeakMap<object, ValidateFunction>();
+const compile = attrsCompiler();
+const compiled = new WeakMap<object, Validate>();
 
 export const schemaKey = (businessId: string, kind: string) => `${businessId}:${kind}`;
 
 /** Compiles a registered scope schema; throws VALIDATION_FAILED for an invalid schema. */
-export function compileScopeSchema(schema: Record<string, unknown>, field: string): ValidateFunction {
+export function compileScopeSchema(schema: Record<string, unknown>, field: string): Validate {
   let fn = compiled.get(schema);
   if (fn) return fn;
   try {
-    fn = ajv.compile(schema);
+    fn = compile(schema);
   } catch (err) {
     throw invalid(field, `invalid JSON Schema: ${err instanceof Error ? err.message : String(err)}`);
   }

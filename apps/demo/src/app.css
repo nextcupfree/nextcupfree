@@ -1,0 +1,29 @@
+body {
+  margin: 0;
+}
+
+.ncf-page {
+  max-width: 1280px;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: var(--ncf-space-4);
+}
+
+.ncf-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ncf-page__muted {
+  color: var(--ncf-color-text-muted);
+}
+
+.ncf-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

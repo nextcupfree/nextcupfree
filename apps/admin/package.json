@@ -4,6 +4,9 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
+  "exports": {
+    "./embed": "./src/embed.tsx"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

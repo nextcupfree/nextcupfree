@@ -1,5 +1,5 @@
 // Entry point: `node src/main.ts`. Prints `mock-server listening on <url>` once ready.
-import { start } from "./app.ts";
+import { start } from "./server.ts";
 import { loadConfig } from "./platform/config.ts";
 import { logger } from "./platform/log.ts";
 

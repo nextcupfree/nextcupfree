@@ -8,7 +8,7 @@ let threshold: number | undefined;
 
 function enabled(level: LogLevel): boolean {
   if (threshold === undefined) {
-    const env = (process.env["LOG_LEVEL"] ?? "info").toLowerCase();
+    const env = (globalThis.process?.env["LOG_LEVEL"] ?? "info").toLowerCase();
     threshold = env in levels ? levels[env as LogLevel] : levels.info;
   }
   return levels[level] >= threshold;

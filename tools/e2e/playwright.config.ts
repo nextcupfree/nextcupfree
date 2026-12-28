@@ -1,9 +1,9 @@
-// E2E of production builds of both apps served by `vite preview`, against the mock server or,
+// E2E of production builds of both apps and the demo served by `vite preview`, against the mock server or,
 // with E2E_SERVER_URL, against a testmode build of another server (started separately).
 // Set E2E_SKIP_BUILD=1 to reuse existing `dist/` folders on local reruns.
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
-import { adminUrl, guestUrl, mockOnlyTag, mockPort, mockUrl, onMock, serverUrl } from "./src/urls.ts";
+import { adminUrl, demoUrl, guestUrl, mockOnlyTag, mockPort, mockUrl, onMock, serverUrl } from "./src/urls.ts";
 
 const ci = !!process.env["CI"];
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -64,6 +64,15 @@ export default defineConfig({
       cwd: root,
       url: adminUrl,
       env: { MOCK_URL: serverUrl, GUEST_APP_URL: guestUrl },
+      reuseExistingServer: false,
+      timeout: 180_000,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+    {
+      command: preview("@nextcupfree/demo", 4175),
+      cwd: root,
+      url: demoUrl,
       reuseExistingServer: false,
       timeout: 180_000,
       stdout: "ignore",

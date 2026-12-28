@@ -109,7 +109,8 @@ export function dispatchLowRatings(app: App): void {
 export function startLowRatingEmails(app: App): () => void {
   log.info("low rating emails started", { intervalMs: alertTickMs });
   const timer = setInterval(() => dispatchLowRatings(app), alertTickMs);
-  timer.unref();
+  // A browser timer is a number without `unref`.
+  timer.unref?.();
   return () => clearInterval(timer);
 }
 
