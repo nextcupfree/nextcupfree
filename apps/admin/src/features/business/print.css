@@ -148,8 +148,9 @@
   font-size: calc(2.8 * var(--mm));
 }
 
+/* The width includes the white border of the code: the dark part is about 35 mm. */
 .ncf-print-page--stickers .ncf-qr-code {
-  width: calc(38 * var(--mm));
+  width: calc(40 * var(--mm));
 }
 
 /* 2 x 2 cards of A6. */

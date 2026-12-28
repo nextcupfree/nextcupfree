@@ -31,6 +31,14 @@ async function clipped(page: Page): Promise<string[]> {
   });
 }
 
+/** Width on paper, in millimetres, of the dark part of the first QR code (without its white border). */
+async function printedQrWidth(page: Page): Promise<number> {
+  await page.emulateMedia({ media: "print" });
+  const box = await page.locator("svg.ncf-qr-code path").first().boundingBox();
+  await page.emulateMedia({ media: null });
+  return ((box?.width ?? 0) * 25.4) / 96;
+}
+
 /** Decodes the first QR code as it is drawn on the screen. */
 async function decodeQr(page: Page): Promise<string | undefined> {
   const png = (await page.getByRole("img", { name: /^QR code of the register/ }).screenshot()).toString("base64");
@@ -65,6 +73,8 @@ test("every item of the print kit is one A4 page in every language", async ({ mo
       expect(pages, `${id} in ${locale}`).toHaveLength(1);
       expect(Math.round(pages[0]?.width ?? 0), `${id} in ${locale}`).toBeGreaterThanOrEqual(594);
       expect(Math.round(pages[0]?.width ?? 0), `${id} in ${locale}`).toBeLessThanOrEqual(596);
+      expect(Math.round(pages[0]?.height ?? 0), `${id} in ${locale}`).toBeGreaterThanOrEqual(841);
+      expect(Math.round(pages[0]?.height ?? 0), `${id} in ${locale}`).toBeLessThanOrEqual(843);
       if (id !== "sheet") expect(await clipped(staff), `${id} in ${locale}`).toEqual([]);
     }
   }
@@ -73,6 +83,7 @@ test("every item of the print kit is one A4 page in every language", async ({ mo
   for (const id of ["sheet", "tent", "stickers", "insert"]) {
     await item.selectOption(id);
     expect(await decodeQr(staff), id).toBe(`${guestUrl}/q/${registerCode}`);
+    expect(await printedQrWidth(staff), id).toBeGreaterThanOrEqual(35);
   }
 });
 
