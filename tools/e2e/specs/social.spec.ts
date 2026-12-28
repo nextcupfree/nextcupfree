@@ -54,7 +54,7 @@ test("a Business signs up through Yandex ID with the provider's email", { tag: "
   await staff.getByLabel("Business name").fill("Yandex Coffee");
   await staff.getByRole("group", { name: "Sign up with" }).getByRole("button", { name: "Yandex ID" }).click();
   await signInAtProvider(staff, "ya-new-owner", testEmail("ya-owner"));
-  await staff.waitForURL("**/setup");
+  await staff.waitForURL("**/quick-start");
 });
 
 test("a Business signs up through Telegram and confirms the typed email", { tag: "@mock-only" }, async ({ mock, staff }) => {
@@ -67,7 +67,7 @@ test("a Business signs up through Telegram and confirms the typed email", { tag:
   await expect(staff.getByText(/we sent a sign-up link/)).toBeVisible();
 
   await staff.goto(`/sign-in?token=${await mock.emailToken(email, "sign-up")}`);
-  await staff.waitForURL("**/setup");
+  await staff.waitForURL("**/quick-start");
   await staff.goto("/account");
   await expect(staff.getByText("Account linked: Telegram")).toBeVisible();
 });
@@ -77,7 +77,7 @@ test("a Business signs up through Apple, back through the server's form return",
   await staff.getByLabel("Business name").fill("Apple Coffee");
   await staff.getByRole("group", { name: "Sign up with" }).getByRole("button", { name: "Apple" }).click();
   await signInAtProvider(staff, "apple-new-owner", testEmail("apple-owner"));
-  await staff.waitForURL("**/setup");
+  await staff.waitForURL("**/quick-start");
   await staff.goto("/account");
   await expect(staff.getByText("Account linked: Apple")).toBeVisible();
 });

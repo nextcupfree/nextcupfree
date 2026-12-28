@@ -15,6 +15,8 @@ test("an Owner sets up a Business and a guest collects and redeems a Reward", as
   await staff.getByRole("button", { name: "Sign up" }).click();
   await expectCheckEmail(staff);
   await staff.goto(`/sign-in?token=${await mock.emailToken(email, "sign-up")}`);
+  await staff.waitForURL("**/quick-start");
+  await staff.getByRole("link", { name: "Set up by hand" }).click();
   await staff.waitForURL("**/setup");
 
   // Location, Register and its printable QR code.

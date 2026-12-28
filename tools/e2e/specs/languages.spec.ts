@@ -34,7 +34,7 @@ test("the Owner switches to Kazakh; a new device opens the admin in Kazakh and t
   await staff.getByRole("button", { name: "Sign up" }).click();
   await expectCheckEmail(staff);
   await staff.goto(`/sign-in?token=${await mock.emailToken(email, "sign-up")}`);
-  await staff.waitForURL("**/setup");
+  await staff.waitForURL("**/quick-start");
 
   // The language on /account is saved as the Staff member's own locale.
   await staff.goto("/account");
