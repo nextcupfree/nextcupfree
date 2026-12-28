@@ -12,6 +12,7 @@ import {
   query,
   refusal,
   scanIn,
+  serverNow,
   skipIfNotImplemented,
   waitForNotifications,
   world,
@@ -102,6 +103,49 @@ describe("reports", () => {
         ["adjustment", -1, 1, 1],
         ["welcome", 2, 2, 2],
       ]);
+    }));
+
+  it("returns single Operations and Scans with their exact time by id", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const customerId = await scanIn(w.a, w.guest);
+      const accruals: { id: string; at: number }[] = [];
+      for (const amount of [1, 2]) {
+        await advance(afterDedupe);
+        const { operation } = await accrue(customerId, amount);
+        accruals.push({ id: operation.id, at: instant(operation.createdAt) });
+      }
+      const [first, second] = accruals;
+      const rows = await query(w.ownerA, {
+        dataset: "operations",
+        dimensions: ["id", "staffId", "customerId"],
+        measures: ["min:createdAt"],
+        filters: [{ field: "kind", op: "eq", value: "accrual" }],
+        order: [{ field: "min:createdAt" }],
+      });
+      expect(rows.rows.map((r) => [r[0], r[2], instant(r[3])])).toEqual([
+        [first?.id, customerId, first?.at],
+        [second?.id, customerId, second?.at],
+      ]);
+
+      const named = { dataset: "operations", dimensions: ["id", "registerId"], measures: ["sum:amount", "sum:receiptAmount"] } as const;
+      const byId = await query(w.ownerA, { ...named, dimensions: [...named.dimensions], measures: [...named.measures], filters: [{ field: "id", op: "in", value: [second?.id] }] });
+      expect(byId.rows).toEqual([[second?.id, loc(w.a, 0).registerId, 2, null]]);
+
+      const staffId = rows.rows[0]?.[1];
+      const others = await query(w.ownerA, { dataset: "operations", filters: [{ field: "kind", op: "eq", value: "accrual" }, { field: "staffId", op: "neq", value: staffId }] });
+      expect(others.rows).toEqual([[0]]);
+    }));
+
+  it("has a Scan for a guest found by Guest code", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      const customerId = await scanIn(w.a, w.guest);
+      await advance(3600);
+      const { code } = await w.guest.client.guest.code();
+      await w.cashierA.client.registers.lookup(loc(w.a, 0).registerId, { guestCode: code });
+      const lookedUpAt = await serverNow();
+      const { rows } = await query(w.ownerA, { dataset: "scans", dimensions: ["id", "customerId"], measures: ["min:createdAt"], order: [{ field: "min:createdAt", dir: "desc" }] });
+      expect(rows.map((r) => r[1])).toEqual([customerId, customerId]);
+      expect(Math.abs(instant(rows[0]?.[2]) - lookedUpAt.getTime())).toBeLessThan(5000);
     }));
 
   it("returns one row without dimensions, also on no data", (ctx) =>
