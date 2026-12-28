@@ -1,5 +1,6 @@
 import { detectLocale, I18nProvider, LanguageSwitcher, type Locale, Stack, ThemeScope, useT } from "@nextcupfree/ui";
 import { useEffect, useState } from "react";
+import { Calculator } from "./calculator/Calculator.tsx";
 import { DemoSection } from "./demo/DemoSection.tsx";
 import { demoMessages } from "./demo/messages.ts";
 import "./app.css";
@@ -20,6 +21,7 @@ function Page() {
             <p className="ncf-page__muted">{t("page.private")}</p>
           </div>
           <DemoSection />
+          <Calculator />
         </Stack>
       </main>
     </div>
