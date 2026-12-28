@@ -12,7 +12,7 @@ pnpm e2e specs/demo.spec.ts              # the whole path on the production buil
 |---|---|
 | `src/demo/session.ts` | one run: the made-up coffee shop, a `fetch` for the phone and one for the register, what completes a step; loaded on "Start" |
 | `src/demo/DemoSection.tsx` | steps, the two frames, the notification over the phone |
-| `src/frames/` | the pages inside the frames; `device.ts` makes the phone an Android with notifications in any browser |
+| `src/frames/` | the pages inside the frames; `device.ts` makes the phone an Android with notifications in any browser and keeps `localStorage` in memory |
 | `src/calculator/payback.ts` | the formula, a pure function; money in kopecks |
 
 The host must send `frame-ancestors 'self'` for this site: the page frames its own `phone.html` and `register.html`.

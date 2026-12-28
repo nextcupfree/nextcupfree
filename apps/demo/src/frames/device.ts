@@ -15,13 +15,35 @@ function set(target: object, name: string, value: unknown): void {
 }
 
 /** No camera and no passkeys: both would open a real system dialog. */
-export function hideSystemDialogs(win: Window & typeof globalThis = window): void {
+function hideSystemDialogs(win: Window & typeof globalThis): void {
   set(win.navigator, "mediaDevices", undefined);
   Reflect.deleteProperty(win, "PublicKeyCredential");
 }
 
+/** The apps remember things in `localStorage`; here it lasts as long as the frame. */
+function keepStorageInMemory(win: Window & typeof globalThis): void {
+  const items = new Map<string, string>();
+  const storage: Storage = {
+    get length() {
+      return items.size;
+    },
+    key: (index) => [...items.keys()][index] ?? null,
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => void items.set(key, String(value)),
+    removeItem: (key) => void items.delete(key),
+    clear: () => items.clear(),
+  };
+  set(win, "localStorage", storage);
+}
+
+export function playRegister(win: Window & typeof globalThis = window): void {
+  hideSystemDialogs(win);
+  keepStorageInMemory(win);
+}
+
 export function playAndroidPhone(win: Window & typeof globalThis = window): void {
   hideSystemDialogs(win);
+  keepStorageInMemory(win);
   set(win.navigator, "userAgent", androidChrome);
   Reflect.deleteProperty(win, "TelegramWebviewProxy");
 

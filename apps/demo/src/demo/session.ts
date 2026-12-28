@@ -20,6 +20,8 @@ export type DemoSession = {
 
 export type DemoListeners = {
   onStep: (step: StepId) => void;
+  /** A step to do again: the Redemption ended without the guest's confirmation. */
+  onStepUndone: (step: StepId) => void;
   /** The notification on the phone; `null` when it no longer applies. */
   onNotification: (payload: NotificationPayload | null) => void;
 };
@@ -34,7 +36,7 @@ function program(rewardTitle: string): ProgramConfig {
   };
 }
 
-export async function startSession(locale: Locale, { onStep, onNotification }: DemoListeners, origin = window.location.origin): Promise<DemoSession> {
+export async function startSession(locale: Locale, { onStep, onStepUndone, onNotification }: DemoListeners, origin = window.location.origin): Promise<DemoSession> {
   const t = (key: keyof typeof demoMessages.ru) => translate(demoMessages, locale, key);
   const mock = createBrowserMock({ origin });
   const connect = (fetch: typeof globalThis.fetch) => createClient({ baseUrl: `${origin}/api/v1`, fetch, locale });
@@ -62,20 +64,45 @@ export async function startSession(locale: Locale, { onStep, onNotification }: D
     const { cards } = await guest.guest.cards();
     return cards.some((card) => (card.customer.balances[programId]?.["stamps"] ?? 0) >= rewardCost);
   };
-  mock.onNotification(onNotification);
+  // The Redemption that waits for the guest; a new request replaces the earlier one.
+  let pending: string | undefined;
+  let finished = false;
+  mock.onNotification((payload) => {
+    pending = payload.redemptionId;
+    onNotification(payload);
+  });
   mock.onRequest((operationId) => {
     if (operationId === "guestScan") onStep("scan");
     if (operationId === "createPushSubscription") onStep("push");
     if (operationId === "redemptionRequest") onStep("redeem");
     if (operationId === "accrualCreate") void cardIsFull().then((full) => full && onStep("stamps"));
-    if (operationId === "confirmRedemption") onStep("confirm");
-    if (operationId === "confirmRedemption" || operationId === "redemptionCancel") onNotification(null);
+    if (operationId === "confirmRedemption") {
+      finished = true;
+      onStep("confirm");
+      onNotification(null);
+    }
+  });
+  const closing = new AbortController();
+  const watchRedemptions = async () => {
+    for await (const event of cashier.registers.events(place.registerId, { signal: closing.signal })) {
+      // Also sent for a cancelled one.
+      if (event.type !== "redemption.expired" || event.data.redemption.id !== pending) continue;
+      pending = undefined;
+      onNotification(null);
+      if (!finished) onStepUndone("redeem");
+    }
+  };
+  watchRedemptions().catch((error: unknown) => {
+    if (import.meta.env.DEV && !closing.signal.aborted) console.warn("[demo] register events stopped", error);
   });
   return {
     phoneFetch,
     registerFetch,
     scanPath: `/q/${place.registerCode}`,
     registerPath: `/registers/${place.registerId}`,
-    close: mock.close,
+    close: () => {
+      closing.abort();
+      mock.close();
+    },
   };
 }

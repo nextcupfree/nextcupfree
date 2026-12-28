@@ -1,6 +1,6 @@
 import { mountAdminApp } from "@nextcupfree/admin/embed";
-import { hideSystemDialogs } from "./device.ts";
+import { playRegister } from "./device.ts";
 import { offerApp } from "./frame.ts";
 
-hideSystemDialogs();
+playRegister();
 offerApp(mountAdminApp);

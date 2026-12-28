@@ -94,7 +94,7 @@
   border: 0;
 }
 
-.ncf-demo__poster {
+.ncf-demo__table-tent {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -106,7 +106,7 @@
   font-size: var(--ncf-font-size-l);
 }
 
-.ncf-demo__poster p {
+.ncf-demo__table-tent p {
   margin: 0;
 }
 

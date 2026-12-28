@@ -14,8 +14,8 @@ const texts = {
 type Language = keyof typeof texts;
 const languages = Object.keys(texts) as Language[];
 
-/** Plays all five steps; `show` brings a pane into view on a narrow screen. */
-async function play(page: Page, language: Language, show: (pane: "phone" | "register") => Promise<void>): Promise<void> {
+/** Plays all five steps; `show` brings a pane into view on a narrow screen, `beforeConfirm` ends with a new request. */
+async function play(page: Page, language: Language, show: (pane: "phone" | "register") => Promise<void>, beforeConfirm?: (register: FrameLocator) => Promise<void>): Promise<void> {
   const t = texts[language];
   const phone: FrameLocator = page.frameLocator('iframe[src="/phone.html"]');
   const register: FrameLocator = page.frameLocator('iframe[src="/register.html"]');
@@ -43,6 +43,10 @@ async function play(page: Page, language: Language, show: (pane: "phone" | "regi
   await show("register");
   await register.getByRole("button", { name: t.reward }).click();
   await step(5);
+  if (beforeConfirm) {
+    await beforeConfirm(register);
+    await step(5);
+  }
 
   await show("phone");
   // The tap itself confirms the Redemption.
@@ -102,4 +106,15 @@ test("starts over, also in another language, and loads the mock only on start", 
   await page.getByRole("combobox").first().selectOption("de");
   await expect(page.getByRole("button", { name: "Code scannen" })).toBeVisible();
   await expect(page.locator(".ncf-demo__step").nth(0)).toHaveAttribute("aria-current", "step");
+});
+
+test("a cancelled Redemption leads back to its step, and nothing stays on the device", async ({ page }) => {
+  await open(page);
+  await play(page, "en", async () => {}, async (register) => {
+    await register.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.locator(".ncf-demo__notification")).toHaveCount(0);
+    await expect(page.locator(".ncf-demo__step").nth(3)).toHaveAttribute("aria-current", "step");
+    await register.getByRole("button", { name: texts.en.reward }).click();
+  });
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
 });

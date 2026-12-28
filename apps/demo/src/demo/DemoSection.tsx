@@ -44,6 +44,7 @@ export function DemoSection() {
       const { startSession } = await import("./session.ts");
       const session = await startSession(locale, {
         onStep: (step) => latest.current === id && setDone((steps) => new Set(steps).add(step)),
+        onStepUndone: (step) => latest.current === id && setDone((steps) => new Set([...steps].filter((other) => other !== step))),
         onNotification: (payload) => latest.current === id && setNotification(payload),
       });
       if (latest.current !== id) {
@@ -116,11 +117,11 @@ export function DemoSection() {
             {scanned ? (
               <AppFrame title={t("pane.phone")} src="/phone.html" fetch={session.phoneFetch} locale={locale} path={session.scanPath} onReady={(app) => void (phone.current = app)} />
             ) : (
-              <div className="ncf-demo__poster">
+              <div className="ncf-demo__table-tent">
                 <span className="ncf-demo__cup" aria-hidden="true">
                   ☕
                 </span>
-                <p>{t("poster")}</p>
+                <p>{t("tableTent")}</p>
                 <Button onClick={() => setScanned(true)}>{t("scan")}</Button>
               </div>
             )}
