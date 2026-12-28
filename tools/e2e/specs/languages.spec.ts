@@ -41,7 +41,7 @@ test("the Owner switches to Kazakh; a new device opens the admin in Kazakh and t
   const saved = staff.waitForResponse((response) => response.request().method() === "PATCH" && /\/entities\/staff\//.test(response.url()));
   await staff.getByRole("main").getByRole("combobox", { name: "Language" }).selectOption("kk");
   expect((await saved).status()).toBe(200);
-  await expect(staff.getByRole("link", { name: "Баптау" })).toBeVisible();
+  await expect(staff.getByRole("link", { name: "Баптау", exact: true })).toBeVisible();
 
   // A new device with an English browser and no saved choice: the sign-in email and the admin are in Kazakh.
   const device = await browser.newContext({ locale: "en-US", baseURL: adminUrl });
@@ -51,7 +51,7 @@ test("the Owner switches to Kazakh; a new device opens the admin in Kazakh and t
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expectCheckEmail(page);
   await page.goto(`/sign-in?token=${await mock.emailToken(email, "sign-in")}`);
-  await expect(page.getByRole("link", { name: "Баптау" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Баптау", exact: true })).toBeVisible();
   // The email's language is visible only on the mock's email page (`/_test/emails` has no subject);
   // other servers check their email texts in their own tests.
   if (onMock) {
