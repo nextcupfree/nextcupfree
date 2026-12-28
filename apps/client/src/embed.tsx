@@ -1,5 +1,5 @@
 // The guest app inside another page (`apps/demo`): the same screens and routes, but the page gives
-// the server connection, and there is no address bar, service worker or install prompt.
+// the server connection, and there is no address bar, service worker, install prompt or saved cards.
 import type { Locale } from "@nextcupfree/ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -22,7 +22,7 @@ export function mountGuestApp(root: Element, { fetch, locale, path }: EmbedOptio
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   createRoot(root).render(
     <StrictMode>
-      <AppProviders client={createAppClient({ fetch })} locale={locale}>
+      <AppProviders client={createAppClient({ fetch })} locale={locale} offline={false}>
         <RouterProvider router={router} />
       </AppProviders>
     </StrictMode>,

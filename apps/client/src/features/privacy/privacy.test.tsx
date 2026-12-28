@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { card, cardsState, customer, errorBody, fakeServer, renderApp } from "../../test-utils.tsx";
+import { savedCardsKey } from "../../shared/saved-cards.ts";
 import { clearAppStorage } from "./delete-data.ts";
 import { operator, operatorPlaceholder, operatorPlaceholders } from "./operator.ts";
 import { PolicyPage } from "./PolicyPage.tsx";
@@ -26,6 +27,7 @@ describe("Delete my data", () => {
     localStorage.setItem("ncf.locale", "en");
     localStorage.setItem("ncf.hint.installed", "1");
     localStorage.setItem("other.app", "x");
+    localStorage.setItem(savedCardsKey, "saved");
     let deleted = false;
     const server = fakeServer({
       "GET /guest/cards": () => (deleted ? { status: 401, body: errorBody("UNAUTHENTICATED") } : { body: { cards: [card()] } }),
@@ -45,10 +47,12 @@ describe("Delete my data", () => {
     expect(localStorage.getItem("ncf.locale")).toBe("en");
     expect(localStorage.getItem("ncf.hint.installed")).toBeNull();
     expect(localStorage.getItem("other.app")).toBe("x");
+    expect(localStorage.getItem(savedCardsKey)).toBeNull();
     expect(router.state.location.pathname).toBe("/");
     // The home page reloads cards after the erase: none may come back.
     await waitFor(() => expect(server.find("GET /guest/cards").length).toBeGreaterThan(1));
     expect(screen.queryByText("Кофейня A")).toBeNull();
+    expect(localStorage.getItem(savedCardsKey)).toBeNull();
   });
 
   it("can be cancelled", async () => {
@@ -154,6 +158,17 @@ describe("PolicyPage", () => {
     expect(await screen.findByText(stored)).toBeTruthy();
     expect(screen.getByText(notAsked)).toBeTruthy();
     expect(screen.getByText(kept)).toBeTruthy();
+  });
+
+  it.each([
+    ["ru", /^Копию ваших карт на вашем устройстве.+уровень.+суммой покупок.+Имени, дня рождения и истории покупок в ней нет/],
+    ["en", /^A copy of your cards on your device.+level.+total of purchases.+no name, birthday or purchase history/],
+    ["kk", /құрылғыңыздағы карталарыңыздың көшірмесі.+деңгей.+сомасы.+туған күніңіз және сатып алу тарихы жоқ/],
+    ["uz", /qurilmangizdagi kartalaringiz nusxasi.+daraja.+summasi.+xaridlar tarixi yoʻq/],
+    ["de", /^Eine Kopie Ihrer Karten auf Ihrem Gerät.+Stufe.+Summe der Einkäufe.+sind nicht enthalten/],
+  ] as const)("the %s policy explains the copy kept on the device", async (locale, line) => {
+    renderApp({ route: "/p", locale, routes: [{ path: "/p", element: <PolicyPage details={filled} /> }] });
+    expect(await screen.findByText(line)).toBeTruthy();
   });
 
   it.each([

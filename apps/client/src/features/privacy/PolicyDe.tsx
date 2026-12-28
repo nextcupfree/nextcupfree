@@ -14,6 +14,7 @@ export function PolicyDe({ operator }: { operator: OperatorDetails }) {
       <ul>
         <li>Eine zufällige Gerätekennung in einem Cookie, um Ihre Karten wiederzuerkennen. Das Cookie ist bis zu 400 Tage gültig.</li>
         <li>Ihre Karten bei Betrieben: Gastnummer, Stempel und den Verlauf ihrer Gutschrift und Einlösung.</li>
+        <li>Eine Kopie Ihrer Karten auf Ihrem Gerät, um das Guthaben ohne Verbindung zu zeigen: Betrieb, Gastnummer, Guthaben, Programmregeln und, falls das Programm Stufen hat, Ihre Stufe mit der Anzahl oder Summe der Einkäufe, nach der sie berechnet wird. Name, Geburtstag und Einkaufsverlauf sind nicht enthalten. Die Kopie wird zusammen mit Ihren Daten gelöscht; auf einem weiteren Gerät, sobald die App dort wieder online ist.</li>
         <li>Ihr Benachrichtigungsabo, falls Sie Benachrichtigungen aktiviert haben: die Adresse, die Ihr Browser für die Zustellung der Benachrichtigungen vergeben hat.</li>
         <li>Einwilligungen in den Erhalt von Angeboten und Neuigkeiten: den Betrieb, die Version des Einwilligungstextes und den Zeitpunkt, zu dem Sie sie erteilt oder widerrufen haben.</li>
         <li>Wiederherstellungsmethoden, falls Sie welche hinzugefügt haben: den öffentlichen Schlüssel des Passkeys und die E-Mail-Adresse.</li>

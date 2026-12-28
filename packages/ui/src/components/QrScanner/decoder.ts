@@ -11,7 +11,14 @@ let fallbackWarned = false;
 let jsQrModule: Promise<typeof import("jsqr").default> | undefined;
 
 function loadJsQr(): Promise<typeof import("jsqr").default> {
-  jsQrModule ??= import("jsqr").then((m) => m.default);
+  jsQrModule ??= import("jsqr").then(
+    (m) => m.default,
+    (error: unknown) => {
+      // No connection: the next frame tries again instead of a scanner that is dead until a reload.
+      jsQrModule = undefined;
+      throw error;
+    },
+  );
   return jsQrModule;
 }
 

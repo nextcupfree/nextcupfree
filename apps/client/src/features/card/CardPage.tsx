@@ -1,10 +1,9 @@
-import { resolveMechanic } from "@nextcupfree/mechanics";
-import { Card, GuestMarker, Notice, Spinner, Stack, ThemeScope, useT } from "@nextcupfree/ui";
-import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
+import { GuestMarker, Notice, Spinner, Stack, ThemeScope, useT } from "@nextcupfree/ui";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { hasCamera } from "../../shared/camera.ts";
-import { useCard, useCards, useCardsActions } from "../../shared/cards-store.tsx";
+import { useCard, useCards, useCardsActions, useSavedCard } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { InstalledAppHint, InstallPanel } from "../install/index.ts";
 import { PushPanel } from "../push/index.ts";
@@ -13,8 +12,9 @@ import { LinkAccount, SocialNotice } from "../social/index.ts";
 import { GuestCodeButton } from "../../shared/GuestCode.tsx";
 import { sharedMessages } from "../../shared/messages.ts";
 import { AddToWallet } from "../wallet/index.ts";
-import type { CustomerTier, GuestCard, Program } from "../../shared/types.ts";
-import { brandingOf, customImageSlot, type Branding, type ImageSlot } from "./brand.ts";
+import { OfflineNotice } from "../../shared/OfflineNotice.tsx";
+import type { GuestCard } from "../../shared/types.ts";
+import { brandingOf } from "./brand.ts";
 import { BirthdayBlock } from "./BirthdayBlock.tsx";
 import { GuestDetails } from "./GuestDetails.tsx";
 import { FeedbackPrompt } from "./FeedbackPrompt.tsx";
@@ -23,8 +23,10 @@ import { PartnerOffers } from "./PartnerOffers.tsx";
 import { PendingReferral } from "./PendingReferral.tsx";
 import { localDate, promoOf, reviewLinkOf, reviewSnoozed, snoozeReview } from "./promo.ts";
 import { PromoBanner } from "./PromoBanner.tsx";
+import { ProgramCard } from "./ProgramCard.tsx";
 import { ReviewPrompt } from "./ReviewPrompt.tsx";
 import { cardMessages } from "./messages.ts";
+import { SavedCardView } from "./SavedCardView.tsx";
 import { ServiceMark } from "./ServiceMark.tsx";
 import { PendingSurveyReward, SurveyBlock } from "./SurveyBlock.tsx";
 import { useBrandedHead } from "./useBrandedHead.ts";
@@ -40,6 +42,7 @@ export function CardPage() {
   const { businessId } = useParams();
   const location = useLocation();
   const card = useCard(businessId);
+  const saved = useSavedCard(businessId);
   const { status, error } = useCards();
   const { refresh } = useCardsActions();
 
@@ -48,6 +51,7 @@ export function CardPage() {
   }, [card, status, refresh]);
 
   if (card) return <CardView card={card} justScanned={isJustScanned(location.state)} />;
+  if (saved) return <SavedCardView card={saved} />;
   if (status === "error") return <ErrorNotice error={error} onRetry={() => void refresh()} />;
   if (status !== "ready") return <Spinner label={t("card.loading")} />;
   return (
@@ -65,6 +69,7 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
   const { business, customer, programs } = card;
   const branding = brandingOf(business, sdk.images.url);
   const logo = branding.logoSrc;
+  const updatedAt = useCards().updatedAt[business.id];
   useBrandedHead(business.name, business.branding, logo);
   const promo = promoOf(business, localDate(new Date()));
   const review = useReviewPrompt(card);
@@ -76,6 +81,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
           {logo ? <img className="ncf-card-page__logo" src={logo} alt="" /> : null}
           <h1>{business.name}</h1>
         </header>
+
+        <OfflineNotice updatedAt={updatedAt} />
 
         <SocialNotice />
 
@@ -152,42 +159,6 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
         {business.branding ? null : <ServiceMark />}
       </Stack>
     </ThemeScope>
-  );
-}
-
-/**
- * One program with the business's pack. A custom image that fails to load
- * (React propagates the image's error event) falls back to the built-in one of its slot.
- */
-type ProgramCardProps = {
-  program: Program;
-  balances: Record<string, number>;
-  balanceExpiresAt: Record<string, string> | undefined;
-  tier: CustomerTier | undefined;
-  branding: Branding;
-};
-
-function ProgramCard({ program, balances, balanceExpiresAt, tier, branding }: ProgramCardProps) {
-  const { GuestView } = resolveMechanic(program.mechanic);
-  const [failed, setFailed] = useState<ReadonlySet<ImageSlot>>(() => new Set());
-  const pack = branding.packFor(program, failed);
-  const onError = useCallback(
-    (event: SyntheticEvent) => {
-      const target = event.target;
-      if (!(target instanceof HTMLImageElement)) return;
-      const slot = customImageSlot(pack, target.getAttribute("src") ?? "");
-      if (!slot) return;
-      if (import.meta.env.DEV) console.warn("[card] custom image failed, using built-in", slot);
-      setFailed((prev) => new Set(prev).add(slot));
-    },
-    [pack],
-  );
-  return (
-    <Card padding="l">
-      <div onError={onError}>
-        <GuestView program={program} balances={balances} balanceExpiresAt={balanceExpiresAt} tier={tier} assetPack={pack} />
-      </div>
-    </Card>
   );
 }
 

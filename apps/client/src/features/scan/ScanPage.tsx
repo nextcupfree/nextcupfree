@@ -21,9 +21,9 @@ export function ScanPage() {
   const { dispatch, refresh } = useCardsActions();
   // On a fresh start the scan result is all the store has: the card fields it lacks (consent, the
   // birthday, a pending referral) come with the full cards, loaded once after the scan.
-  const { status } = useCards();
+  const { status, stale } = useCards();
   const cardsLoaded = useRef(false);
-  cardsLoaded.current = status === "ready" || status === "loading";
+  cardsLoaded.current = !stale && (status === "ready" || status === "loading");
   const { registerCode = "" } = useParams();
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);

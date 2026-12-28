@@ -15,10 +15,12 @@ export type AppProvidersProps = {
   /** Tests start with prepared cards. */
   initialCards?: CardsState;
   locale?: Locale;
+  /** Keep the last known cards on this Device (default); the live demo keeps nothing. */
+  offline?: boolean;
 };
 
 /** Theme, language, protocol client, server meta, cards and live events. */
-export function AppProviders({ client, children, initialCards, locale: fixedLocale }: AppProvidersProps) {
+export function AppProviders({ client, children, initialCards, locale: fixedLocale, offline = true }: AppProvidersProps) {
   const [locale, setLocale] = useState<Locale>(() => fixedLocale ?? initialLocale());
   const changeLocale = useCallback((next: Locale) => {
     setLocale(next);
@@ -34,7 +36,7 @@ export function AppProviders({ client, children, initialCards, locale: fixedLoca
       <I18nProvider locale={locale} onLocaleChange={changeLocale}>
         <SdkProvider client={client}>
           <MetaProvider>
-            <CardsProvider {...(initialCards ? { initial: initialCards } : {})}>
+            <CardsProvider offline={offline} {...(initialCards ? { initial: initialCards } : {})}>
               <GuestEvents />
               {children}
             </CardsProvider>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { business, card, cardsState, customer, docsProgram } from "../test-utils.tsx";
-import { cardsReducer, initialCardsState } from "./cards-store.tsx";
+import { cardsReducer, initialCardsState, timedReducer } from "./cards-store.tsx";
 import type { Redemption } from "./types.ts";
 
 describe("cardsReducer", () => {
@@ -37,7 +37,7 @@ describe("cardsReducer", () => {
     const redemption = { id: "rdm_1", customerId: "cus_1", status: "pending" } as Redemption;
     const state = cardsReducer(cardsState([card()]), { type: "redemption", redemption });
     expect(state.redemptions["cus_1"]).toBe(redemption);
-    expect(cardsReducer(state, { type: "removed" })).toEqual({ ...initialCardsState, status: "ready" });
+    expect(cardsReducer(state, { type: "removed" })).toEqual({ ...initialCardsState, status: "ready", complete: true });
   });
 
   it("records the time of the last accrual per Customer until the cards are removed", () => {
@@ -106,6 +106,23 @@ describe("cardsReducer", () => {
       expect(nameOf(after)).toBeUndefined();
       expect(nameOf(after, "bus_2")).toBe("Аня");
       expect(cardsReducer(before, { type: "customerAttrs", customerId: "cus_x", attrs: {} }).cards).toBe(before.cards);
+    });
+  });
+
+  describe("the time of a balance", () => {
+    const before = cardsState([card(), card({ business: { ...business, id: "bus_2" }, customer: customer({ id: "cus_2" }) })], { updatedAt: { bus_1: 1, bus_2: 1 } });
+    const after = (action: Parameters<typeof cardsReducer>[1]) => timedReducer(before, { action, at: 5 }).updatedAt;
+
+    it("moves with an event of that Customer only", () => {
+      expect(after({ type: "customer", customer: customer({ balances: { prg_1: { stamps: 4 } } }) })).toEqual({ bus_1: 5, bus_2: 1 });
+    });
+
+    it("moves for every loaded card", () => {
+      expect(after({ type: "loaded", cards: [card()] })).toEqual({ bus_1: 5 });
+    });
+
+    it("stays when only the name changes", () => {
+      expect(after({ type: "customerAttrs", customerId: "cus_1", attrs: { client: { name: "Аня" } } })).toEqual({ bus_1: 1, bus_2: 1 });
     });
   });
 });
