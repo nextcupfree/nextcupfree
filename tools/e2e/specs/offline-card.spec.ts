@@ -17,6 +17,13 @@ async function appSaved(page: Page): Promise<void> {
   });
 }
 
+/** Leaves only what the service worker saved. */
+async function clearBrowserCache(page: Page): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Network.clearBrowserCache");
+  await session.detach();
+}
+
 test("the last known card opens without a connection and catches up with it", async ({ mock, staff, guest }) => {
   const { businessId, registerId, registerCode } = await mock.seedOwner(staff).then(({ business, ...rest }) => ({ ...rest, businessId: business.businessId }));
   await openRegister(staff, registerId);
@@ -51,6 +58,38 @@ test("the last known card opens without a connection and catches up with it", as
   await expect(stamps(guest, 3)).toBeVisible();
   await expect(notice(guest)).toHaveCount(0);
   await expect(guest.getByRole("button", { name: "Show my code" })).toBeVisible();
+});
+
+test("settings and the policy open without a connection and without the browser's own cache", async ({ mock, guest }) => {
+  const business = await mock.seedBusiness();
+  await scan(guest, business.locations[0]?.registerCode ?? "");
+  await appSaved(guest);
+  await clearBrowserCache(guest);
+  await guest.context().setOffline(true);
+  await guest.goto("/settings");
+  await expect(guest.getByRole("button", { name: "Delete my data" })).toBeVisible();
+  await guest.goto("/privacy");
+  await expect(guest.getByText(/^A copy of your cards on your device/)).toBeVisible();
+});
+
+test("a page load that hangs opens the saved app and card", async ({ mock, guest }) => {
+  const business = await mock.seedBusiness();
+  await scan(guest, business.locations[0]?.registerCode ?? "");
+  await appSaved(guest);
+  await clearBrowserCache(guest);
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let pageLoads = 0;
+  await guest.context().route("**/*", async (route) => {
+    if (new URL(route.request().url()).pathname.startsWith("/cards/")) pageLoads += 1;
+    await held;
+    await route.abort();
+  });
+  await guest.goto(`/cards/${business.businessId}`, { waitUntil: "commit" });
+  await expect(stamps(guest, 1)).toBeVisible();
+  await expect(notice(guest)).toBeVisible();
+  expect(pageLoads, "the page itself was asked from the network and hung").toBeGreaterThan(0);
+  release();
 });
 
 test("a server that does not answer does not leave the guest with a spinner", async ({ mock, guest }) => {
