@@ -2,30 +2,32 @@
 // Built separately by `vite.sw.config.ts` into `/service-worker.js`. Logs nothing (payloads carry tokens).
 import { createClient } from "@nextcupfree/sdk";
 import { base64UrlToUint8Array, subscriptionInput } from "./shared/push-subscription.ts";
-import { cacheName, cacheStrategy, shellUrls } from "./sw/cache.ts";
+import { cacheName, cacheStrategy, dropOldShells, pageResponse, pageUrl, saveShell, shellUrls } from "./sw/cache.ts";
 import { clickUrl, notificationFor } from "./sw/notifications.ts";
 
 const sw = globalThis as unknown as ServiceWorkerGlobalScope;
 const shell = cacheName(__CACHE_VERSION__);
+const urls = shellUrls(__SHELL_ASSETS__);
 
 /** `pushsubscriptionchange` is not in every WebWorker lib (and WebKit never fires it). */
 type PushSubscriptionChangeEvent = ExtendableEvent & { oldSubscription?: PushSubscription | null };
 
+// A failed download must not stop the installation: notifications work without the offline shell.
 sw.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(shell)
-      .then((cache) => cache.addAll(shellUrls))
+      .then((cache) => cache.addAll(urls))
       .catch(() => undefined)
       .then(() => sw.skipWaiting()),
   );
 });
 
+// The old version's cache goes only when the new one is complete. Nothing is downloaded here: a slow network must not delay notifications.
 sw.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("ncf-shell-") && key !== shell).map((key) => caches.delete(key))))
+    dropOldShells(caches, shell)
+      .catch(() => false)
       .then(() => sw.clients.claim()),
   );
 });
@@ -34,11 +36,14 @@ sw.addEventListener("fetch", (event) => {
   const strategy = cacheStrategy(event.request, sw.location.origin);
   if (strategy === "network-only") return;
   if (strategy === "network-first-shell") {
-    event.respondWith(fetch(event.request).catch(async () => (await caches.match("/")) ?? Response.error()));
+    const network = fetch(event.request);
+    event.respondWith(pageResponse(network, caches.match(pageUrl)));
+    // Downloads what an earlier try could not, while the network answers.
+    event.waitUntil(network.then(() => saveShell(caches, shell, urls)).catch(() => false));
     return;
   }
   event.respondWith(
-    caches.match(event.request).then(
+    caches.match(event.request, { ignoreVary: true }).then(
       (cached) =>
         cached ??
         fetch(event.request).then(async (response) => {

@@ -64,6 +64,7 @@ export default defineConfig({
   plugins: [react(), cspMeta(), devServiceWorker(), requireOperator()],
   define: {
     __CACHE_VERSION__: JSON.stringify("dev"),
+    __SHELL_ASSETS__: "[]",
   },
   server: {
     port: 5173,
