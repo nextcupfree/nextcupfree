@@ -30,6 +30,35 @@ describe("PrintPage", () => {
     expect(print).toHaveBeenCalledTimes(1);
   });
 
+  it("opens with the plain sheet and switches to another item with its instructions", async () => {
+    const { container } = renderApp({ route: "/registers/reg_1/print", session: ownerSession(), server: server() });
+    const item = (await screen.findByRole("combobox", { name: "What to print" })) as HTMLSelectElement;
+    expect(item.value).toBe("sheet");
+    expect(screen.getByText(/choose A4 paper/)).toBeTruthy();
+    expect(screen.queryByText(/“Takeaway” register/)).toBeNull();
+
+    await userEvent.selectOptions(item, "Takeaway insert (4 per page)");
+    expect(container.querySelectorAll("svg.ncf-qr-code")).toHaveLength(4);
+    expect(screen.getByText(/“Takeaway” register/)).toBeTruthy();
+
+    await userEvent.selectOptions(item, "Cashier phrase (4 per page)");
+    expect(screen.getByRole("heading", { name: "What to say to the guest" })).toBeTruthy();
+    expect(screen.queryByText(/“Takeaway” register/)).toBeNull();
+  });
+
+  it("prints in another language and leaves the admin and the Owner's saved language alone", async () => {
+    const { container, server: srv } = renderApp({ route: "/registers/reg_1/print", session: ownerSession(), server: server() });
+    const language = (await screen.findByRole("combobox", { name: "Print language" })) as HTMLSelectElement;
+    expect(language.value).toBe("en");
+    await userEvent.selectOptions(language, "Deutsch");
+
+    expect(screen.getByText(/Keine Installation nötig/)).toBeTruthy();
+    expect(container.querySelector("[lang=de] .ncf-print__sheet")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Print" })).toBeTruthy();
+    expect((screen.getByRole("combobox", { name: "Language" }) as HTMLSelectElement).value).toBe("en");
+    expect(srv.calls.filter((call) => call.method === "PATCH")).toEqual([]);
+  });
+
   it("never shows the previous Register's QR code while the next one loads", async () => {
     let release: () => void = () => undefined;
     const pending = new Promise<void>((r) => {

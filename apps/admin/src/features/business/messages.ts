@@ -82,10 +82,6 @@ export const businessMessages = defineMessages({
     "quota.exceeded": "Лимит тарифа исчерпан ({limit}).",
     "field.invalid": "Проверьте это поле.",
     "field.required": "Заполните это поле.",
-    "print.qrLabel": "QR-код кассы «{name}»",
-    "print.instruction": "Наведите камеру телефона — карта лояльности откроется в браузере. Ничего устанавливать не нужно.",
-    "print.print": "Печать",
-    "print.back": "К настройке",
   },
   en: {
     "setup.title": "Setup",
@@ -168,10 +164,6 @@ export const businessMessages = defineMessages({
     "quota.exceeded": "The plan limit is reached ({limit}).",
     "field.invalid": "Check this field.",
     "field.required": "Fill in this field.",
-    "print.qrLabel": "QR code of the register “{name}”",
-    "print.instruction": "Point your phone's camera here — the loyalty card opens in the browser. Nothing to install.",
-    "print.print": "Print",
-    "print.back": "Back to setup",
   },
   kk: {
     "setup.title": "Баптау",
@@ -254,10 +246,6 @@ export const businessMessages = defineMessages({
     "quota.exceeded": "Тариф шегі таусылды ({limit}).",
     "field.invalid": "Бұл өрісті тексеріңіз.",
     "field.required": "Бұл өрісті толтырыңыз.",
-    "print.qrLabel": "«{name}» кассасының QR-коды",
-    "print.instruction": "Телефон камерасын бағыттаңыз — адалдық картасы браузерде ашылады. Ештеңе орнатудың қажеті жоқ.",
-    "print.print": "Басып шығару",
-    "print.back": "Баптауға оралу",
   },
   uz: {
     "setup.title": "Sozlash",
@@ -340,10 +328,6 @@ export const businessMessages = defineMessages({
     "quota.exceeded": "Tarif limiti tugadi ({limit}).",
     "field.invalid": "Bu maydonni tekshiring.",
     "field.required": "Bu maydonni toʻldiring.",
-    "print.qrLabel": "«{name}» kassasining QR-kodi",
-    "print.instruction": "Telefon kamerasini yoʻnaltiring — sodiqlik kartasi brauzerda ochiladi. Hech narsa oʻrnatish shart emas.",
-    "print.print": "Chop etish",
-    "print.back": "Sozlashga qaytish",
   },
   de: {
     "setup.title": "Einrichtung",
@@ -426,9 +410,5 @@ export const businessMessages = defineMessages({
     "quota.exceeded": "Das Tariflimit ist erreicht ({limit}).",
     "field.invalid": "Prüfen Sie dieses Feld.",
     "field.required": "Füllen Sie dieses Feld aus.",
-    "print.qrLabel": "QR-Code der Kasse „{name}“",
-    "print.instruction": "Richten Sie die Handykamera hierauf — die Treuekarte öffnet sich im Browser. Keine Installation nötig.",
-    "print.print": "Drucken",
-    "print.back": "Zurück zur Einrichtung",
   },
 });

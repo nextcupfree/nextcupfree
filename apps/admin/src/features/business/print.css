@@ -1,3 +1,4 @@
+/* The plain sheet flows on the browser's page; the other items are whole A4 pages (`.ncf-print-page`). */
 .ncf-print__sheet {
   display: flex;
   flex-direction: column;
@@ -5,6 +6,7 @@
   gap: var(--ncf-space-3);
   margin-top: var(--ncf-space-4);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .ncf-print__sheet h1 {
@@ -32,14 +34,177 @@
   font-family: ui-monospace, monospace;
 }
 
+.ncf-print__preview {
+  margin-top: var(--ncf-space-4);
+  container-type: inline-size;
+}
+
+/* `--mm` is a millimetre on paper; on a narrow screen it shrinks, so the whole page fits the preview. */
+.ncf-print-page {
+  --mm: min(1mm, calc(100cqw / 210));
+  --cut: calc(0.3 * var(--mm)) dashed #999;
+
+  display: grid;
+  box-sizing: border-box;
+  width: calc(210 * var(--mm));
+  /* A millimetre less than A4: rounding must not start a second page. */
+  height: calc(296 * var(--mm));
+  margin-inline: auto;
+  overflow: hidden;
+  color: #000;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--ncf-color-border);
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ncf-print-page__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ncf-print-page p,
+.ncf-print-page h2 {
+  margin: 0;
+}
+
+.ncf-print-page .ncf-qr-code {
+  flex: none;
+  max-width: none;
+  height: auto;
+  border-radius: 0;
+}
+
+.ncf-print-page__business {
+  font-weight: 600;
+}
+
+.ncf-print-page__url {
+  font-family: ui-monospace, monospace;
+}
+
+/* Two A5 faces with the fold between them: the upper one is upside down, so both stand upright when folded. */
+.ncf-print-page--tent {
+  grid-template-rows: 1fr 1fr;
+}
+
+.ncf-print-page--tent .ncf-print-page__copy {
+  flex-direction: row;
+  gap: calc(8 * var(--mm));
+  padding: calc(10 * var(--mm));
+  font-size: calc(5 * var(--mm));
+}
+
+.ncf-print-page--tent .ncf-print-page__copy:first-child {
+  transform: rotate(180deg);
+  border-top: var(--cut);
+}
+
+.ncf-print-page--tent .ncf-qr-code {
+  width: calc(90 * var(--mm));
+}
+
+.ncf-print-page--tent .ncf-print-page__code {
+  flex: none;
+  width: calc(90 * var(--mm));
+}
+
+.ncf-print-page--tent .ncf-print-page__url {
+  font-size: calc(3.2 * var(--mm));
+}
+
+.ncf-print-page--tent .ncf-print-page__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(5 * var(--mm));
+  min-width: 0;
+}
+
+.ncf-print-page--tent .ncf-print-page__business {
+  font-size: calc(6 * var(--mm));
+}
+
+.ncf-print-page--tent h2 {
+  font-size: calc(8 * var(--mm));
+}
+
+/* 3 x 4 stickers; the page padding keeps them inside the area home printers can reach. */
+.ncf-print-page--stickers {
+  grid-template: repeat(4, 1fr) / repeat(3, 1fr);
+  padding: calc(8 * var(--mm));
+}
+
+.ncf-print-page--stickers .ncf-print-page__copy {
+  gap: calc(1 * var(--mm));
+  padding: calc(2 * var(--mm));
+  border: var(--cut);
+  font-size: calc(2.8 * var(--mm));
+}
+
+.ncf-print-page--stickers .ncf-qr-code {
+  width: calc(38 * var(--mm));
+}
+
+/* 2 x 2 cards of A6. */
+.ncf-print-page--insert,
+.ncf-print-page--phrase {
+  grid-template: repeat(2, 1fr) / repeat(2, 1fr);
+}
+
+.ncf-print-page--insert .ncf-print-page__copy,
+.ncf-print-page--phrase .ncf-print-page__copy {
+  gap: calc(3 * var(--mm));
+  padding: calc(9 * var(--mm));
+  font-size: calc(3.8 * var(--mm));
+}
+
+.ncf-print-page--insert .ncf-print-page__copy:nth-child(odd),
+.ncf-print-page--phrase .ncf-print-page__copy:nth-child(odd) {
+  border-right: var(--cut);
+}
+
+.ncf-print-page--insert .ncf-print-page__copy:nth-child(-n + 2),
+.ncf-print-page--phrase .ncf-print-page__copy:nth-child(-n + 2) {
+  border-bottom: var(--cut);
+}
+
+.ncf-print-page--insert h2,
+.ncf-print-page--phrase h2 {
+  font-size: calc(6 * var(--mm));
+}
+
+.ncf-print-page--insert .ncf-qr-code {
+  width: calc(55 * var(--mm));
+}
+
+.ncf-print-page--insert .ncf-print-page__url {
+  font-size: calc(3 * var(--mm));
+}
+
+.ncf-print-page__phrase {
+  font-size: calc(5.5 * var(--mm));
+}
+
 @media print {
   @page {
     margin: 15mm;
   }
 
+  @page ncf-kit {
+    size: A4 portrait;
+    margin: 0;
+  }
+
   .ncf-admin__header,
   .ncf-admin__nav,
-  .ncf-print__actions,
+  .ncf-print__controls,
   .ncf-admin__banners {
     display: none !important;
   }
@@ -52,5 +217,35 @@
 
   .ncf-print__sheet * {
     color: #000 !important;
+  }
+
+  .ncf-print__preview {
+    margin: 0;
+    container-type: normal;
+  }
+
+  .ncf-print-page {
+    --mm: 1mm;
+
+    page: ncf-kit;
+    break-inside: avoid;
+    box-shadow: none;
+  }
+
+  /* The frame of the admin app adds nothing around a full A4 page. */
+  .ncf-admin:has(.ncf-print-page) {
+    display: block;
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .ncf-admin:has(.ncf-print-page) .ncf-admin__main {
+    padding: 0;
+  }
+
+  #root:has(.ncf-print-page),
+  #root:has(.ncf-print-page) > .ncf-root {
+    min-height: 0;
   }
 }
