@@ -1,6 +1,6 @@
 // Guest code lookup by camera and by manual entry, its fallback (roadmap "Admin app (MVP)").
 import { customerPanel, openRegister } from "../src/admin.ts";
-import { installCameraStub, showToCamera } from "../src/camera.ts";
+import { clearCamera, installCameraStub, showToCamera } from "../src/camera.ts";
 import { expect, test } from "../src/fixtures.ts";
 import { scan } from "../src/guest.ts";
 
@@ -50,6 +50,8 @@ test("staff opens a Customer by the Guest code shown to the camera", async ({ mo
   await expect(customerPanel(staff, marker)).toBeVisible();
 
   // The manual field still works after the camera: an unknown code is explained.
+  // The old code must be out of sight, or the camera finds the guest again and closes the lookup.
+  await clearCamera(staff);
   await staff.getByRole("button", { name: "Guest code" }).click();
   await lookup.getByLabel("Or enter the code by hand").fill("no-such-code");
   await lookup.getByRole("button", { name: "Find" }).click();

@@ -51,3 +51,10 @@ export async function showToCamera(page: Page, text: string): Promise<void> {
     (window as unknown as { e2eCameraImage?: HTMLImageElement }).e2eCameraImage = image;
   }, qrDataUrl(text));
 }
+
+/** Takes the picture away: a scanner opened after this sees a blank frame, not the previous code. */
+export async function clearCamera(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    delete (window as unknown as { e2eCameraImage?: HTMLImageElement }).e2eCameraImage;
+  });
+}
