@@ -45,7 +45,7 @@ The Playwright E2E suite runs this pass and more automatically: `pnpm e2e` ([too
 | `/operations` | `operations` | staff | Operation log |
 | `/quick-start` | `quick-start` | Owner | from a Program template to the test Scan and the first Accrual; the step follows from the data, nothing is stored |
 | `/setup` | `business` | Owner | Business name, Locations, Registers, quotas |
-| `/registers/:registerId/print` | `business` | Owner | the Register QR code for printing |
+| `/registers/:registerId/print` | `business` | Owner | the print kit with the Register code: code sheet, table tent, stickers, takeaway insert, Cashier phrase; own print language |
 | `/programs`, `/programs/new`, `/programs/:programId` | `programs` | Owner | Programs and the editor with a preview |
 | `/staff` | `staff` | Owner | Staff members and invites |
 | `/broadcasts`, `/broadcasts/new`, `/broadcasts/:broadcastId` | `broadcasts` | Owner | Broadcasts: draft, send (confirmation, plan limits, quiet hours), cancel a queued one, delivery counts |

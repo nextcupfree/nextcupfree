@@ -1,21 +1,27 @@
-import { Button, QrCode, Spinner, Stack, useT } from "@nextcupfree/ui";
-import { useCallback } from "react";
+import { Button, coreMessages, Field, I18nProvider, locales, Spinner, Stack, useLocale, useT, type Locale } from "@nextcupfree/ui";
+import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
 import { useSignedIn } from "../../app/session.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
-import { guestScanUrl } from "../../shared/guest-url.ts";
 import type { Location, Register } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
-import { businessMessages } from "./messages.ts";
+import { PrintItem, printItemIds, type PrintItemId } from "./print-items.tsx";
+import { printMessages } from "./print-messages.ts";
 import "./print.css";
 
-/** `/registers/:registerId/print` (Owner): the Register's QR code for the counter. */
+/** `/registers/:registerId/print` (Owner): the print kit with the Register's QR code. */
 export function PrintPage() {
-  const t = useT(businessMessages);
+  const t = useT(printMessages);
+  const tCore = useT(coreMessages);
   const sdk = useSdk();
   const { business } = useSignedIn();
+  const { locale } = useLocale();
   const { registerId = "" } = useParams();
+  const [item, setItem] = useState<PrintItemId>("sheet");
+  // Guests may read another language than the Owner; until a pick the print follows the UI language.
+  const [pickedLocale, setPickedLocale] = useState<Locale>();
+  const printLocale = pickedLocale ?? locale;
   const load = useCallback(async () => {
     const register = (await sdk.entities.get("register", registerId)) as Register;
     const location = await sdk.entities.get("location", register.locationId).then(
@@ -29,22 +35,51 @@ export function PrintPage() {
   if (state.status === "loading") return <Spinner />;
   if (state.status === "error") return <ErrorNotice error={state.error} onRetry={reload} />;
   const { register, location } = state.data;
-  const url = guestScanUrl(register.code);
   return (
     <div className="ncf-print">
-      <Stack direction="row" gap={2} justify="between" wrap className="ncf-print__actions">
-        <Link className="ncf-button ncf-button--ghost ncf-button-link" to="/setup">
-          {t("print.back")}
-        </Link>
-        <Button onClick={() => window.print()}>{t("print.print")}</Button>
-      </Stack>
-      <article className="ncf-print__sheet">
-        <h1>{business.name}</h1>
-        <p className="ncf-print__place">{[location?.name, register.name].filter(Boolean).join(" · ")}</p>
-        <QrCode value={url} label={t("print.qrLabel", { name: register.name })} size={480} />
-        <p className="ncf-print__instruction">{t("print.instruction")}</p>
-        <p className="ncf-print__url">{url.replace(/^https?:\/\//, "")}</p>
-      </article>
+      <div className="ncf-print__controls">
+        <Stack gap={3}>
+          <Stack direction="row" gap={2} justify="between" wrap>
+            <Link className="ncf-button ncf-button--ghost ncf-button-link" to="/setup">
+              {t("print.back")}
+            </Link>
+            <Button onClick={() => window.print()}>{t("print.print")}</Button>
+          </Stack>
+          <Stack direction="row" gap={3} wrap>
+            <Field label={t("print.item")}>
+              {(control) => (
+                <select {...control} className="ncf-input" value={item} onChange={(event) => setItem(event.target.value as PrintItemId)}>
+                  {printItemIds.map((id) => (
+                    <option key={id} value={id}>
+                      {t(`item.${id}`)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label={t("print.language")}>
+              {(control) => (
+                <select {...control} className="ncf-input" value={printLocale} onChange={(event) => setPickedLocale(event.target.value as Locale)}>
+                  {locales.map((option) => (
+                    <option key={option} value={option} lang={option}>
+                      {tCore(`language.${option}`)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </Stack>
+          <div>
+            <p className="ncf-muted">{t("hint.paper")}</p>
+            {item === "sheet" ? null : <p className="ncf-muted">{t(`hint.${item}`)}</p>}
+          </div>
+        </Stack>
+      </div>
+      <div className="ncf-print__preview" lang={printLocale}>
+        <I18nProvider locale={printLocale}>
+          <PrintItem item={item} businessName={business.name} locationName={location?.name} register={register} />
+        </I18nProvider>
+      </div>
     </div>
   );
 }

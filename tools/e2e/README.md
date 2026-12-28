@@ -67,6 +67,7 @@ Other fakes, each limited to what the browser under test cannot do:
 |---|---|
 | `smoke.spec.ts` | both builds render without script errors or CSP violations |
 | `golden-path.spec.ts` | Owner sign-up, Location, Register, QR print page, Program; guest scan, notifications; Accrual to the Reward; Redemption confirmed from the notification; Operation log |
+| `print-kit.spec.ts` | every item of the print kit in every language is one A4 page with nothing cut off; its QR code decodes to the Register link; the preview fits a phone |
 | `push-required.spec.ts` | "Redeem" stays disabled until the guest turns notifications on (ADR-0002) |
 | `redemption-resend-cancel.spec.ts` | "Send again", cancel by staff, expiry after 5 minutes |
 | `cashier-invite.spec.ts` | invite → Cashier sign-in → Cashier navigation and Accrual |

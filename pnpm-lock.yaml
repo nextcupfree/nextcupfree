@@ -525,6 +525,9 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
+      jsqr:
+        specifier: 1.4.0
+        version: 1.4.0
       typescript:
         specifier: 7.0.2
         version: 7.0.2
