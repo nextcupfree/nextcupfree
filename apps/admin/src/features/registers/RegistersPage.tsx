@@ -42,7 +42,7 @@ export function RegistersPage() {
       {groups.length === 0 ? (
         owner ? (
           <p>
-            {t("registers.emptyOwner")} <Link to="/setup">{t("registers.emptyOwnerLink")}</Link>
+            {t("registers.emptyOwner")} <Link to="/quick-start">{t("registers.emptyOwnerLink")}</Link>
           </p>
         ) : (
           <p>{t("registers.emptyCashier")}</p>

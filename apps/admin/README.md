@@ -15,13 +15,14 @@ The dev server proxies `/api` and `/_dev` to `MOCK_URL` (default `http://127.0.0
 A full pass by hand:
 
 1. `/sign-up` → enter a business name and email → open the link from `/_dev/emails`.
-2. `/setup` → add a Location and a Register → "Print QR" opens `/registers/<id>/print`.
-3. `/programs/new` → set the reward → save.
-4. Open the Register page, scan the printed QR code with the guest app (or open `http://localhost:5173/q/<registerCode>`), turn on notifications on the guest card.
-5. The scan appears in the feed → select it → "+1" until the reward is reached → "Redeem".
-6. `http://127.0.0.1:4010/_dev/push` → "Tap" → confirm in the guest app → the Register page shows ✅.
+2. A new Owner lands on `/quick-start`: pick a type of business → "Create" → scan the code (or "Open the card on this device") → "+1". To do the same by hand, choose "Set up by hand" and go on with steps 3–5.
+3. `/setup` → add a Location and a Register → "Print QR" opens `/registers/<id>/print`.
+4. `/programs/new` → set the reward → save.
+5. Open the Register page, scan the printed QR code with the guest app (or open `http://localhost:5173/q/<registerCode>`), turn on notifications on the guest card.
+6. The scan appears in the feed → select it → "+1" until the reward is reached → "Redeem".
+7. `http://127.0.0.1:4010/_dev/push` → "Tap" → confirm in the guest app → the Register page shows ✅.
 
-Broadcasts by hand (after step 4, with the guest's notifications on):
+Broadcasts by hand (after step 5, with the guest's notifications on):
 
 1. `/broadcasts` → "New broadcast" → title and text, segment "All customers" → "Save draft" → "Send" → confirm. Between 22:00 and 09:00 Moscow time nothing goes out until 09:00: move the mock clock with `POST /api/v1/_test/clock` if needed.
 2. "All broadcasts" → "Reload": the broadcast is "Sent", "1 of 1 delivered".
@@ -37,11 +38,12 @@ The Playwright E2E suite runs this pass and more automatically: `pnpm e2e` ([too
 | `/sign-in` | `auth` | anyone | email link (`?token=` is verified once and removed from the URL) or passkey |
 | `/sign-up` | `auth` | anyone | new Business and its Owner |
 | `/invite/:token` | `auth` | anyone | accept a staff invite |
-| `/` | `app` | staff | remembered Register, else `/registers` (an Owner without Locations goes to `/setup`) |
+| `/` | `app` | staff | remembered Register, else `/registers` (an Owner without Locations goes to `/quick-start`) |
 | `/registers` | `registers` | staff | Register picker by Location |
 | `/registers/:registerId` | `scan-feed`, `accrual`, `redemption`, `guest-code`, `adjustment` | staff | Scan feed and the selected Customer (`?customer=`) |
 | `/account` | `account` | staff | profile, passkeys, language (also saved as the own Staff `locale`), sign out |
 | `/operations` | `operations` | staff | Operation log |
+| `/quick-start` | `quick-start` | Owner | from a Program template to the test Scan and the first Accrual; the step follows from the data, nothing is stored |
 | `/setup` | `business` | Owner | Business name, Locations, Registers, quotas |
 | `/registers/:registerId/print` | `business` | Owner | the Register QR code for printing |
 | `/programs`, `/programs/new`, `/programs/:programId` | `programs` | Owner | Programs and the editor with a preview |

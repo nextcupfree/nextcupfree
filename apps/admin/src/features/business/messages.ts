@@ -3,6 +3,8 @@ import { defineMessages } from "@nextcupfree/ui";
 export const businessMessages = defineMessages({
   ru: {
     "setup.title": "Настройка",
+    "setup.quickStart": "Мастер проведёт до первой отметки за четыре шага.",
+    "setup.quickStartLink": "Открыть быстрый старт",
     "setup.nextProgram": "Точка и касса готовы. Осталось создать программу лояльности.",
     "setup.createProgram": "Создать программу",
     "business.title": "Бизнес",
@@ -87,6 +89,8 @@ export const businessMessages = defineMessages({
   },
   en: {
     "setup.title": "Setup",
+    "setup.quickStart": "A guided start takes you to the first stamp in four steps.",
+    "setup.quickStartLink": "Open the quick start",
     "setup.nextProgram": "The location and register are ready. Now create a loyalty program.",
     "setup.createProgram": "Create a program",
     "business.title": "Business",
@@ -171,6 +175,8 @@ export const businessMessages = defineMessages({
   },
   kk: {
     "setup.title": "Баптау",
+    "setup.quickStart": "Шебер төрт қадамда алғашқы белгіге дейін жеткізеді.",
+    "setup.quickStartLink": "Жылдам бастауды ашу",
     "setup.nextProgram": "Нүкте мен касса дайын. Енді адалдық бағдарламасын жасау қалды.",
     "setup.createProgram": "Бағдарлама жасау",
     "business.title": "Бизнес",
@@ -255,6 +261,8 @@ export const businessMessages = defineMessages({
   },
   uz: {
     "setup.title": "Sozlash",
+    "setup.quickStart": "Yordamchi toʻrt qadamda birinchi belgigacha olib boradi.",
+    "setup.quickStartLink": "Tez boshlashni ochish",
     "setup.nextProgram": "Filial va kassa tayyor. Endi sodiqlik dasturini yaratish qoldi.",
     "setup.createProgram": "Dastur yaratish",
     "business.title": "Biznes",
@@ -339,6 +347,8 @@ export const businessMessages = defineMessages({
   },
   de: {
     "setup.title": "Einrichtung",
+    "setup.quickStart": "Der Schnellstart führt Sie in vier Schritten zum ersten Stempel.",
+    "setup.quickStartLink": "Schnellstart öffnen",
     "setup.nextProgram": "Standort und Kasse sind bereit. Jetzt fehlt nur noch das Treueprogramm.",
     "setup.createProgram": "Programm erstellen",
     "business.title": "Unternehmen",

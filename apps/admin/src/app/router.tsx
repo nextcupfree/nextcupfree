@@ -4,6 +4,7 @@ import { AccountPage } from "../features/account/index.ts";
 import { InvitePage, SignInPage, SignUpPage } from "../features/auth/index.ts";
 import { RegistersPage } from "../features/registers/index.ts";
 import { lazyFeedbackPage, lazyFeedbackStatsPage } from "../features/feedback/index.ts";
+import { lazyQuickStartPage } from "../features/quick-start/index.ts";
 import { RegisterPage } from "../features/scan-feed/index.ts";
 import { lazySocialCallbackPage } from "../features/social/index.ts";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
@@ -42,6 +43,7 @@ export const routes: RouteObject[] = [
           {
             element: <RequireOwner />,
             children: [
+              { path: "quick-start", lazy: lazyQuickStartPage },
               { path: "setup", lazy: async () => ({ Component: (await import("../features/business/index.ts")).SetupPage }) },
               { path: "registers/:registerId/print", lazy: async () => ({ Component: (await import("../features/business/index.ts")).PrintPage }) },
               { path: "programs", lazy: async () => ({ Component: (await import("../features/programs/index.ts")).ProgramsPage }) },

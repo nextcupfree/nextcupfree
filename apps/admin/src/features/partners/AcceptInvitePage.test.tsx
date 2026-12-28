@@ -104,6 +104,6 @@ describe("AcceptInvitePage", () => {
 
     // The return path is used once.
     const third = renderApp({ route: "/", session: ownerSession(), server: server() });
-    await waitFor(() => expect(third.router.state.location.pathname).toBe("/setup"));
+    await waitFor(() => expect(third.router.state.location.pathname).toBe("/quick-start"));
   });
 });

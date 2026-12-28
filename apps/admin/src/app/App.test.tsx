@@ -24,7 +24,7 @@ const testRoutes: RouteObject[] = [
           { index: true, element: <HomeRedirect /> },
           { path: "registers", element: page("registers page") },
           { path: "registers/:registerId", element: page("register page") },
-          { element: <RequireOwner />, children: [{ path: "setup", element: page("setup page") }] },
+          { element: <RequireOwner />, children: [{ path: "setup", element: page("setup page") }, { path: "quick-start", element: page("quick start page") }] },
         ],
       },
     ],
@@ -77,9 +77,9 @@ describe("home redirect", () => {
     expect(router.state.location.pathname).toBe("/registers/reg_7");
   });
 
-  it("sends a new Owner without Locations to setup", async () => {
+  it("sends a new Owner without Locations to the Quick start", async () => {
     renderApp({ route: "/", routes: testRoutes, session: ownerSession() });
-    expect(await screen.findByRole("heading", { name: "setup page" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "quick start page" })).toBeTruthy();
   });
 
   it("sends an Owner with Locations to the Register picker", async () => {
