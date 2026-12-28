@@ -13,6 +13,7 @@ export function PolicyUz({ operator }: { operator: OperatorDetails }) {
       <ul>
         <li>Kartalaringizni tanish uchun cookieʼdagi qurilmaning tasodifiy identifikatori. Cookie 400 kungacha saqlanadi.</li>
         <li>Muassasalardagi kartalaringiz: mehmon raqami, belgilar hamda ularni hisoblash va yechib olish tarixi.</li>
+        <li>Balansni aloqasiz koʻrsatish uchun qurilmangizdagi kartalaringiz nusxasi: muassasa, mehmon raqami, balans va dastur qoidalari. Unda ismingiz, tugʻilgan kuningiz va xaridlar tarixi yoʻq. Nusxa maʼlumotlaringiz bilan birga oʻchiriladi; boshqa qurilmangizda — u yerdagi ilova yana aloqaga chiqqanda.</li>
         <li>Bildirishnomalarga obuna, agar ularni yoqqan boʻlsangiz: brauzer bildirishnomalarni yetkazish uchun bergan manzil.</li>
         <li>Aksiyalar va yangiliklarni olishga roziliklar: muassasa, rozilik matnining versiyasi va uni bergan yoki qaytarib olgan vaqtingiz.</li>
         <li>Tiklash usullari, agar ularni qoʻshgan boʻlsangiz: passkeyʼning ochiq kaliti va email.</li>

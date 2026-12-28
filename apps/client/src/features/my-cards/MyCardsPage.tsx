@@ -8,12 +8,17 @@ import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { InstallAppButton, useClaimInstall } from "../install/index.ts";
 import { RestoreWithAccount, SocialNotice } from "../social/index.ts";
 import { sharedMessages } from "../../shared/messages.ts";
+import { OfflineNotice } from "../../shared/OfflineNotice.tsx";
+import type { SavedCard } from "../../shared/saved-cards.ts";
 import type { GuestCard } from "../../shared/types.ts";
 import { myCardsMessages } from "./messages.ts";
 import { useRecoveryNudge } from "./useRecoveryNudge.ts";
 import "./my-cards.css";
 
-function byLastSeen(a: GuestCard, b: GuestCard): number {
+/** A card of the list: loaded, or the copy saved on this Device while there is no connection. */
+type ListedCard = Pick<GuestCard, "business" | "programs"> & { customer: SavedCard["customer"] & { pushReady?: boolean } };
+
+function byLastSeen(a: ListedCard, b: ListedCard): number {
   return (b.customer.lastSeenAt ?? "").localeCompare(a.customer.lastSeenAt ?? "");
 }
 
@@ -21,10 +26,13 @@ function byLastSeen(a: GuestCard, b: GuestCard): number {
 export function MyCardsPage() {
   const t = useT(myCardsMessages);
   const tShared = useT(sharedMessages);
-  const { status, error, cards } = useCards();
+  const { status, error, cards, saved, stale, updatedAt } = useCards();
   const { refresh } = useCardsActions();
-  const list = useMemo(() => Object.values(cards).sort(byLastSeen), [cards]);
-  const nudge = useRecoveryNudge(list);
+  const loaded = useMemo(() => Object.values(cards), [cards]);
+  const list = useMemo(() => Object.values<ListedCard>(stale ? { ...saved, ...cards } : cards).sort(byLastSeen), [cards, saved, stale]);
+  // One notice for the whole list: the oldest balance decides.
+  const times = list.map(({ business }) => updatedAt[business.id] ?? saved[business.id]?.updatedAt).filter((time) => time !== undefined);
+  const nudge = useRecoveryNudge(loaded);
   const claim = useClaimInstall();
   const deleted = (useLocation().state as { deleted?: boolean } | null)?.deleted === true;
 
@@ -38,6 +46,7 @@ export function MyCardsPage() {
       <h1>{t("myCards.title")}</h1>
       {deleted ? <Notice tone="success">{t("myCards.deleted")}</Notice> : null}
       <SocialNotice />
+      <OfflineNotice updatedAt={times.length > 0 ? Math.min(...times) : undefined} />
       {claim === "claiming" ? <Spinner label={t("myCards.claiming")} /> : null}
       {claim === "failed" ? <Notice tone="warning">{t("myCards.claimFailed")}</Notice> : null}
       {nudge ? (

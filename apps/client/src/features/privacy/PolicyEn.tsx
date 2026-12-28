@@ -13,6 +13,7 @@ export function PolicyEn({ operator }: { operator: OperatorDetails }) {
       <ul>
         <li>A random device identifier in a cookie, to recognise your cards. The cookie lasts up to 400 days.</li>
         <li>Your cards at businesses: guest number, stamps and the history of earning and redeeming them.</li>
+        <li>A copy of your cards on your device, to show the balance without a connection: the business, guest number, balance and program rules. It holds no name, birthday or purchase history. The copy is erased together with your data; on another device of yours, once the app there is online again.</li>
         <li>Your notification subscription, if you turned notifications on: the address your browser issued for delivering them.</li>
         <li>Consents to receive offers and news: the business, the consent text version and when you gave or withdrew it.</li>
         <li>Recovery methods, if you added them: the passkey public key and the email.</li>
