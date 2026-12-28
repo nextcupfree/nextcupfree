@@ -33,7 +33,11 @@ Code lives in `src/features/<slice>/`; shared state (cards store, guest events, 
 
 ## Service worker
 
-`src/service-worker.ts` is built separately (`vite.sw.config.ts`, IIFE) to `dist/service-worker.js`; in dev Vite serves the source at `/service-worker.js`. It shows push notifications, routes clicks, renews the subscription and caches the app shell (`ncf-shell-<build>`). The app re-sends the subscription on every start because WebKit never fires `pushsubscriptionchange`.
+`src/service-worker.ts` is built separately (`vite.sw.config.ts`, IIFE) to `dist/service-worker.js`; in dev Vite serves the source at `/service-worker.js`. It shows push notifications, routes clicks, renews the subscription and saves the app for opening offline (`ncf-shell-<build>`): the page and every file of `dist/assets` except the QR decoder, so `vite build` must run before `vite.sw.config.ts` (`pnpm build` does both). A page load that gets no answer in 3 seconds opens the saved page. The previous build's cache is dropped only when the new one is complete. The app re-sends the subscription on every start because WebKit never fires `pushsubscriptionchange`.
+
+## Without a connection
+
+`src/shared/saved-cards.ts` keeps the last known cards in `localStorage` (`ncf.cards`), field by field and without personal data; `src/shared/cards-store.tsx` shows them when `GET /guest/cards` fails, the device is offline or there is no answer in 2 seconds (`stale`). Everything that shows a balance then renders `OfflineNotice`. Deleting the guest's data and an `UNAUTHENTICATED` answer erase the copy. To try it: `pnpm build && pnpm preview`, scan once, then switch the browser to offline (the dev server saves no code).
 
 ## Build and checks
 
