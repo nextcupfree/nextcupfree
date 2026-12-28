@@ -70,7 +70,7 @@
 }
 
 .ncf-demo__phone,
-.ncf-demo__till {
+.ncf-demo__register {
   position: relative;
   height: 720px;
   overflow: hidden;
@@ -83,7 +83,7 @@
   border-radius: 36px;
 }
 
-.ncf-demo__till {
+.ncf-demo__register {
   border-radius: var(--ncf-radius-l);
 }
 
@@ -147,7 +147,7 @@
   }
 
   .ncf-demo__phone,
-  .ncf-demo__till {
+  .ncf-demo__register {
     height: min(720px, 80dvh);
   }
 

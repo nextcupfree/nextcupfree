@@ -20,6 +20,7 @@ This repository holds the frontends and the contract. The production server is p
 |---|---|
 | `apps/client` | Guest PWA |
 | `apps/admin` | Owner & cashier PWA |
+| `apps/demo` | Live demo (both apps on the in-browser mock server) and payback calculator |
 | `packages/protocol` | API contract (OpenAPI + JSON Schema) |
 | `packages/sdk` | Typed client |
 | `packages/ui` | Shared components, i18n |
@@ -27,7 +28,7 @@ This repository holds the frontends and the contract. The production server is p
 | `packages/mechanics` | Loyalty mechanic UIs |
 | `packages/reports` | Declarative reports |
 | `packages/conformance` | Protocol test suite for any server |
-| `tools/mock-server` | In-memory dev server |
+| `tools/mock-server` | In-memory server for development and the live demo |
 
 Status: **preparing the first release**. The guest app and the admin app are built and tested against the mock server and the private server (protocol `0.1.3`); a pilot with the first coffee shops comes next. See [docs/roadmap.md](./docs/roadmap.md).
 

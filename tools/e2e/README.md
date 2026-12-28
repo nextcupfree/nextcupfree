@@ -6,16 +6,17 @@ Playwright end-to-end tests of the guest app and the admin app against `tools/mo
 
 ```sh
 pnpm --filter @nextcupfree/e2e exec playwright install chromium   # once
-pnpm e2e                                                          # build both apps, start everything, run all specs
+pnpm e2e                                                          # build the apps, start everything, run all specs
 ```
 
-`pnpm e2e` starts three servers and stops them at the end:
+`pnpm e2e` starts four servers and stops them at the end:
 
 | What | Address | How |
 |---|---|---|
 | Mock server | `http://127.0.0.1:4110` | `node src/main.ts` with `MOCK_GUEST_APP_URL` and `MOCK_ADMIN_APP_URL` pointing at the previews |
 | Guest app | `http://localhost:4173` | production build + `vite preview` |
 | Admin app | `http://localhost:4174` | production build (`GUEST_APP_URL=http://localhost:4173`) + `vite preview` |
+| Live demo | `http://localhost:4175` | production build + `vite preview`; talks to no server |
 
 The tests run against production builds, so the build-time Content Security Policy and the built service worker are part of every run. The mock uses port 4110, not 4010, so a mock you are running for development does not get in the way. Open the apps as `localhost`, not `127.0.0.1`: the mock checks the `Origin` of mutations.
 
@@ -68,6 +69,7 @@ Other fakes, each limited to what the browser under test cannot do:
 | `smoke.spec.ts` | both builds render without script errors or CSP violations |
 | `golden-path.spec.ts` | Owner sign-up, Location, Register, QR print page, Program; guest scan, notifications; Accrual to the Reward; Redemption confirmed from the notification; Operation log |
 | `print-kit.spec.ts` | every item of the print kit in every language is one A4 page with nothing cut off; its QR code decodes to the Register link; the preview fits a phone |
+| `demo.spec.ts` | the live demo in all five languages and on an iPhone, from the scan to the confirmed Redemption, without CSP violations or requests outside the page; "Start over" and changing the language |
 | `push-required.spec.ts` | "Redeem" stays disabled until the guest turns notifications on (ADR-0002) |
 | `redemption-resend-cancel.spec.ts` | "Send again", cancel by staff, expiry after 5 minutes |
 | `cashier-invite.spec.ts` | invite → Cashier sign-in → Cashier navigation and Accrual |

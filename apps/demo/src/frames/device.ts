@@ -1,4 +1,4 @@
-// The frames play an Android phone and a till, whatever browser the visitor has: an iPhone tab or
+// The frames play an Android phone and a Register, whatever browser the visitor has: an iPhone tab or
 // Telegram's browser would otherwise show install steps or nothing instead of the notifications.
 // Only the frame's own window changes, and no real permission is ever asked for.
 

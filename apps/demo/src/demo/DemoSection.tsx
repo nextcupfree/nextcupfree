@@ -142,7 +142,7 @@ export function DemoSection() {
         </section>
         <section className={paneClass("register")} aria-label={t("pane.register")}>
           <h2 className="ncf-demo__label">{t("pane.register")}</h2>
-          <div className="ncf-demo__till">
+          <div className="ncf-demo__register">
             <AppFrame title={t("pane.register")} src="/register.html" fetch={session.registerFetch} locale={locale} path={session.registerPath} />
           </div>
         </section>
