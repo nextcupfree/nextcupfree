@@ -74,4 +74,19 @@ describe("createDecoder", () => {
     expect(BarcodeDetector).toHaveBeenCalledWith({ formats: ["qr_code"] });
     expect(jsQR).not.toHaveBeenCalled();
   });
+
+  it("tries to download jsQR again after a failure", async () => {
+    let online = false;
+    vi.resetModules();
+    vi.doMock("jsqr", () => {
+      if (!online) throw new TypeError("Failed to fetch dynamically imported module");
+      return { default: () => ({ data: "ABCD2345EFGH" }) };
+    });
+    const { createDecoder: create } = await import("./decoder.ts");
+    stubCanvas(qrFrame("ABCD2345EFGH"));
+    const decode = create({} as typeof globalThis);
+    await expect(decode(video(10, 10))).rejects.toThrow();
+    online = true;
+    expect(await decode(video(10, 10))).toBe("ABCD2345EFGH");
+  });
 });
