@@ -71,7 +71,8 @@ export function cardsReducer(state: CardsState, action: CardsAction): CardsState
     case "loading":
       return { ...state, status: "loading", error: null };
     case "failed":
-      return { ...state, status: "error", error: action.error };
+      // A refusal is an answer: the connection is there, so the saved cards must not hide the error.
+      return { ...state, status: "error", error: action.error, ...(describeError(action.error).retryable ? {} : { stale: false, saved: {} }) };
     case "loaded":
       return {
         ...state,

@@ -1,7 +1,7 @@
 // The last known cards, kept on this Device to be shown without a connection. Only what the read-only
 // card needs: never the guest's name, birthday, consents, Surveys, Partner offers or Redemptions.
 // The key starts with `ncf.`, so «Delete my data» erases it with the app's other keys.
-import type { Customer, GuestCard, Program, PublicBusiness } from "./types.ts";
+import type { Customer, CustomerTier, GuestCard, Program, PublicBusiness } from "./types.ts";
 
 export const savedCardsKey = "ncf.cards";
 const formatVersion = 1;
@@ -27,7 +27,28 @@ function storage(): Store | undefined {
   }
 }
 
-/** The fields are listed one by one, so a new protocol field is not saved by accident. */
+function toSavedTier({ level, value, next }: CustomerTier): CustomerTier {
+  return { level, value, ...(next ? { next: { level: next.level, threshold: next.threshold } } : {}) };
+}
+
+/** What the card draws of a Program; the settings inside (counters, Rewards, tiers, happy hours) are the Business's own. */
+function toSavedProgram(program: Program): Program {
+  const { id, active, mechanic, assetPack, counters, rewards, tiers, happyHours } = program;
+  const assetImages = program.attrs?.public?.["assetImages"];
+  return {
+    id,
+    active,
+    mechanic,
+    counters,
+    rewards,
+    ...(assetPack === undefined ? {} : { assetPack }),
+    ...(tiers ? { tiers } : {}),
+    ...(happyHours ? { happyHours } : {}),
+    ...(assetImages === undefined ? {} : { attrs: { public: { assetImages } } }),
+  };
+}
+
+/** The fields are listed one by one, so a new protocol field of the card, Customer, tier or Program is not saved by accident. */
 export function toSavedCard({ business, customer, programs }: GuestCard, updatedAt: number): SavedCard {
   const brandColor = business.attrs?.public?.["brandColor"];
   return {
@@ -43,10 +64,10 @@ export function toSavedCard({ business, customer, programs }: GuestCard, updated
       marker: customer.marker,
       balances: customer.balances,
       ...(customer.balanceExpiresAt ? { balanceExpiresAt: customer.balanceExpiresAt } : {}),
-      ...(customer.tiers ? { tiers: customer.tiers } : {}),
+      ...(customer.tiers ? { tiers: Object.fromEntries(Object.entries(customer.tiers).map(([id, tier]) => [id, toSavedTier(tier)])) } : {}),
       ...(customer.lastSeenAt ? { lastSeenAt: customer.lastSeenAt } : {}),
     },
-    programs,
+    programs: programs.map(toSavedProgram),
     updatedAt,
   };
 }

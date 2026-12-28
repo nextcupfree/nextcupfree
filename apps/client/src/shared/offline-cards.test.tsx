@@ -62,6 +62,22 @@ describe("without a connection", () => {
     expect(screen.queryByText("🦊 47")).toBeNull();
   });
 
+  it.each([
+    ["the card", "/cards/bus_1"],
+    ["the list", "/"],
+  ])("a refusal after a missing connection replaces the saved cards with the error: %s", async (_name, route) => {
+    saveCard();
+    let connected = false;
+    renderApp({ route, server: server(() => (connected ? { status: 403, body: errorBody("FORBIDDEN") } : noNetwork())) });
+    await screen.findByText(notice);
+    connected = true;
+    setOnline(true);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText(anyNotice)).toBeNull();
+    expect(screen.queryByText("🦊 47")).toBeNull();
+    expect(savedStamps()).toBe(3);
+  });
+
   it("only adds the notice to an open card", async () => {
     renderApp({ route: "/cards/bus_1", server: server(noNetwork), cards: cardsState([card()], { updatedAt: { bus_1: savedAt } }) });
     await screen.findByText("🦊 47");

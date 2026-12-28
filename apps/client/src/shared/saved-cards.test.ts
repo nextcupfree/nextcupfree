@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { business, card, customer } from "../test-utils.tsx";
+import { business, card, customer, docsProgram } from "../test-utils.tsx";
 import { readSavedCards, savedCardsKey, toSavedCard, writeSavedCards } from "./saved-cards.ts";
 
 const save = (value: unknown) => localStorage.setItem(savedCardsKey, typeof value === "string" ? value : JSON.stringify(value));
@@ -27,6 +27,25 @@ describe("saved cards", () => {
     expect(Object.keys(saved ?? {}).sort()).toEqual(["business", "customer", "programs", "updatedAt"]);
     expect(Object.keys(saved?.["customer"] ?? {}).sort()).toEqual(["balances", "id", "lastSeenAt", "marker"]);
     expect(saved?.["business"]).toEqual({ id: "bus_1", name: "Кофейня A", branding: true, logoImageId: "img_1", attrs: { public: { brandColor: "#123456" } } });
+  });
+
+  it("leave out fields of a Program and a tier that the card does not show", () => {
+    const shown = {
+      ...docsProgram,
+      tiers: { basis: "receipts" as const, periodDays: 90, levels: [{ id: "gold", threshold: 100, bonusPercent: 10 }] },
+      happyHours: { windows: [], timeZone: "Europe/Moscow" },
+    };
+    const program = {
+      ...shown,
+      locationIds: ["loc_1"],
+      birthday: { windowDays: 3, text: "Торт" },
+      attrs: { public: { assetImages: { reward: "img_2" }, note: "x" }, client: { note: "x" } },
+      futureField: "x",
+    };
+    const tier = { level: "gold", value: 150, next: { level: "top", threshold: 200 } };
+    const saved = toSavedCard(card({ programs: [program], customer: customer({ tiers: { prg_1: { ...tier, futureField: "x" } as never } }) }), 1000);
+    expect(saved.programs).toEqual([{ ...shown, attrs: { public: { assetImages: { reward: "img_2" } } } }]);
+    expect(saved.customer.tiers).toEqual({ prg_1: tier });
   });
 
   it.each([

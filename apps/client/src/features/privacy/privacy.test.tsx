@@ -161,11 +161,11 @@ describe("PolicyPage", () => {
   });
 
   it.each([
-    ["ru", /^Копию ваших карт на вашем устройстве.+Имени, дня рождения и истории покупок в ней нет/],
-    ["en", /^A copy of your cards on your device.+no name, birthday or purchase history/],
-    ["kk", /құрылғыңыздағы карталарыңыздың көшірмесі.+туған күніңіз және сатып алу тарихы жоқ/],
-    ["uz", /qurilmangizdagi kartalaringiz nusxasi.+xaridlar tarixi yoʻq/],
-    ["de", /^Eine Kopie Ihrer Karten auf Ihrem Gerät.+sind nicht enthalten/],
+    ["ru", /^Копию ваших карт на вашем устройстве.+уровень.+суммой покупок.+Имени, дня рождения и истории покупок в ней нет/],
+    ["en", /^A copy of your cards on your device.+level.+total of purchases.+no name, birthday or purchase history/],
+    ["kk", /құрылғыңыздағы карталарыңыздың көшірмесі.+деңгей.+сомасы.+туған күніңіз және сатып алу тарихы жоқ/],
+    ["uz", /qurilmangizdagi kartalaringiz nusxasi.+daraja.+summasi.+xaridlar tarixi yoʻq/],
+    ["de", /^Eine Kopie Ihrer Karten auf Ihrem Gerät.+Stufe.+Summe der Einkäufe.+sind nicht enthalten/],
   ] as const)("the %s policy explains the copy kept on the device", async (locale, line) => {
     renderApp({ route: "/p", locale, routes: [{ path: "/p", element: <PolicyPage details={filled} /> }] });
     expect(await screen.findByText(line)).toBeTruthy();
