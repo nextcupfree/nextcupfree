@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customer, feedScan, redemption } from "../../test-utils.tsx";
+import { customer, customerPack, feedScan, redemption } from "../../test-utils.tsx";
 import type { RegisterEvent } from "../../shared/types.ts";
 import { eventActions, feedReducer, feedWindowMs, initialFeedState, redemptionKey, type FeedAction, type FeedState } from "./feed-store.ts";
 
@@ -151,5 +151,27 @@ describe("balance from a command result", () => {
     let state = feedReducer(initialFeedState, { type: "customer", customer: fresh });
     state = feedReducer(state, { type: "balance", customer: stale, programId: "prg_1", counter: "stamps", balance: 3 });
     expect(state.customers["cus_1"]).toEqual(fresh);
+  });
+});
+
+describe("packs loaded after a command", () => {
+  const pack = (left: number) => customerPack({ left });
+  const state = (packs?: ReturnType<typeof pack>[]): FeedState => ({ ...initialFeedState, customers: { cus_1: customer(packs ? { packs } : {}) } });
+
+  it("replace the ones known when the command started", () => {
+    const known = [pack(7)];
+    const next = feedReducer(state(known), { type: "packs", customerId: "cus_1", packs: [pack(6)], known });
+    expect(next.customers["cus_1"]?.packs).toEqual([pack(6)]);
+    expect(feedReducer(next, { type: "packs", customerId: "cus_1", packs: undefined, known: next.customers["cus_1"]?.packs }).customers["cus_1"]).not.toHaveProperty("packs");
+    expect(feedReducer(state(), { type: "packs", customerId: "cus_1", packs: [pack(10)], known: undefined }).customers["cus_1"]?.packs).toEqual([pack(10)]);
+  });
+
+  it("do not replace what an event has brought meanwhile", () => {
+    const current = state([pack(5)]);
+    expect(feedReducer(current, { type: "packs", customerId: "cus_1", packs: [pack(6)], known: [pack(7)] })).toBe(current);
+  });
+
+  it("does nothing for an unknown Customer", () => {
+    expect(feedReducer(initialFeedState, { type: "packs", customerId: "cus_1", packs: [pack(6)], known: undefined })).toBe(initialFeedState);
   });
 });

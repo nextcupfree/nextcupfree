@@ -4,6 +4,7 @@ import { useState, type Dispatch } from "react";
 import { AccrualButtons, ReceiptAccrualForm } from "../accrual/index.ts";
 import { AdjustmentForm } from "../adjustment/index.ts";
 import { useIsOwner } from "../../app/session.tsx";
+import { PacksBlock } from "../packs/index.ts";
 import { RedemptionBlock } from "../redemption/index.ts";
 import { mainCounter } from "../../shared/programs.ts";
 import type { Customer, ProgramEntity, Redemption, Register } from "../../shared/types.ts";
@@ -129,6 +130,12 @@ export function CustomerPanel({ customer, register, programs, redemptions, dispa
             </Stack>
           );
         })}
+        <PacksBlock
+          key={customer.id}
+          customer={customer}
+          registerId={register.id}
+          onLoaded={(packs, known) => dispatch({ type: "packs", customerId: customer.id, packs, known })}
+        />
         {owner ? (
           <AdjustmentForm
             customer={customer}

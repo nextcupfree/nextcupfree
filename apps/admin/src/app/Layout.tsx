@@ -16,6 +16,7 @@ const navItems: NavItem[] = [
   { to: "/programs", label: "nav.programs", ownerOnly: true },
   { to: "/card-imports", label: "nav.cardImports", ownerOnly: true },
   { to: "/bag-codes", label: "nav.bagCodes", ownerOnly: true },
+  { to: "/packs", label: "nav.packs", ownerOnly: true },
   { to: "/staff", label: "nav.staff", ownerOnly: true },
   { to: "/broadcasts", label: "nav.broadcasts", ownerOnly: true },
   { to: "/surveys", label: "nav.surveys", ownerOnly: true },

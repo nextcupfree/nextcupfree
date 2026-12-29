@@ -25,6 +25,7 @@ describe("builder options", () => {
     expect(measuresOf("redemptions")).toEqual(["count", "countDistinct:customerId", "sum:cost"]);
     expect(measuresOf("notifications")).toEqual(["count", "countDistinct:customerId"]);
     for (const d of ["feedback", "feedbackReasons"] as const) expect(measuresOf(d)).toEqual(["count", "countDistinct:customerId", "avg:rating"]);
+    expect(measuresOf("packEntries")).toEqual(["count", "countDistinct:customerId", "sum:units"]);
   });
 
   it("offers the categorical fields of each dataset as breakdowns", () => {
@@ -35,6 +36,7 @@ describe("builder options", () => {
     expect(breakdownsOf("notifications")).toEqual(["kind"]);
     expect(breakdownsOf("feedback")).toEqual(["rating", "locationId", "staffId"]);
     expect(breakdownsOf("feedbackReasons")).toEqual(["reason", "rating", "locationId", "staffId"]);
+    expect(breakdownsOf("packEntries")).toEqual(["kind", "locationId", "registerId", "staffId"]);
   });
 
   it("offers condition fields with operators by kind", () => {
