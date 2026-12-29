@@ -64,6 +64,8 @@ describe("Prepaid packs on the card", () => {
     const server = fakeServer({ ...recovery(), "GET /guest/events": () => sseResponse([{ id: "e1", type: "pack.changed", data }]) });
     renderApp({ route: "/cards/bus_1", server, cards: cardsState([withPacks(pack())]) });
     expect(await screen.findByText("6 of 10 left")).toBeTruthy();
+    // One block, not a second copy next to the old one.
+    expect(screen.getAllByRole("region", { name: "Prepaid packs" })).toHaveLength(1);
     expect(document.querySelector(".ncf-feedback")).toBeNull();
   });
 

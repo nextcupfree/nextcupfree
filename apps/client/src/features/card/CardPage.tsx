@@ -105,7 +105,7 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
 
         <PendingSurveyReward card={card} />
 
-        <PacksBlock key={customer.id} card={card} />
+        <PacksBlock key={`packs:${customer.id}`} card={card} />
 
         <OfferBlock card={card} />
 
