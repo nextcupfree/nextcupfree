@@ -170,20 +170,13 @@
   font-size: calc(2.8 * var(--mm));
 }
 
-/* A long name must not push the code out of the card. */
-.ncf-print-page--bag-codes .ncf-print-page__business {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
 .ncf-print-page--bag-codes h2 {
   font-size: calc(3.2 * var(--mm));
 }
 
+/* The size leaves room for the longest Business name (4 lines). */
 .ncf-print-page--bag-codes .ncf-qr-code {
-  width: calc(38 * var(--mm));
+  width: calc(36 * var(--mm));
 }
 
 .ncf-print-page--bag-codes .ncf-print-page__url {

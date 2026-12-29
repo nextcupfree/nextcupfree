@@ -21,6 +21,7 @@ The same flows run automatically in the Playwright E2E suite: `pnpm e2e` ([tools
 | Path | Slice | What |
 |---|---|---|
 | `/` | `my-cards` | all cards, recovery nudge, Install link claim (`?install=<token>`) |
+| `/bag?code=` | `bag-code` | a Bag code from a delivery or takeaway bag: one Stamp, then the card |
 | `/q/:registerCode` | `scan` | registers the Scan, then opens the card |
 | `/cards/:businessId` | `card` | Guest marker, Stamps, Personal offers, push panel, pending Redemption, guest code |
 | `/redemptions/:redemptionId` | `redemption` | confirms with `?confirmToken=`; never offers a button without it |
