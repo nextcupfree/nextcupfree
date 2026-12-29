@@ -26,6 +26,7 @@ import { birthdayStatusOf } from "./birthday.ts";
 import { businessLocale } from "./locales.ts";
 import { quotaWeek, timeZoneOf } from "./broadcasts.ts";
 import { remindersSince, weeklyNotifications } from "./notification-quota.ts";
+import { createOffer, prepareOffer } from "./offers.ts";
 import { isPushReady } from "./views.ts";
 
 const log = logger("reminders");
@@ -217,7 +218,14 @@ function dispatch(app: App, r: ReminderRec): void {
     if (typeof title === "string") rewardTitle = title;
   }
   const { title, body } = reminderTexts(rule, businessLocale(app, r.businessId, r.kind), business?.name ?? "", rewardTitle);
-  recordNotification(app, customer.id, { kind: r.kind, title, body, businessId: r.businessId }, { businessId: r.businessId });
+  // The offer of the rule as it is now; a program turned off since then sends the Reminder without one.
+  const offer = rule === "winBack" && program?.active ? program.reminders?.winBack?.offer : undefined;
+  const prepared = offer && prepareOffer(app, r.businessId, offer, body, timeZoneOf(app, customer.id));
+  recordNotification(app, customer.id, { kind: r.kind, title, body: prepared?.body ?? body, businessId: r.businessId }, { businessId: r.businessId });
+  if (offer && prepared) {
+    const { counter, amount } = offer;
+    createOffer(app, { businessId: r.businessId, customerId: customer.id, reminderId: r.id, programId: r.programId, counter, amount, expiresAt: prepared.expiresAt });
+  }
   r.state = "dispatched";
 }
 

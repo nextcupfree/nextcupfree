@@ -163,11 +163,17 @@ export interface paths {
          *     - Survey reward (ADR-0014): a pending Survey reward of the Customer
          *       in this program and the plan has `surveys` → an Operation of kind
          *       `survey`.
+         *     - Personal offer (ADR-0020): the Customer has live offers in this
+         *       program (`Customer.offers`) → an Operation of kind `offer` for the
+         *       one with the earliest `expiresAt`, which is then used. At most one
+         *       offer per accrual. An offer with no room left (see below) or on a
+         *       counter the program no longer has is passed over and stays until
+         *       its `expiresAt`. No plan feature is needed.
          *     The local time of happy hours and the birthday is taken in the time zone of the register's Location;
          *     without a register, of the Location of the Customer's latest Scan;
          *     without a time zone, `Europe/Moscow`.
          *     Bonuses are written in this order: tier, happy hour, birthday,
-         *     referral, partner, survey. Bonuses never count toward `maxPerOperation`, `cooldownMinutes`,
+         *     referral, partner, survey, offer. Bonuses never count toward `maxPerOperation`, `cooldownMinutes`,
          *     `maxPerDay` or the tier value. With `carryOver: false` a bonus is cut
          *     to the room left under the largest reward cost (no Operation when no
          *     room is left); a bonus never refuses the accrual. Each bonus emits its
@@ -1018,7 +1024,9 @@ export interface paths {
          *     `details.field: scheduledAt`); with `surveyId`: plan feature
          *     `surveys` (`FEATURE_NOT_IN_PLAN`), then a survey of the business in
          *     status `active` (`VALIDATION_FAILED`, `details.field: surveyId`,
-         *     `details.reason: notActive`).
+         *     `details.reason: notActive`); with `offer`: its Program is still
+         *     active and the offer still fits it (`VALIDATION_FAILED`,
+         *     `details.field: offer.<field>`).
          *
          *     Recipients are the alive Customers of the segment that are Push-ready
          *     (Marketing consent of this business and a Push subscription), minus
@@ -1041,8 +1049,11 @@ export interface paths {
          *     still has `broadcasts` and, for a scheduled broadcast,
          *     `broadcasts.scheduled`; with `surveyId`: the plan still has
          *     `surveys`, the survey is still `active` and the Customer has not
-         *     answered it) and only then sends the notification (with `surveyId`
-         *     in the payload); otherwise the recipient is skipped.
+         *     answered it; with `offer`: its Program is active and has the counter)
+         *     and only then sends the notification (with `surveyId`
+         *     in the payload); otherwise the recipient is skipped. With `offer`
+         *     each sent recipient gets a Personal offer (`Customer.offers`) and the
+         *     server adds a line with its size and last day to the text.
          */
         post: operations["broadcastSend"];
         delete?: never;
@@ -2621,6 +2632,46 @@ export interface components {
             periodDays: number;
             levels: components["schemas"]["TierLevel"][];
         };
+        /**
+         * @description Personal offer of the `winBack` Reminder (docs/protocol.md
+         *     «Персональные предложения»), in the Program of the rule. Errors are
+         *     `VALIDATION_FAILED` with `details.field:
+         *     "reminders.winBack.offer.<field>"`.
+         */
+        WinBackOffer: {
+            /** @description A counter of the program. */
+            counter: string;
+            /** @description Units to add; less than the cheapest reward of the counter. */
+            amount: number;
+            /** @description Days after the sending; valid until the end of the last day, local time of the Customer. */
+            validDays: number;
+        };
+        /**
+         * @description Personal offer of a Broadcast (docs/protocol.md «Персональные
+         *     предложения»). Errors are `VALIDATION_FAILED` with `details.field:
+         *     "offer.<field>"`.
+         */
+        BroadcastOffer: {
+            /** @description A Program of the business. */
+            programId: string;
+            /** @description A counter of the program. */
+            counter: string;
+            /** @description Units to add; less than the cheapest reward of the counter. */
+            amount: number;
+            /** @description Days after the sending; valid until the end of the last day, local time of the Customer. */
+            validDays: number;
+        };
+        /**
+         * @description A live Personal offer of a Customer: the first staff accrual in the
+         *     program before `expiresAt` adds `amount` units (Operation `offer`).
+         */
+        PersonalOffer: {
+            id: components["schemas"]["Id"];
+            programId: components["schemas"]["Id"];
+            counter: string;
+            amount: number;
+            expiresAt: components["schemas"]["Timestamp"];
+        };
         TierLevel: {
             id: string;
             /** @description Visits, or kopecks with basis `receipts`. */
@@ -2695,6 +2746,7 @@ export interface components {
             /** @description "We miss you": days since the latest Scan. */
             winBack?: {
                 afterDays: number;
+                offer?: components["schemas"]["WinBackOffer"];
             };
             /** @description "Your balance expires soon": days before `expiresAt` of a balance. */
             expiring?: {
@@ -2743,6 +2795,8 @@ export interface components {
             balanceExpiresAt?: components["schemas"]["BalanceExpiries"];
             tiers?: components["schemas"]["CustomerTiers"];
             birthdayBonus?: components["schemas"]["CustomerBirthdayBonus"];
+            /** @description Live Personal offers in active programs, earliest `expiresAt` first; absent or empty when none. */
+            offers?: components["schemas"]["PersonalOffer"][];
             lastSeenAt?: components["schemas"]["Timestamp"];
             attrs?: components["schemas"]["Attrs"];
         };
@@ -2845,9 +2899,10 @@ export interface components {
              *     (Partner bonus of a guest who came through a Partnership,
              *     ADR-0015) are written the same way with the next staff accrual
              *     in their program and carry its `staffId` and `registerId`.
+             *     `offer` (Personal offer, ADR-0020) is written the same way.
              * @enum {string}
              */
-            kind: "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier" | "happyHour" | "birthday" | "partner" | "survey";
+            kind: "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier" | "happyHour" | "birthday" | "partner" | "survey" | "offer";
             amount: number;
             staffId?: components["schemas"]["Id"];
             registerId?: components["schemas"]["Id"];
@@ -2864,7 +2919,7 @@ export interface components {
             operation: components["schemas"]["Operation"];
             /** @description New value of the counter, bonuses on it included. */
             balance: number;
-            /** @description Server bonuses written with this accrual (tier, happy hour, birthday, referral — also the referrer's —, partner, survey); absent or empty when none. */
+            /** @description Server bonuses written with this accrual (tier, happy hour, birthday, referral — also the referrer's —, partner, survey, offer); absent or empty when none. */
             bonuses?: components["schemas"]["Operation"][];
         };
         /** @description `scan.created` data. Repeated for a deduplicated scan with the same `id` and a new `scannedAt`. */
@@ -3161,6 +3216,7 @@ export interface components {
             segmentId: components["schemas"]["Id"];
             /** @description Survey this broadcast invites to (`Survey invitation`); see `broadcast.send`. */
             surveyId?: components["schemas"]["Id"];
+            offer?: components["schemas"]["BroadcastOffer"];
             scheduledAt?: components["schemas"]["Timestamp"];
             status: components["schemas"]["BroadcastStatus"];
             /** @description Customers selected when the broadcast was queued. */
@@ -3697,6 +3753,7 @@ export interface components {
             segmentId: components["schemas"]["Id"];
             /** @description A survey of the business; checked by `broadcast.send`. */
             surveyId?: components["schemas"]["Id"];
+            offer?: components["schemas"]["BroadcastOffer"];
             scheduledAt?: components["schemas"]["Timestamp"];
             attrs?: components["schemas"]["Attrs"];
         };
@@ -3801,7 +3858,8 @@ export interface components {
          * @description Only for broadcasts in `draft`. `{ "status": "cancelled" }` alone
          *     cancels a `draft` or `queued` broadcast; combined with other fields it
          *     is `VALIDATION_FAILED`. `scheduledAt: null` removes the schedule;
-         *     `url: null` and `imageUrl: null` remove the link and the image.
+         *     `url: null`, `imageUrl: null` and `offer: null` remove the link, the
+         *     image and the Personal offer.
          */
         BroadcastPatch: {
             title?: string;
@@ -3819,6 +3877,13 @@ export interface components {
             segmentId?: components["schemas"]["Id"];
             /** @description `null` removes the survey. */
             surveyId?: string | null;
+            /** @description A copy of `BroadcastOffer`; `null` removes the offer. */
+            offer?: {
+                programId: string;
+                counter: string;
+                amount: number;
+                validDays: number;
+            } | null;
             /** Format: date-time */
             scheduledAt?: string | null;
             /** @enum {string} */

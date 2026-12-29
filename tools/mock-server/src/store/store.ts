@@ -144,7 +144,7 @@ export type ScanRec = {
   scannedAt: number;
   createdAt: number;
 };
-export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier" | "happyHour" | "birthday" | "survey" | "partner";
+export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier" | "happyHour" | "birthday" | "survey" | "partner" | "offer";
 export type OperationRec = {
   id: string;
   businessId: string;
@@ -292,6 +292,8 @@ export type BroadcastRec = {
   segmentId: string;
   /** A Survey invitation (ADR-0014). */
   surveyId?: string;
+  /** A Personal offer for every recipient (ADR-0020). */
+  offer?: S["BroadcastOffer"];
   scheduledAt?: string;
   status: S["BroadcastStatus"];
   /** Set by `broadcast.send`. */
@@ -324,6 +326,21 @@ export type ReminderRec = {
   queuedAt: number;
   dueAt: number;
   state: "pending" | "dispatched" | "skipped";
+};
+/** A Personal offer: a copy of its terms and exactly one source (ADR-0020). */
+export type OfferRec = {
+  id: string;
+  businessId: string;
+  customerId: string;
+  broadcastId?: string;
+  reminderId?: string;
+  programId: string;
+  counter: string;
+  amount: number;
+  createdAt: number;
+  expiresAt: number;
+  /** Set when an accrual used it. */
+  givenAt?: number;
 };
 export type CustomRec = { id: string; businessId: string; kind: string; attrs: Attrs; createdAt: number; updatedAt: number };
 export type EntitySchemaRec = { businessId: string; kind: string; scopes: Partial<Record<Scope, Record<string, unknown>>>; updatedAt: number };
@@ -428,6 +445,7 @@ export class Store {
   broadcastRecipients = new Map<string, BroadcastRecipientRec>();
   /** By `${customerId}:${programId}:${counter}:${kind}:${occasionAt}` (one Reminder per occasion). */
   reminders = new Map<string, ReminderRec>();
+  offers = new Map<string, OfferRec>();
   custom = new Map<string, CustomRec>();
   images = new Map<string, ImageRec>();
   cardImports = new Map<string, CardImportRec>();

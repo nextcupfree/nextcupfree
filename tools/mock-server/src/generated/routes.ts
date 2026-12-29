@@ -1,7 +1,7 @@
 // Generated from openapi.yaml by `pnpm --filter @nextcupfree/mock-server generate`; do not edit.
 export const routesSpec: unknown = {
  "info": {
-  "version": "0.1.3"
+  "version": "0.1.4"
  },
  "paths": {
   "/meta": {
