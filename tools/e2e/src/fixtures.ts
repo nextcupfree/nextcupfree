@@ -21,7 +21,7 @@ export const seededProgram: NonNullable<Body<"testCreateBusiness">["program"]> =
   rewards: [{ id: "free-coffee", counter: "stamps", cost: 6, attrs: { public: { title: rewardTitle } } }],
 };
 
-export type EmailKind = "sign-in" | "sign-up" | "invite" | "guest-recovery";
+export type EmailKind = "sign-in" | "sign-up" | "invite" | "guest-recovery" | "weekly";
 export type Notification = Ok<"testListNotifications">["items"][number];
 export type SeededBusiness = Ok<"testCreateBusiness">;
 export type StaffRole = Body<"testCreateStaffSession">["role"];
