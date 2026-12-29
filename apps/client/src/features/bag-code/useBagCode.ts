@@ -43,8 +43,9 @@ export function useBagCode(): { state: BagCodeState; retry: () => void } {
     if (!request) {
       request = sdk.guest.useBagCode({ code: value }, { idempotencyKey: key.current });
       uses.set(value, request);
-      // A refused code may work later (a daily limit, no connection): only a success is kept.
-      request.catch(() => uses.delete(value));
+      // Shared only while it runs: a refused code may work later, and a repeated scan needs the current cards.
+      const forget = () => uses.delete(value);
+      request.then(forget, forget);
     }
     request.then(
       ({ businessId, cards }) => {

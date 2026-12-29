@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -70,6 +70,19 @@ describe("BagCodePage", () => {
     // The same key: a lost answer is given again instead of "used".
     expect(calls[0]?.headers.get("idempotency-key")).toBeTruthy();
     expect(calls[1]?.headers.get("idempotency-key")).toBe(calls[0]?.headers.get("idempotency-key"));
+  });
+
+  it("asks the server again when the same code is scanned again without a reload", async () => {
+    const later = card({ customer: customer({ balances: { prg_1: { stamps: 4 } } }) });
+    let cards = [stamped];
+    const server = fakeServer({ [path]: () => ({ body: { businessId: "bus_1", cards } }), "GET /guest/cards": () => ({ body: { cards } }) });
+    const { router } = renderApp({ route: "/bag?code=twice", server });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/cards/bus_1"));
+    cards = [later];
+    await act(() => router.navigate("/bag?code=twice"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/cards/bus_1"));
+    // An answer kept from the first scan would bring the old balance back.
+    expect(server.find(path)).toHaveLength(2);
   });
 
   it("explains a link without a code", async () => {

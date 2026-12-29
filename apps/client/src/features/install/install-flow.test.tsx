@@ -5,7 +5,7 @@ import type { PlatformEnv } from "../../shared/platform.ts";
 import { card, errorBody, fakeServer, renderApp, renderWithProviders } from "../../test-utils.tsx";
 import { listenForInstallPrompt } from "./install-prompt.ts";
 import { InstalledAppHint } from "./InstalledAppHint.tsx";
-import { registerCodePath } from "./ScanRoute.tsx";
+import { scannedPath } from "./ScanRoute.tsx";
 
 const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
 function env(overrides: Partial<PlatformEnv> = {}): PlatformEnv {
@@ -49,16 +49,21 @@ describe("InstalledAppHint", () => {
   });
 });
 
-describe("registerCodePath", () => {
+describe("scannedPath", () => {
   const origin = "https://nextcupfree.com";
   it.each([
     ["https://nextcupfree.com/q/ABCD2345", "/q/ABCD2345"],
     ["https://evil.example/q/ABCD2345", null],
     ["https://nextcupfree.com/cards/bus_1", null],
     ["https://nextcupfree.com/q/AB%2F..", null],
+    ["https://nextcupfree.com/bag?code=0abc1def2ghj3kmn", "/bag?code=0abc1def2ghj3kmn"],
+    ["https://nextcupfree.com/bag?code=a%26b&next=/settings", "/bag?code=a%26b"],
+    ["https://evil.example/bag?code=0abc1def2ghj3kmn", null],
+    ["https://nextcupfree.com/bag", null],
+    ["https://nextcupfree.com/bag?code=", null],
     ["not a url", null],
   ])("%s → %s", (text, expected) => {
-    expect(registerCodePath(text, origin)).toBe(expected);
+    expect(scannedPath(text, origin)).toBe(expected);
   });
 });
 
