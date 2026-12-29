@@ -104,6 +104,11 @@
   overflow-wrap: anywhere;
 }
 
+.ncf-offer-flag {
+  margin: 0;
+  font-weight: 600;
+}
+
 .ncf-birthday-flag {
   font-weight: 600;
 }

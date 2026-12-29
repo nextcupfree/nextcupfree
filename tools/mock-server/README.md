@@ -44,7 +44,7 @@ Apple Wallet and Google Wallet are simulated (docs/protocol.md «Карты в W
 
 ## Broadcasts
 
-`broadcast.send` selects the Push-ready Customers of the segment within the broadcast quotas and gives each recipient a due time: `scheduledAt` or now, moved out of quiet hours (22:00–09:00 in the time zone of the Location of the Customer's latest Scan, `Europe/Moscow` without one). A dispatcher checks due recipients every second (and before `GET /_test/notifications`), checks the consent again and records the notification. Move the clock with `POST /api/v1/_test/clock` to reach 09:00 or `scheduledAt`.
+`broadcast.send` selects the Push-ready Customers of the segment within the broadcast quotas and gives each recipient a due time: `scheduledAt` or now, moved out of quiet hours (22:00–09:00 in the time zone of the Location of the Customer's latest Scan, `Europe/Moscow` without one). A dispatcher checks due recipients every second (and before `GET /_test/notifications`), checks the consent again and records the notification. Move the clock with `POST /api/v1/_test/clock` to reach 09:00 or `scheduledAt`. A broadcast or `winBack` reminder with an `offer` creates the Personal offer when it is recorded, and the next staff accrual gives its bonus.
 
 Every business starts on the free plan. `POST /api/v1/_test/businesses` takes `plan: { features, quotas }` to test paid features such as `broadcasts.segments` and `broadcasts.scheduled`.
 

@@ -15,6 +15,7 @@ import type { Attrs, BusinessRec, S, StaffRec } from "../store/store.ts";
 import { cashierSeesCustomer, type StaffCaller, worksIn } from "./access.ts";
 import { initialAttrs } from "./attrs.ts";
 import { cancelRecipients } from "./broadcasts.ts";
+import { checkBroadcastOffer } from "./offers.ts";
 import { cardImportsOf, deleteCardImport } from "./card-imports.ts";
 import { feedbackOf, patchFeedback } from "./feedback.ts";
 import { imagesOf, removeImage } from "./images.ts";
@@ -460,6 +461,7 @@ const kinds: Record<string, Kind> = {
       const segment = app.store.segments.get(input["segmentId"] as string);
       if (!segment || segment.businessId !== c.business.id) throw notFound("segment");
       surveyOf(app, c.business.id, input["surveyId"]);
+      if (input["offer"] !== undefined) checkBroadcastOffer(app, c.business.id, input["offer"] as S["BroadcastOffer"]);
       const rec = {
         id: newId("brc"),
         businessId: c.business.id,
@@ -470,7 +472,7 @@ const kinds: Record<string, Kind> = {
         attrs: initialAttrs(app, c.business.id, "broadcast", c.viewer, input["attrs"]),
         createdAt: app.clock.now(),
       };
-      set(rec, input, ["imageUrl", "url", "scheduledAt", "surveyId"]);
+      set(rec, input, ["imageUrl", "url", "scheduledAt", "surveyId", "offer"]);
       app.store.broadcasts.set(rec.id, rec);
       return rec;
     },
@@ -490,8 +492,9 @@ const kinds: Record<string, Kind> = {
         if (!segment || segment.businessId !== c.business.id) throw notFound("segment");
       }
       if (patch["surveyId"] !== null) surveyOf(app, c.business.id, patch["surveyId"]);
-      set(b, patch, ["title", "body", "imageUrl", "url", "segmentId", "scheduledAt", "surveyId"]);
-      const cleared = (["imageUrl", "url", "scheduledAt", "surveyId"] as const).filter((k) => patch[k] === null);
+      if (patch["offer"] !== undefined && patch["offer"] !== null) checkBroadcastOffer(app, c.business.id, patch["offer"] as S["BroadcastOffer"]);
+      set(b, patch, ["title", "body", "imageUrl", "url", "segmentId", "scheduledAt", "surveyId", "offer"]);
+      const cleared = (["imageUrl", "url", "scheduledAt", "surveyId", "offer"] as const).filter((k) => patch[k] === null);
       for (const k of cleared) delete b[k];
       log.debug("broadcast updated", { id: b.id, fields: Object.keys(patch), cleared });
     },

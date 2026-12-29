@@ -25,7 +25,8 @@ import { HappyHoursSection } from "./HappyHoursSection.tsx";
 import { programsMessages } from "./messages.ts";
 import { referralErrors, referralField, referralForm, toReferral, type ReferralField } from "./referral.ts";
 import { ReferralSection } from "./ReferralSection.tsx";
-import { reminderErrors, reminderField, remindersForm, toReminders, type ReminderKind } from "./reminders.ts";
+import type { OfferField } from "../../shared/offer-terms.ts";
+import { hasWinBackOfferErrors, reminderErrors, reminderField, remindersForm, toReminders, winBackOfferField, type ReminderKind } from "./reminders.ts";
 import { RemindersSection } from "./RemindersSection.tsx";
 import { hasTierErrors, tierErrors, tierField, tiersForm, toTiers } from "./tiers.ts";
 import { TiersSection } from "./TiersSection.tsx";
@@ -89,7 +90,7 @@ function ProgramEditor({ program, locations }: EditorData) {
   const [tried, setTried] = useState(false);
 
   // A VALIDATION_FAILED field of the last save, shown until that part of the form changes.
-  const [serverField, setServerField] = useState<{ config?: string; locations?: true; reminder?: ReminderKind; referral?: ReferralField; tier?: string; happyHours?: string; birthday?: string } | null>(null);
+  const [serverField, setServerField] = useState<{ config?: string; locations?: true; reminder?: ReminderKind; winBackOffer?: OfferField; referral?: ReferralField; tier?: string; happyHours?: string; birthday?: string } | null>(null);
   const editConfig = (next: typeof config) => {
     setConfig(next);
     if (serverField?.config) setServerField(null);
@@ -100,7 +101,7 @@ function ProgramEditor({ program, locations }: EditorData) {
   };
   const editReminders = (next: typeof reminders) => {
     setReminders(next);
-    if (serverField?.reminder) setServerField(null);
+    if (serverField?.reminder || serverField?.winBackOffer) setServerField(null);
   };
   const editReferral = (next: typeof referral) => {
     setReferral(next);
@@ -138,7 +139,7 @@ function ProgramEditor({ program, locations }: EditorData) {
   const invalid =
     Object.keys(errors).length > 0 ||
     (scope !== undefined && scope.length === 0) ||
-    (!remindersLocked && Object.keys(reminderErrors(reminders, kinds)).length > 0) ||
+    (!remindersLocked && (Object.keys(reminderErrors(reminders, kinds)).length > 0 || hasWinBackOfferErrors(reminders, preview, kinds))) ||
     (!referralsLocked && Object.keys(referralErrors(referral, preview)).length > 0) ||
     (!tiersLocked && hasTierErrors(tierErrors(tiers, receiptsAllowed))) ||
     (!happyHoursLocked && hasHappyHoursErrors(happyHoursErrors(happyHours))) ||
@@ -149,6 +150,8 @@ function ProgramEditor({ program, locations }: EditorData) {
     const path = protocolCode(cause) === "VALIDATION_FAILED" ? detailString(cause, "field") : undefined;
     if (!path) return null;
     if (path === "locationIds" || path.startsWith("locationIds.")) return { locations: true as const };
+    const winBackOffer = winBackOfferField(path);
+    if (winBackOffer) return { winBackOffer };
     const reminder = reminderField(path);
     if (reminder) return { reminder };
     const referralPath = referralField(path);
@@ -266,7 +269,15 @@ function ProgramEditor({ program, locations }: EditorData) {
             />
             <CustomImages value={images} onChange={setImages} assetPack={preview.assetPack} locked={!hasFeature(business, brandingFeature)} />
             {remindersLocked ? <PlanLock>{t("reminders.locked")}</PlanLock> : null}
-            <RemindersSection value={reminders} onChange={editReminders} kinds={kinds} refused={serverField?.reminder} locked={remindersLocked} />
+            <RemindersSection
+              value={reminders}
+              onChange={editReminders}
+              program={preview}
+              kinds={kinds}
+              refused={serverField?.reminder}
+              refusedOffer={serverField?.winBackOffer}
+              locked={remindersLocked}
+            />
             {referralsLocked ? <PlanLock>{t("referral.locked")}</PlanLock> : null}
             <ReferralSection value={referral} onChange={editReferral} program={preview} refused={serverField?.referral} locked={referralsLocked} />
             {tiersLocked ? <PlanLock>{t("tiers.locked")}</PlanLock> : null}

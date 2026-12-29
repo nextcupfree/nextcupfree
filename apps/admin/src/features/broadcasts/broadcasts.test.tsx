@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { broadcast, cashierSession, errorBody, fakeServer, ownerSession, renderApp, segment, sessionWithFeatures, survey, type Handler } from "../../test-utils.tsx";
+import { broadcast, cashierSession, docsProgram, errorBody, fakeServer, ownerSession, renderApp, segment, sessionWithFeatures, survey, type Handler } from "../../test-utils.tsx";
 
 /** An Owner whose plan has Broadcasts (and the given features). */
 const paid = (extra: string[] = []) => sessionWithFeatures(["broadcasts", ...extra]);
@@ -14,6 +14,7 @@ const sent = broadcast({ id: "brc_3", title: "Итоги", status: "sent", recip
 function server(extra: Record<string, Handler> = {}) {
   return fakeServer({
     "GET /entities/segment": () => ({ body: { items: [segment(), lapsed] } }),
+    "GET /entities/program": () => ({ body: { items: [docsProgram()] } }),
     "GET /entities/broadcast/brc_1": () => ({ body: draft }),
     "GET /entities/broadcast/brc_2": () => ({ body: queued }),
     "GET /entities/broadcast/brc_3": () => ({ body: sent }),
@@ -369,5 +370,78 @@ describe("Survey invitation", () => {
     await screen.findByRole("form", { name: "New broadcast" });
     expect(screen.queryByLabelText("Survey")).toBeNull();
     expect(s.find("GET /entities/survey")).toHaveLength(0);
+  });
+});
+
+describe("the bonus of a broadcast", () => {
+  const offer = { programId: "prg_1", counter: "stamps", amount: 2, validDays: 5 };
+  const patched = (s: ReturnType<typeof server>) => s.find("PATCH /entities/broadcast/brc_1")[0]?.body;
+
+  it("is saved with the draft", async () => {
+    const s = server({ "PATCH /entities/broadcast/brc_1": () => ({ body: broadcast({ url: "https://example.com/menu", offer }) }) });
+    await openDraft(s);
+    await userEvent.click(screen.getByRole("switch", { name: "Add a bonus" }));
+    await type("Bonus size", "2");
+    await type("Days to use it", "5");
+    expect(screen.queryByLabelText("Program of the bonus")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(patched(s)).toMatchObject({ offer }));
+    // Nothing left to save: the draft can be sent.
+    await waitFor(() => expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("is removed with null", async () => {
+    const s = server({
+      "GET /entities/broadcast/brc_1": () => ({ body: broadcast({ offer }) }),
+      "PATCH /entities/broadcast/brc_1": () => ({ body: broadcast() }),
+    });
+    await openDraft(s);
+    expect((screen.getByLabelText("Bonus size") as HTMLInputElement).value).toBe("2");
+    await userEvent.click(screen.getByRole("switch", { name: "Add a bonus" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(patched(s)).toMatchObject({ offer: null }));
+  });
+
+  it("is not saved when it is a whole reward", async () => {
+    const s = server();
+    await openDraft(s);
+    await userEvent.click(screen.getByRole("switch", { name: "Add a bonus" }));
+    await type("Bonus size", "6");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Fix the errors in the form.")).toBeTruthy();
+    expect(patched(s)).toBeUndefined();
+  });
+
+  it("goes to one of several active programs", async () => {
+    const tea = docsProgram({ id: "prg_2", attrs: { public: { title: "Чай" } } });
+    const s = server({
+      "GET /entities/program": () => ({ body: { items: [docsProgram(), tea, docsProgram({ id: "prg_3", active: false })] } }),
+      "PATCH /entities/broadcast/brc_1": () => ({ body: draft }),
+    });
+    await openDraft(s);
+    await userEvent.click(screen.getByRole("switch", { name: "Add a bonus" }));
+    const select = screen.getByLabelText("Program of the bonus") as HTMLSelectElement;
+    expect(select.options).toHaveLength(2);
+    await userEvent.selectOptions(select, "Чай");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(patched(s)).toMatchObject({ offer: { programId: "prg_2", amount: 1 } }));
+  });
+
+  it.each([
+    ["offer.programId", /The program of the bonus is off/],
+    ["offer.amount", /The bonus no longer fits the program/],
+  ])("explains a send refused for %s", async (field, text) => {
+    const s = server({
+      "GET /entities/broadcast/brc_1": () => ({ body: broadcast({ offer }) }),
+      "POST /commands/broadcast.send": () => ({ status: 400, body: errorBody("VALIDATION_FAILED", { field }) }),
+    });
+    await openDraft(s);
+    await send();
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it("is shown with a sent broadcast", async () => {
+    renderApp({ route: "/broadcasts/brc_3", session: paid(), server: server({ "GET /entities/broadcast/brc_3": () => ({ body: { ...sent, offer } }) }) });
+    expect(await screen.findByText(/Bonus \+2 with a purchase, 5 days to use it/)).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
 # @nextcupfree/conformance
 
-Protocol conformance suite. Checks core invariants through the SDK: only staff accrue, businesses are isolated, program limits hold under concurrency, retries are idempotent, events reach the register and the guest, the Origin check and rate limits apply, welcome Stamps go to a new Customer once, with carry-over off the balance never exceeds the reward cost, and counters change on a redemption only after the guest confirms it.
+Protocol conformance suite. Checks core invariants through the SDK: only staff accrue, businesses are isolated, program limits hold under concurrency, retries are idempotent, events reach the register and the guest, the Origin check and rate limits apply, welcome Stamps go to a new Customer once, with carry-over off the balance never exceeds the reward cost, a Personal offer is given once and only before its deadline, and counters change on a redemption only after the guest confirms it.
 
 | Suite | Checks |
 |---|---|

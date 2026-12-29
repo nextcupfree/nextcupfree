@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { reminderErrors, reminderField, remindersForm, toReminders } from "./reminders.ts";
+import { docsProgram } from "../../test-utils.tsx";
+import { hasWinBackOfferErrors, reminderErrors, reminderField, remindersForm, toReminders, winBackOfferField } from "./reminders.ts";
 
 describe("reminders form", () => {
   it("starts with every rule off and the default days", () => {
@@ -57,5 +58,18 @@ describe("reminders form", () => {
     expect(reminderField("reminders.expiring.beforeDays")).toBe("expiring");
     expect(reminderField("reminders.birthday")).toBeUndefined();
     expect(reminderField("rewards.0.cost")).toBeUndefined();
+  });
+
+  it("reads, writes and checks the bonus of the win-back rule", () => {
+    const offer = { counter: "stamps", amount: 2, validDays: 5 };
+    const form = remindersForm({ winBack: { afterDays: 30, offer } });
+    expect(form.winBack).toEqual({ on: true, days: 30, offer });
+    expect(toReminders(form)).toEqual({ winBack: { afterDays: 30, offer } });
+    expect(hasWinBackOfferErrors(form, docsProgram())).toBe(false);
+    const whole = { ...form, winBack: { ...form.winBack, offer: { ...offer, amount: 6 } } };
+    expect(hasWinBackOfferErrors(whole, docsProgram())).toBe(true);
+    expect(hasWinBackOfferErrors({ ...whole, winBack: { ...whole.winBack, on: false } }, docsProgram())).toBe(false);
+    expect(winBackOfferField("reminders.winBack.offer.amount")).toBe("amount");
+    expect(winBackOfferField("reminders.winBack.afterDays")).toBeUndefined();
   });
 });

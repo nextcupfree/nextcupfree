@@ -11,6 +11,7 @@ import { type GuestCaller, registerFor, type StaffCaller } from "./access.ts";
 import { patchScope } from "./attrs.ts";
 import { forgetClaims } from "./card-imports.ts";
 import { deleteFeedbackOf } from "./feedback.ts";
+import { deleteOffersOf } from "./offers.ts";
 import { deleteResponsesOf } from "./surveys.ts";
 import { forgetReferrals } from "./referrals.ts";
 import { createCustomer, publishToGuest, publishToRegisters, recentRegisters } from "./customers.ts";
@@ -123,6 +124,7 @@ export function deleteGuest(app: App, caller: GuestCaller): void {
   forgetReferrals(app, ids);
   deleteFeedbackOf(app, ids);
   deleteResponsesOf(app, ids);
+  deleteOffersOf(app, ids);
   voidPassesOf(app, ids);
   for (const c of customers) dropCustomer(app, c);
   for (const d of app.store.devicesOfGuest(guestId)) app.store.devices.delete(d.token);

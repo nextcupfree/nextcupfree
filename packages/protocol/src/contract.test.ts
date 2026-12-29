@@ -768,8 +768,8 @@ describe("languages", () => {
 });
 
 describe("version", () => {
-  it("is 0.1.3 in the spec and the package constant", () => {
-    expect(spec.info.version).toBe("0.1.3");
+  it("is 0.1.4 in the spec and the package constant", () => {
+    expect(spec.info.version).toBe("0.1.4");
     expect(PROTOCOL_VERSION).toBe(spec.info.version);
   });
 });
@@ -939,5 +939,41 @@ describe("behaviour added in 0.1.3", () => {
     }
     expect(query({ dataset: "feedbacks" })).toBe(false);
     expect(protocolDoc).toContain("### Письмо о низкой оценке");
+  });
+});
+
+describe("behaviour added in 0.1.4", () => {
+  const offer = { programId: "prg_1", counter: "stamps", amount: 1, validDays: 7 };
+
+  it("attaches a Personal offer to a Broadcast and removes it with null", () => {
+    const input = componentValidator("BroadcastInput");
+    const base = { title: "Ждём вас", body: "Приходите на кофе", segmentId: "seg_1" };
+    expect(input({ ...base, offer }), JSON.stringify(input.errors)).toBe(true);
+    for (const bad of [{ ...offer, amount: 0 }, { ...offer, amount: 1001 }, { ...offer, validDays: 0 }, { ...offer, validDays: 31 }, { ...offer, percent: 5 }, { counter: "stamps", amount: 1, validDays: 7 }]) {
+      expect(input({ ...base, offer: bad }), JSON.stringify(bad)).toBe(false);
+    }
+    const patch = componentValidator("BroadcastPatch");
+    expect(patch({ offer }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ offer: null }), JSON.stringify(patch.errors)).toBe(true);
+    const broadcast = componentValidator("Broadcast");
+    expect(broadcast({ ...base, id: "brd_1", status: "sent", createdAt: "2026-12-29T10:00:00Z", offer }), JSON.stringify(broadcast.errors)).toBe(true);
+  });
+
+  it("attaches a Personal offer to the winBack rule only", () => {
+    const reminders = componentValidator("Reminders");
+    const rule = { counter: "stamps", amount: 1, validDays: 7 };
+    expect(reminders({ winBack: { afterDays: 30, offer: rule } }), JSON.stringify(reminders.errors)).toBe(true);
+    expect(reminders({ winBack: { afterDays: 30, offer } })).toBe(false);
+    expect(reminders({ almostThere: { afterDays: 7, offer: rule } })).toBe(false);
+  });
+
+  it("shows live offers on the Customer and writes the Operation kind offer", () => {
+    const customer = componentValidator("Customer");
+    const base = { id: "cus_1", marker: "🦊 47", pushReady: true, balances: {} };
+    const live = { id: "ofr_1", programId: "prg_1", counter: "stamps", amount: 1, expiresAt: "2027-01-05T21:00:00Z" };
+    expect(customer({ ...base, offers: [live] }), JSON.stringify(customer.errors)).toBe(true);
+    expect(customer({ ...base, offers: [{ ...live, expiresAt: undefined }] })).toBe(false);
+    expect((spec.components.schemas["Operation"]?.["properties"] as Record<string, Schema>)["kind"]?.["enum"]).toContain("offer");
+    expect(protocolDoc).toContain("## Персональные предложения");
   });
 });

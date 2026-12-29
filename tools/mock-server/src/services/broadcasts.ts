@@ -11,6 +11,7 @@ import type { BroadcastRec, BroadcastRecipientRec, CustomerRec, S } from "../sto
 import type { StaffCaller } from "./access.ts";
 import { applyFilters } from "./filter.ts";
 import { broadcastsSince, weeklyNotifications } from "./notification-quota.ts";
+import { checkBroadcastOffer, createOffer, prepareOffer } from "./offers.ts";
 import { activeSurveyAllowed, hasAnswered } from "./surveys.ts";
 import { broadcast as view, isPushReady, staffCustomer } from "./views.ts";
 
@@ -72,6 +73,7 @@ export function send(app: App, caller: StaffCaller, broadcastId: string): S["Bro
     if (!hasFeature(plan, surveysFeature)) throw featureNotInPlan(surveysFeature);
     if (app.store.surveys.get(b.surveyId)?.status !== "active") throw invalid("surveyId", "the survey is not active", { reason: "notActive" });
   }
+  if (b.offer !== undefined) checkBroadcastOffer(app, b.businessId, b.offer, true);
 
   const surveyId = b.surveyId;
   const ready = candidates(app, caller, filters).filter((c) => surveyId === undefined || !hasAnswered(app, surveyId, c.id));
@@ -148,15 +150,27 @@ function dispatch(app: App, b: BroadcastRec | undefined, r: BroadcastRecipientRe
     log.debug("recipient skipped", { broadcastId: b.id, reason: customer ? "not push-ready" : "customer gone" });
     return;
   }
+  const offer = b.offer;
+  const program = offer && app.store.programs.get(offer.programId);
+  if (offer && (!program?.active || !(offer.counter in program.counters))) {
+    r.state = "skipped";
+    log.debug("recipient skipped", { broadcastId: b.id, reason: "offer program off" });
+    return;
+  }
+  const prepared = offer && prepareOffer(app, b.businessId, offer, b.body, timeZoneOf(app, customer.id));
   recordNotification(app, customer.id, {
     kind: "broadcast",
     title: b.title,
-    body: b.body,
+    body: prepared?.body ?? b.body,
     businessId: b.businessId,
     ...(b.url !== undefined ? { url: b.url } : {}),
     ...(b.imageUrl !== undefined ? { imageUrl: b.imageUrl } : {}),
     ...(b.surveyId !== undefined ? { surveyId: b.surveyId } : {}),
   }, { businessId: b.businessId, broadcastId: b.id });
+  if (offer && prepared) {
+    const { programId, counter, amount } = offer;
+    createOffer(app, { businessId: b.businessId, customerId: customer.id, broadcastId: b.id, programId, counter, amount, expiresAt: prepared.expiresAt });
+  }
   r.state = "dispatched";
   b.delivered = (b.delivered ?? 0) + 1;
 }

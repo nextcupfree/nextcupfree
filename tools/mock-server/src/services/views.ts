@@ -7,6 +7,7 @@ import { birthdayFeature, brandingFeature, effectivePlan, happyHoursFeature, has
 import { tierOf, tierValue } from "../models/tiers.ts";
 import { customerBirthdayBonus, guestBirthday } from "./birthday.ts";
 import { timeZoneOf } from "./broadcasts.ts";
+import { customerOffers } from "./offers.ts";
 import { guestSurvey, pendingSurveyReward } from "./surveys.ts";
 import { guestPartnerOffers } from "./partners.ts";
 import type {
@@ -110,6 +111,7 @@ export function guestCustomer(app: App, c: CustomerRec): S["Customer"] {
       ...balanceExpiries(app, c),
       ...customerTiers(app, c, true),
       ...customerBirthdayBonus(app, c, true),
+      ...customerOffers(app, c),
       lastSeenAt: iso(c.lastSeenAt),
     },
     c.attrs,
@@ -128,6 +130,7 @@ export function staffCustomer(app: App, c: CustomerRec, viewer: Viewer = "cashie
       ...balanceExpiries(app, c),
       ...customerTiers(app, c, false),
       ...customerBirthdayBonus(app, c, false),
+      ...customerOffers(app, c),
       lastSeenAt: iso(c.lastSeenAt),
       marketingConsent: c.consent !== undefined,
       createdAt: iso(c.createdAt),
@@ -318,7 +321,7 @@ export function broadcast(b: BroadcastRec, viewer: Viewer): S["Broadcast"] {
   return withAttrs(
     optional(
       { id: b.id, title: b.title, body: b.body, segmentId: b.segmentId, status: b.status, createdAt: iso(b.createdAt) },
-      { imageUrl: b.imageUrl, url: b.url, surveyId: b.surveyId, scheduledAt: b.scheduledAt, recipients: b.recipients, delivered: b.delivered },
+      { imageUrl: b.imageUrl, url: b.url, surveyId: b.surveyId, offer: b.offer, scheduledAt: b.scheduledAt, recipients: b.recipients, delivered: b.delivered },
     ),
     b.attrs,
     viewer,

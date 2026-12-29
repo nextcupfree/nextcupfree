@@ -3,6 +3,7 @@ import { invalid as invalidField } from "../platform/errors.ts";
 import type { S } from "../store/store.ts";
 import { validateBirthday } from "./birthday.ts";
 import { validateHappyHours } from "./happy-hours.ts";
+import { validateOffer } from "./offer.ts";
 import { validateReferral } from "./referral.ts";
 import { validateExpiring, validateReminders } from "./reminder.ts";
 import { validateTiers } from "./tiers.ts";
@@ -43,6 +44,8 @@ export function validateProgramConfig(config: Config, prefix = ""): void {
   }
   const expiring = Object.values(config.counters).flatMap((c) => (c.expireAfterDays === undefined ? [] : [c.expireAfterDays]));
   validateExpiring(config.reminders, expiring, prefix);
+  const winBackOffer = config.reminders?.winBack?.offer;
+  if (winBackOffer) validateOffer(config, winBackOffer, `${prefix}reminders.winBack.offer`);
   validateReferral(config, prefix);
   validateTiers(config, prefix);
   validateHappyHours(config, prefix);
