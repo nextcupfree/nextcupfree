@@ -9,6 +9,7 @@ import { passCodeLength } from "../models/wallet.ts";
 import type { Attrs, CustomerRec, RegisterRec, S } from "../store/store.ts";
 import { type GuestCaller, registerFor, type StaffCaller } from "./access.ts";
 import { patchScope } from "./attrs.ts";
+import { forgetBagCodes } from "./bag-codes.ts";
 import { forgetClaims } from "./card-imports.ts";
 import { deleteFeedbackOf } from "./feedback.ts";
 import { deleteOffersOf } from "./offers.ts";
@@ -121,6 +122,7 @@ export function deleteGuest(app: App, caller: GuestCaller): void {
   const customers = app.store.customersOfGuest(guestId);
   const ids = new Set(customers.map((c) => c.id));
   forgetClaims(app, ids);
+  forgetBagCodes(app, ids);
   forgetReferrals(app, ids);
   deleteFeedbackOf(app, ids);
   deleteResponsesOf(app, ids);

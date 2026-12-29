@@ -16,6 +16,7 @@ import { cashierSeesCustomer, type StaffCaller, worksIn } from "./access.ts";
 import { initialAttrs } from "./attrs.ts";
 import { cancelRecipients } from "./broadcasts.ts";
 import { checkBroadcastOffer } from "./offers.ts";
+import { codeBatchesOf, codeBatchView } from "./bag-codes.ts";
 import { cardImportsOf, deleteCardImport } from "./card-imports.ts";
 import { feedbackOf, patchFeedback } from "./feedback.ts";
 import { imagesOf, removeImage } from "./images.ts";
@@ -159,6 +160,14 @@ const kinds: Record<string, Kind> = {
     cashierReads: () => false,
     hasAttrs: false,
     remove: (app, _c, rec) => deleteCardImport(app, rec.id),
+  },
+
+  "code-batch": {
+    all: (app, businessId) => codeBatchesOf(app, businessId),
+    view: (app, rec) => codeBatchView(app, app.store.codeBatches.get(rec.id) ?? (rec as never)),
+    cashierList: false,
+    cashierReads: () => false,
+    hasAttrs: false,
   },
 
   feedback: {

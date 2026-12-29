@@ -42,6 +42,14 @@ export function commands({ t }: Context) {
     /** Owner issues a new 90-day Claim link for a Card import; the earlier link stops working. */
     cardImportLink: (input: Body<"cardImportLink">, o?: CommandOptions): Promise<Ok<"cardImportLink">> => run("cardImport.link", input, o),
     /**
+     * Owner issues a Code batch of 1-480 Bag codes, 1 unit of the counter each. Always give `idempotencyKey`
+     * and reuse it on retries: a replay answers the same batch with new codes instead of the unused ones. The
+     * response is the only place with the links of the codes.
+     */
+    codeBatchCreate: (input: Body<"codeBatchCreate">, o?: CommandOptions): Promise<Ok<"codeBatchCreate">> => run("codeBatch.create", input, o),
+    /** Owner cancels a Code batch: its unused Bag codes stop working, the Stamps already given stay. */
+    codeBatchCancel: (input: Body<"codeBatchCancel">, o?: CommandOptions): Promise<Ok<"codeBatchCancel">> => run("codeBatch.cancel", input, o),
+    /**
      * Owner starts a Plan payment for a Plan offer of `/meta`; the response is
      * `pending` with `confirmationUrl`, the payment page of the provider.
      */

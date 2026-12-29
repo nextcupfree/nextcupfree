@@ -603,6 +603,14 @@ export function claimToken(link: CardImportLink): string {
   return token;
 }
 
+/** The code of a Bag code link (`<guest app>/bag?code=<code>`). */
+export function bagCode(link: string | undefined): string {
+  const url = new URL(link ?? "missing:link");
+  const code = url.searchParams.get("code");
+  if (!url.pathname.endsWith("/bag") || !code) throw new Error("not a Bag code link");
+  return code;
+}
+
 /** A provider account as the simulated provider reports it. */
 export type SocialAccount = { subject: string; email?: string; emailVerified?: boolean };
 

@@ -8,6 +8,7 @@ import { guestOf, maybeDevice, maybeGuest } from "../services/access.ts";
 import { deleteGuest, guestCode, patchClientAttrs, subscribePush, withdrawConsent } from "../services/guest.ts";
 import { authenticationOptions, passkeyView, registrationOptions, verifyAuthentication, verifyRegistration } from "../services/passkeys.ts";
 import { attachDevice, claimInstall, createInstallLink, installManifest, recoveryInfo, requestRecoveryEmail, verifyRecoveryEmail } from "../services/recovery.ts";
+import { takeBagCode } from "../services/bag-codes.ts";
 import { claimCardImport } from "../services/card-imports.ts";
 import { sendFeedback } from "../services/feedback.ts";
 import { answerSurvey } from "../services/surveys.ts";
@@ -41,6 +42,7 @@ export const guestHandlers: Handlers = {
     const r = claimInstall(ctx.app, maybeDevice(ctx), (ctx.body as S["TokenInput"]).token, ctx.secure);
     return { status: 200, body: r.cards, cookies: [r.cookie] };
   },
+  useBagCode: (ctx) => takeBagCode(ctx.app, maybeDevice(ctx), (ctx.body as S["BagCodeInput"]).code, ctx.secure),
   claimCardImport: (ctx) => claimCardImport(ctx.app, maybeDevice(ctx), (ctx.body as S["TokenInput"]).token, ctx.secure),
   createReferralLink: (ctx) => ok(referralLink(ctx.app, guestOf(ctx), ctx.params["customerId"] ?? "")),
   acceptReferral: (ctx) => acceptReferral(ctx.app, maybeDevice(ctx), (ctx.body as S["ReferralCodeInput"]).code, ctx.secure),
