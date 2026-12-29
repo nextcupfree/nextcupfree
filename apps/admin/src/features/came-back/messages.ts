@@ -44,7 +44,7 @@ export const cameBackMessages = defineMessages({
     "empty.broadcasts": "Create a broadcast",
     "empty.reminders": "Turn on reminders in a program",
     "total.cameBack": "Came back",
-    "total.cameBackHint": "Guests who had not come for {days} days or more and came after a message, of {away} guests like that who got one.",
+    "total.cameBackHint": "Guests who had not come for {days} days or more and came after a message. Guests like that who got one: {away}.",
     "total.receipts": "Receipts of these guests",
     "total.receiptsHint": "Only for the day the guest came back, and only in programs where the cashier enters the receipt amount.",
     "table.title": "By message",

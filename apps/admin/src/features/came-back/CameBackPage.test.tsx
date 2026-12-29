@@ -50,7 +50,7 @@ describe("CameBackPage", () => {
     expect(within(within(rows).getByRole("row", { name: /Новое меню/ })).queryByText(/Still counting/)).toBeNull();
     const total = screen.getByRole("region", { name: "Came back" });
     expect(within(total).getByText("1")).toBeTruthy();
-    expect(within(total).getByText(/of 3 guests/)).toBeTruthy();
+    expect(within(total).getByText(/who got one: 3\./)).toBeTruthy();
   });
 
   it("shows receipts only when there are some", async () => {

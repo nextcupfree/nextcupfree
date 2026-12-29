@@ -1,4 +1,4 @@
-// Rows for the "Guests we brought back" report: one row per message, Scan or receipt with its exact time
+// Rows for the "Guests who came back" report: one row per message, Scan or receipt with its exact time
 // (`id` as a dimension, `min:createdAt` as a measure).
 import type { Client } from "@nextcupfree/sdk";
 import { rowsSince } from "../../shared/all-rows.ts";

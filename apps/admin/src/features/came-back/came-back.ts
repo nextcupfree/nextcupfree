@@ -1,4 +1,4 @@
-// "Guests we brought back": visits that followed a Broadcast or a Reminder. A visit after a message is not
+// "Guests who came back": visits that followed a Broadcast or a Reminder. A visit after a message is not
 // proof that the message caused it. Pure functions over the rows of `load-came-back.ts`.
 // The rules are described in docs/architecture.md; the server's weekly email must count the same way.
 import { dayNumberIn } from "../../shared/day-number.ts";
