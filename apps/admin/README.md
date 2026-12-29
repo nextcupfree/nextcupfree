@@ -42,7 +42,8 @@ The Playwright E2E suite runs this pass and more automatically: `pnpm e2e` ([too
 | `/` | `app` | staff | remembered Register, else `/registers` (an Owner without Locations goes to `/quick-start`) |
 | `/registers` | `registers` | staff | Register picker by Location |
 | `/registers/:registerId` | `scan-feed`, `accrual`, `redemption`, `guest-code`, `adjustment` | staff | Scan feed and the selected Customer (`?customer=`) |
-| `/account` | `account` | staff | profile, passkeys, language (also saved as the own Staff `locale`), sign out |
+| `/unsubscribe` | `weekly-email` | anyone | the link of a Weekly email (`?token=`): the button turns the email off without signing in |
+| `/account` | `account` | staff | profile, passkeys, an Owner's Weekly email switch, language (also saved as the own Staff `locale`), sign out |
 | `/operations` | `operations` | staff | Operation log |
 | `/quick-start` | `quick-start` | Owner | from a Program template to the test Scan and the first Accrual; the step follows from the data, nothing is stored |
 | `/setup` | `business` | Owner | Business name, Locations, Registers, quotas |
