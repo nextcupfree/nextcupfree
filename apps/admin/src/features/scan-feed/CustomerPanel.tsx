@@ -1,4 +1,4 @@
-import { formatUnits, resolveMechanic } from "@nextcupfree/mechanics";
+import { formatUnits, offerFit, resolveMechanic } from "@nextcupfree/mechanics";
 import { Button, Card, GuestMarker, Stack, useFormatters, useLocale, useT } from "@nextcupfree/ui";
 import { useState, type Dispatch } from "react";
 import { AccrualButtons, ReceiptAccrualForm } from "../accrual/index.ts";
@@ -38,17 +38,27 @@ function BirthdayFlag({ program, status, byReceipt }: { program: ProgramEntity; 
   );
 }
 
-/** The Personal offer the next accrual of the Program uses: the one that ends first (`Customer.offers` is sorted so). */
+/**
+ * The Personal offer the next accrual of the Program uses: the one that ends first (`Customer.offers` is sorted so)
+ * and has room on the card. It promises only what fits.
+ */
 function OfferFlag({ customer, program }: { customer: Customer; program: ProgramEntity }) {
   const t = useT(scanFeedMessages);
   const { locale } = useLocale();
   const { formatDate } = useFormatters();
   const now = useNow(60_000);
-  const offer = customer.offers?.find((o) => o.programId === program.id && Date.parse(o.expiresAt) > now);
-  if (!offer) return null;
+  const open = (customer.offers ?? []).flatMap((offer) => {
+    if (offer.programId !== program.id || Date.parse(offer.expiresAt) <= now) return [];
+    const fit = offerFit(program, customer.balances[program.id]?.[offer.counter] ?? 0, offer);
+    return fit ? [{ offer, fit }] : [];
+  });
+  const next = open.find(({ fit }) => fit.max > 0) ?? open[0];
+  if (!next) return null;
+  const { offer, fit } = next;
   // `expiresAt` is the midnight after the last day.
   const date = formatDate(Date.parse(offer.expiresAt) - 1, "dayMonth");
-  return <p className="ncf-offer-flag">{t("panel.offer", { units: formatUnits(locale, program, offer.amount), date })}</p>;
+  const key = fit.max === 0 ? "panel.offerWaits" : fit.sure ? "panel.offer" : "panel.offerUpTo";
+  return <p className="ncf-offer-flag">{t(key, { units: formatUnits(locale, program, fit.max), date })}</p>;
 }
 
 const nameMax = 40;

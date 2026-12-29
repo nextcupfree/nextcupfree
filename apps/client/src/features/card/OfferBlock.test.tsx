@@ -26,6 +26,18 @@ describe("OfferBlock", () => {
     expect(await screen.findByText(/Each purchase adds one bonus/)).toBeTruthy();
   });
 
+  // The card holds 6 without carry-over and an accrual adds up to 3.
+  it.each([
+    [1, "Added with your next purchase.", null],
+    [3, "Added with your next purchase.", "If the card fills up, only the part that fits is added."],
+    [5, "No room on the card for the bonus yet: it is added with a purchase after you get your reward.", null],
+  ])("with %i stamps promises only what fits", async (stamps, text, note) => {
+    const cards = cardsState([card({ customer: customer({ offers: [offer({ amount: 2 })], balances: { prg_1: { stamps } } }) })]);
+    renderApp({ route: "/cards/bus_1", cards });
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.queryByText(/only the part that fits/)?.textContent ?? null).toBe(note);
+  });
+
   it("is absent without offers and after the deadline", async () => {
     for (const cards of [withOffers(), withOffers(offer({ expiresAt: new Date(Date.now() - 1000).toISOString() }))]) {
       const { unmount } = renderApp({ route: "/cards/bus_1", cards });

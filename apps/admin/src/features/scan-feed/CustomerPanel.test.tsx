@@ -274,12 +274,24 @@ describe("Customer panel: tiers and bonuses", () => {
 
 describe("Customer panel: a Personal offer", () => {
   const offer = (id: string, amount: number, expiresAt: Date) => ({ id, programId: "prg_1", counter: "stamps", amount, expiresAt: expiresAt.toISOString() });
-  const panelWith = (offers: ReturnType<typeof offer>[]) => openPanel(panelServer({ "GET /registers/reg_1/scans": () => ({ body: { items: [feedScan({ customer: customer({ offers }) })] } }) }));
+  const panelWith = (offers: ReturnType<typeof offer>[], stamps = 1) =>
+    openPanel(panelServer({ "GET /registers/reg_1/scans": () => ({ body: { items: [feedScan({ customer: customer({ offers, balances: { prg_1: { stamps } } }) })] } }) }));
 
   it("shows the one the next accrual uses, with its last day", async () => {
     const panel = await panelWith([offer("ofr_1", 2, new Date(2099, 0, 6)), offer("ofr_2", 1, new Date(2099, 0, 9))]);
     expect(await within(panel).findByText("🎁 +2 stamps with this accrual, until January 5")).toBeTruthy();
     expect(within(panel).getAllByText(/🎁/)).toHaveLength(1);
+  });
+
+  // The card holds 6 without carry-over and an accrual adds up to 3.
+  it.each([
+    [2, 3, "🎁 Up to +3 stamps with this accrual, until January 5"],
+    [3, 3, "🎁 Up to +2 stamps with this accrual, until January 5"],
+    [5, 2, "🎁 No room on the card for the bonus: it waits until January 5"],
+    [6, 2, "🎁 No room on the card for the bonus: it waits until January 5"],
+  ])("with %i stamps promises only what fits of +%i", async (stamps, amount, text) => {
+    const panel = await panelWith([offer("ofr_1", amount, new Date(2099, 0, 6))], stamps);
+    expect(await within(panel).findByText(text)).toBeTruthy();
   });
 
   it("does not show an expired one", async () => {

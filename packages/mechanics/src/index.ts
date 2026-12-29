@@ -46,4 +46,5 @@ export type {
   ViewProps,
 } from "./types.ts";
 export { formatRubles } from "./money.ts";
+export { offerFit, type OfferFit } from "./offer-fit.ts";
 export { formatUnits } from "./units.ts";

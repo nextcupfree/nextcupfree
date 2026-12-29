@@ -1,4 +1,4 @@
-import { formatUnits } from "@nextcupfree/mechanics";
+import { formatUnits, offerFit } from "@nextcupfree/mechanics";
 import { formatNumber, useFormatters, useLocale, useT } from "@nextcupfree/ui";
 import { useEffect, useState } from "react";
 import type { GuestCard } from "../../shared/types.ts";
@@ -31,6 +31,12 @@ export function OfferBlock({ card }: { card: GuestCard }) {
     };
   }, [next, now]);
   if (offers.length === 0) return null;
+  const fits = offers.flatMap((o) => {
+    const program = card.programs.find((p) => p.id === o.programId);
+    const fit = program && offerFit(program, card.customer.balances[o.programId]?.[o.counter] ?? 0, o);
+    return fit ? [fit] : [];
+  });
+  const waits = fits.length > 0 && fits.every((fit) => fit.max === 0);
   return (
     <section className="ncf-offers" aria-label={t("offer.label")}>
       <ul>
@@ -42,9 +48,10 @@ export function OfferBlock({ card }: { card: GuestCard }) {
         })}
       </ul>
       <p className="ncf-muted">
-        {t("offer.next")}
+        {t(waits ? "offer.waits" : "offer.next")}
         {offers.length > 1 ? ` ${t("offer.onePerPurchase")}` : null}
       </p>
+      {!waits && fits.some((fit) => !fit.sure) ? <p className="ncf-muted">{t("offer.partial")}</p> : null}
     </section>
   );
 }
