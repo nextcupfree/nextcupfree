@@ -52,7 +52,7 @@
       "required": ["dataset"],
       "additionalProperties": false,
       "properties": {
-        "dataset": { "type": "string", "pattern": "^(customers|operations|scans|redemptions|notifications|feedback|feedbackReasons|entities:x-[a-z][a-z0-9-]{0,31})$" },
+        "dataset": { "type": "string", "pattern": "^(customers|operations|scans|redemptions|notifications|feedback|feedbackReasons|packEntries|entities:x-[a-z][a-z0-9-]{0,31})$" },
         "measures": { "type": "array", "items": { "type": "string", "pattern": "^(count|countDistinct:.+|(sum|avg|min|max):.+)$" } },
         "dimensions": { "type": "array", "items": { "type": "string" } },
         "filters": {

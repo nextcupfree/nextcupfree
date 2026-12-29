@@ -58,6 +58,7 @@ const expected: Record<string, string> = {
   "POST /guest/customers/{customerId}/referral-link": "createReferralLink",
   "POST /guest/referrals/accept": "acceptReferral",
   "POST /guest/customers/{customerId}/feedback": "createFeedback",
+  "GET /guest/customers/{customerId}/pack-entries": "listGuestPackEntries",
   "POST /guest/customers/{customerId}/survey-responses": "createSurveyResponse",
   "POST /guest/partner-offers/{partnerId}/join": "joinPartner",
   "POST /guest/customers/{customerId}/wallet-passes": "createWalletPass",
@@ -122,6 +123,10 @@ const expected: Record<string, string> = {
   "POST /commands/cardImport.link": "cardImportLink",
   "POST /commands/codeBatch.create": "codeBatchCreate",
   "POST /commands/codeBatch.cancel": "codeBatchCancel",
+  "POST /commands/pack.sell": "packSell",
+  "POST /commands/pack.use": "packUse",
+  "POST /commands/pack.undo": "packUndo",
+  "POST /commands/pack.refund": "packRefund",
   "POST /commands/planPayment.create": "createPlanPayment",
   "POST /commands/partnerInvite.create": "createPartnerInvite",
   "POST /commands/partnerInvite.accept": "acceptPartnerInvite",
@@ -222,10 +227,10 @@ describe("operation conventions", () => {
       return Object.keys(map).sort();
     };
     expect(events("GET /registers/{registerId}/events")).toEqual(
-      ["accrual.created", "customer.pushReady", "redemption.confirmed", "redemption.expired", "redemption.requested", "scan.created"].sort(),
+      ["accrual.created", "customer.pushReady", "pack.changed", "redemption.confirmed", "redemption.expired", "redemption.requested", "scan.created"].sort(),
     );
     expect(events("GET /guest/events")).toEqual(
-      ["accrual.created", "customer.pushReady", "redemption.confirmed", "redemption.expired", "redemption.requested"].sort(),
+      ["accrual.created", "customer.pushReady", "pack.changed", "redemption.confirmed", "redemption.expired", "redemption.requested"].sort(),
     );
   });
 });
@@ -772,8 +777,8 @@ describe("languages", () => {
 });
 
 describe("version", () => {
-  it("is 0.1.6 in the spec and the package constant", () => {
-    expect(spec.info.version).toBe("0.1.6");
+  it("is 0.1.7 in the spec and the package constant", () => {
+    expect(spec.info.version).toBe("0.1.7");
     expect(PROTOCOL_VERSION).toBe(spec.info.version);
   });
 });
@@ -1037,5 +1042,49 @@ describe("behaviour added in 0.1.6", () => {
     expect((spec.components.schemas["Operation"]?.["properties"] as Record<string, Schema>)["kind"]?.["enum"]).toContain("bagCode");
     const pattern = new RegExp(String(spec.components.schemas["EntityKind"]?.["pattern"]));
     expect(pattern.test("code-batch")).toBe(true);
+  });
+});
+
+describe("behaviour added in 0.1.7", () => {
+  it("validates the Prepaid pack examples of docs/protocol.md", () => {
+    for (const [marker, schema] of [
+      ["### Вид абонемента", "PackType"],
+      ["### Проданный абонемент", "PrepaidPack"],
+      ["### Что видят кассир и гость", "CustomerPack"],
+    ] as const) {
+      const validate = componentValidator(schema);
+      expect(validate(jsonBlockAfter(marker)), `${schema}: ${JSON.stringify(validate.errors)}`).toBe(true);
+    }
+  });
+
+  it("takes the terms the Cashier saw to sell a pack", () => {
+    const validate = componentValidator("PackSellInput");
+    const input = { customerId: "cus_1", packTypeId: "pkt_1", units: 10, price: { amount: 160000, currency: "RUB" }, registerId: "reg_1" };
+    expect(validate(input), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ ...input, price: undefined })).toBe(false);
+    expect(validate({ ...input, registerId: undefined })).toBe(false);
+  });
+
+  it("needs a register to write units off and only the entry to undo", () => {
+    const use = componentValidator("PackUseInput");
+    expect(use({ packId: "ppk_1", units: 1, registerId: "reg_1" }), JSON.stringify(use.errors)).toBe(true);
+    expect(use({ packId: "ppk_1", units: 1 })).toBe(false);
+    const undo = componentValidator("PackUndoInput");
+    expect(undo({ entryId: "pen_1" }), JSON.stringify(undo.errors)).toBe(true);
+    expect(undo({ packId: "ppk_1" })).toBe(false);
+  });
+
+  it("hides the Staff member and the amount from the guest", () => {
+    const properties = Object.keys(spec.components.schemas["GuestPackEntry"]?.["properties"] as Record<string, Schema>);
+    expect(properties).not.toContain("staffId");
+    expect(properties).not.toContain("amount");
+  });
+
+  it("knows the kinds, the notification and the dataset", () => {
+    const kinds = new RegExp(String(spec.components.schemas["EntityKind"]?.["pattern"]));
+    for (const kind of ["pack-type", "prepaid-pack"]) expect(kinds.test(kind), kind).toBe(true);
+    expect(new RegExp(String(spec.components.schemas["QueryDataset"]?.["pattern"])).test("packEntries")).toBe(true);
+    const payload = spec.components.schemas["NotificationPayload"]?.["properties"] as Record<string, Schema>;
+    expect(payload["kind"]?.["enum"]).toContain("pack.used");
   });
 });
