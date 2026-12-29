@@ -266,6 +266,40 @@ export type BagCodeRec = {
   /** The Customer that got the unit; follows recovery merges, cleared by `DELETE /guest`. */
   customerId?: string;
 };
+/** What the Owner offers as a Prepaid pack (docs/protocol.md «Абонементы»). */
+export type PackTypeRec = { id: string; businessId: string; title: string; units: number; price: number; active: boolean; createdAt: number };
+/** A sold Prepaid pack: a copy of the terms; `left` is the sum of `units` of its entries. Prices in kopecks. */
+export type PackRec = {
+  id: string;
+  businessId: string;
+  packTypeId: string;
+  /** Follows recovery merges; stays when the guest deletes their data. */
+  customerId: string;
+  title: string;
+  units: number;
+  left: number;
+  price: number;
+  status: S["PackStatus"];
+  refundAmount?: number;
+  /** Who sold it and where. */
+  staffId: string;
+  registerId: string;
+  createdAt: number;
+  closedAt?: number;
+};
+/** An immutable Pack entry. */
+export type PackEntryRec = {
+  id: string;
+  businessId: string;
+  packId: string;
+  kind: S["PackEntryKind"];
+  units: number;
+  amount: number;
+  staffId?: string;
+  registerId?: string;
+  undoes?: string;
+  createdAt: number;
+};
 /** A Plan payment; the simulated provider settles it (`/_dev/checkout/{id}`, `/_test/plan-payments/{id}/settle`). */
 export type PlanPaymentRec = {
   id: string;
@@ -462,6 +496,10 @@ export class Store {
   scans = new Map<string, ScanRec>();
   operations = new Map<string, OperationRec>();
   redemptions = new Map<string, RedemptionRec>();
+  packTypes = new Map<string, PackTypeRec>();
+  packs = new Map<string, PackRec>();
+  /** In the order they were written. */
+  packEntries = new Map<string, PackEntryRec>();
   segments = new Map<string, SegmentRec>();
   broadcasts = new Map<string, BroadcastRec>();
   /** By `${broadcastId}:${customerId}`. */

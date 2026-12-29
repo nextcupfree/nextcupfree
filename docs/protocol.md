@@ -2,7 +2,7 @@
 
 # Протокол v0.1 — черновик
 
-> **Статус: v0.1 (`0.1.6`), контракт закреплён.** Транспорт: REST + SSE. Весь протокол формально описан в [`packages/protocol/openapi/openapi.yaml`](../packages/protocol/openapi/openapi.yaml), документы вне HTTP — в [`packages/protocol/schemas`](../packages/protocol/schemas). Сервер реализует весь контракт. Этот документ задаёт смысл протокола.
+> **Статус: v0.1 (`0.1.7`), контракт закреплён.** Транспорт: REST + SSE. Весь протокол формально описан в [`packages/protocol/openapi/openapi.yaml`](../packages/protocol/openapi/openapi.yaml), документы вне HTTP — в [`packages/protocol/schemas`](../packages/protocol/schemas). Сервер реализует весь контракт. Этот документ задаёт смысл протокола.
 
 ## Общее
 
@@ -33,7 +33,7 @@
 
 `GET /meta` → 
 ```json
-{ "protocol": "0.1.6", "supports": ">=0.1.0 <0.2.0", "vapidPublicKey": "B...", "limits": { "queryMaxRows": 10000 } }
+{ "protocol": "0.1.7", "supports": ">=0.1.0 <0.2.0", "vapidPublicKey": "B...", "limits": { "queryMaxRows": 10000 } }
 ```
 
 `vapidPublicKey` есть, только когда на сервере настроены уведомления. `planOffers` — что владелец может оплатить онлайн (см. «Оплата тарифа»); нет поля или пустой список — онлайн-оплата выключена. `socialProviders` — включённые на сервере провайдеры входа (`telegram`, `yandex`, `vk`, `google`, `apple`), см. «Вход через провайдеров»; нет поля или пустой список — вход через провайдеров выключен. `walletProviders` — включённые кошельки (`apple`, `google`), см. «Карты в Wallet»; нет поля или пустой список — карты в Wallet выключены.
@@ -85,12 +85,14 @@
 | `register` | `locationId`, `name`, `code` (Register code, выдаёт сервер) |
 | `staff` | `role: owner\|cashier`, `locationIds?` (точки кассира, см. «Точки программы и кассира»), `displayName`, `email?`, `locale?` (язык сотрудника; `email` и `locale` видят только сам сотрудник и Owner, см. «Языки»), `lowRatingEmails?` (письма о низких оценках, см. «Отзывы владельцу»; каждый Owner видит только свою настройку), `weeklyEmails?` (письмо недели, см. «Письмо недели»; видно так же) |
 | `program` | `mechanic`, `counters`, `rewards`, `reminders?`, `referral?`, `tiers?`, `happyHours?`, `birthday?`, `locationIds?` (точки программы, см. «Точки программы и кассира»), `assetPack`, `active` |
-| `customer` | `marker`, `pushReady`, `balances: { [programId]: { [counter]: number } }`, `balanceExpiresAt?: { [programId]: { [counter]: время } }` (когда сгорит баланс, см. «Баллы, чеки и сгорание»), `tiers?: { [programId]: { level, value, next? } }` (уровень, см. «Уровни»), `birthdayBonus?: { [programId]: статус }` (подарок ко дню рождения, без самой даты, см. «День рождения»), `offers?: [{ id, programId, counter, amount, expiresAt }]` (действующие предложения, см. «Персональные предложения»), `lastSeenAt` |
+| `customer` | `marker`, `pushReady`, `balances: { [programId]: { [counter]: number } }`, `balanceExpiresAt?: { [programId]: { [counter]: время } }` (когда сгорит баланс, см. «Баллы, чеки и сгорание»), `tiers?: { [programId]: { level, value, next? } }` (уровень, см. «Уровни»), `birthdayBonus?: { [programId]: статус }` (подарок ко дню рождения, без самой даты, см. «День рождения»), `offers?: [{ id, programId, counter, amount, expiresAt }]` (действующие предложения, см. «Персональные предложения»), `packs?` (абонементы, см. «Абонементы»), `lastSeenAt` |
 | `segment` | `query` (язык отчётов, набор данных `customers`) |
 | `broadcast` | `title`, `body`, `imageUrl?`, `url?`, `segmentId`, `surveyId?` (приглашение пройти опрос), `offer?: { programId, counter, amount, validDays }` (см. «Персональные предложения»), `scheduledAt?`, `status` |
 | `image` | `contentType`, `bytes`, `width`, `height`, `url` (загружается через `POST /images`, см. «Картинки и брендинг») |
 | `card-import` | `programId`, `counter`, `amount`, `label?`, `status`, `expiresAt`, `claimedAt?`, `customerId?` (создаётся командой `cardImport.create`, см. «Перенос карт») |
 | `code-batch` | `programId`, `counter`, `status`, `issued`, `used`, `expiresAt`, `cancelledAt?` (создаётся командой `codeBatch.create`, см. «Коды в пакет») |
+| `pack-type` | `title`, `units`, `price`, `active` (вид абонемента, см. «Абонементы») |
+| `prepaid-pack` | `customerId`, `packTypeId`, `title`, `units`, `left`, `price`, `status`, `suggestedRefund?`, `refundAmount?`, `staffId`, `registerId`, `closedAt?` (создаётся командой `pack.sell`, см. «Абонементы») |
 | `plan-payment` | `offerId`, `days`, `price`, `status`, `confirmationUrl?`, `paidFrom?`, `paidUntil?`, `staffId`, `settledAt?` (создаётся командой `planPayment.create`, см. «Оплата тарифа») |
 | `feedback` | `customerId`, `rating`, `reasons?`, `text?`, `locationId?`, `staffId?`, `readAt?`, `resolvedAt?`, `note?` (отзыв гостя владельцу, см. «Отзывы владельцу») |
 | `survey` | `title`, `questions`, `status: draft\|active\|closed`, `showAfterAccrual`, `reward?`, `responses`, `activatedAt?`, `closedAt?` (опрос, см. «Опросы») |
@@ -159,9 +161,9 @@ DELETE /entities/{kind}/{id}
 ```
 
 - `filter` — JSON-массив условий языка отчётов, например `[{"field":"locationId","op":"eq","value":"loc_…"}]`; `cursor` — `nextCursor` предыдущей страницы, `limit` — до 200.
-- Создаются через CRUD только `location`, `register`, `program`, `segment`, `broadcast` (черновиком), `survey` (черновиком, нужна функция тарифа `surveys`) и `x-*`. Бизнес и владелец появляются при регистрации, сотрудники — по приглашению, клиенты — при скане (а также при поиске по Guest code, при переносе карты и по Referral link), операции, списания, переносы карт, оплаты тарифа и партнёрства — командами, отзывы и ответы на опросы — запросом гостя. `operation`, `redemption`, `image`, `card-import` и `plan-payment` только читаются (картинки загружаются через `POST /images`); у `feedback` можно только отметить прочтение (`PATCH` с `{ "read": true }`) и удалить отзыв; `survey-response` можно только читать и удалять; у `partner` меняется только своё предложение (`myOffer`), а удаление заканчивает партнёрство для обоих бизнесов. `segment`, `broadcast`, `image`, `card-import`, `plan-payment`, `feedback`, `survey`, `survey-response` и `partner` видит только Owner.
-- Страницы списка идут от старых записей к новым, кроме `feedback`, `survey` и `survey-response`: они идут от новых к старым.
-- Удаление точки или кассы с историей переводит её в архив, программы — выключает (балансы и журнал остаются). Удаление картинки, которая была логотипом, убирает логотип. Перенос карты удаляется в любом статусе: ожидающая ссылка перестаёт работать, а операция уже забранного переноса остаётся. Клиента удаляет только сам гость (`DELETE /guest`).
+- Создаются через CRUD только `location`, `register`, `program`, `segment`, `broadcast` (черновиком), `survey` (черновиком, нужна функция тарифа `surveys`), `pack-type` и `x-*`. Бизнес и владелец появляются при регистрации, сотрудники — по приглашению, клиенты — при скане (а также при поиске по Guest code, при переносе карты и по Referral link), операции, списания, абонементы, переносы карт, оплаты тарифа и партнёрства — командами, отзывы и ответы на опросы — запросом гостя. `operation`, `redemption`, `image`, `card-import`, `prepaid-pack` и `plan-payment` только читаются (картинки загружаются через `POST /images`); у `feedback` можно только отметить прочтение (`PATCH` с `{ "read": true }`) и удалить отзыв; `survey-response` можно только читать и удалять; у `partner` меняется только своё предложение (`myOffer`), а удаление заканчивает партнёрство для обоих бизнесов. `segment`, `broadcast`, `image`, `card-import`, `prepaid-pack`, `plan-payment`, `feedback`, `survey`, `survey-response` и `partner` видит только Owner.
+- Страницы списка идут от старых записей к новым, кроме `feedback`, `survey`, `survey-response` и `prepaid-pack`: они идут от новых к старым.
+- Удаление точки или кассы с историей переводит её в архив, программы — выключает (балансы и журнал остаются), вида абонемента — тоже выключает. Удаление картинки, которая была логотипом, убирает логотип. Перенос карты удаляется в любом статусе: ожидающая ссылка перестаёт работать, а операция уже забранного переноса остаётся. Клиента удаляет только сам гость (`DELETE /guest`).
 
 Счётчики, операции, подтверждения и тариф через CRUD **не меняются**, только командами ядра.
 
@@ -202,6 +204,10 @@ DELETE /entity-schemas/{kind}
 | `cardImport.link` `{cardImportId}` | Owner | выдаёт переносу новую ссылку на 90 дней, прежняя перестаёт работать (см. «Перенос карт») |
 | `codeBatch.create` `{programId, counter, count}` | Owner | выпускает партию одноразовых кодов в пакет, на любом тарифе (см. «Коды в пакет») |
 | `codeBatch.cancel` `{codeBatchId}` | Owner | отменяет партию: неиспользованные коды перестают работать (см. «Коды в пакет») |
+| `pack.sell` `{customerId, packTypeId, units, price, registerId}` | Cashier, Owner | записывает продажу абонемента (см. «Абонементы») |
+| `pack.use` `{packId, units, registerId}` | Cashier, Owner | списывает единицы абонемента после недавнего скана, без подтверждения гостя (см. «Абонементы») |
+| `pack.undo` `{entryId}` | Cashier, Owner | отменяет последнюю продажу или списание в течение 10 минут (см. «Абонементы») |
+| `pack.refund` `{packId, amount}` | Owner | записывает возврат денег и закрывает абонемент (см. «Абонементы») |
 | `trial.start` (без тела) | Owner | включает пробный период платного тарифа на 14 дней, один раз на бизнес; возвращает бизнес (см. «Тариф и пробный период») |
 | `planPayment.create` `{offerId}` | Owner | начинает оплату тарифа у платёжного провайдера; возвращает оплату с `confirmationUrl` (см. «Оплата тарифа») |
 | `partnerInvite.create` (без тела) | Owner | выдаёт одноразовую ссылку-приглашение партнёра на 7 дней, прежняя перестаёт работать (см. «Партнёры») |
@@ -336,6 +342,7 @@ POST /guest/recovery/email           { email } — по желанию
 POST /guest/recovery/email/verify    { token }
 POST /guest/card-imports/claim       { token } → { businessId, cards } — забрать перенос карты по ссылке
 POST /guest/bag-codes/use            { code } → { businessId, cards } — получить отметку по коду в пакет
+GET  /guest/customers/{id}/pack-entries → { entries } — история абонементов (см. «Абонементы»)
 POST /guest/recovery/social/{provider}/start  { returnTo? } → { authorizeUrl, expiresAt } — «Привязать кабинет»
 POST /guest/recovery/social/complete { state, params } → { outcome: linked | joined, returnTo?, cards }
 DELETE /guest/recovery/social/{provider}       отвязать кабинет
@@ -348,7 +355,7 @@ DELETE /guest                        удаление данных (152-ФЗ)
 - **Подтверждение списания** требует `confirmToken` из уведомления (ADR-0002): одной cookie устройства недостаточно, иначе гость мог бы подтвердить списание без уведомления.
 - **Guest code** живёт 5 минут и обновляется на экране. Если у гостя ещё нет клиента в этом бизнесе, `lookup` на кассе создаёт его так же, как первый скан.
 - **Восстановление.** Passkey и email гость привязывает по желанию. На новом устройстве после входа по passkey или по ссылке из письма устройство становится устройством того же гостя. Если у нового устройства уже были свои клиенты, они объединяются с восстановленными по бизнесам: балансы и журнал сохраняются.
-- **Удаление данных** удаляет гостя, устройства, подписки, согласия, способы восстановления и клиентов во всех бизнесах. Операции и сканирования остаются у бизнесов без связи с человеком (их считают отчёты). У переносов карт, которые забрал этот гость, стираются метка (`label`) и связь с клиентом (`customerId`). Карты в Wallet аннулируются (см. «Карты в Wallet»). Повтор с тем же `Idempotency-Key` и той же cookie устройства возвращает `204` и снова стирает cookie, хотя устройства уже нет; с другим ключом — `UNAUTHENTICATED`.
+- **Удаление данных** удаляет гостя, устройства, подписки, согласия, способы восстановления и клиентов во всех бизнесах. Операции и сканирования остаются у бизнесов без связи с человеком (их считают отчёты). У переносов карт, которые забрал этот гость, стираются метка (`label`) и связь с клиентом (`customerId`). Карты в Wallet аннулируются (см. «Карты в Wallet»). Остаток абонементов пропадает (см. «Абонементы»). Повтор с тем же `Idempotency-Key` и той же cookie устройства возвращает `204` и снова стирает cookie, хотя устройства уже нет; с другим ключом — `UNAUTHENTICATED`.
 
 ### Ссылки на клиентское приложение
 
@@ -384,7 +391,7 @@ DELETE /guest                        удаление данных (152-ФЗ)
 
 ### События гостя
 
-`GET /guest/events` — тот же формат, что у кассы. Приходят только события клиентов этого гостя: `accrual.created`, `customer.pushReady`, `redemption.requested`, `redemption.confirmed`, `redemption.expired`.
+`GET /guest/events` — тот же формат, что у кассы. Приходят только события клиентов этого гостя: `accrual.created`, `customer.pushReady`, `redemption.requested`, `redemption.confirmed`, `redemption.expired`, `pack.changed`.
 
 ## Сотрудники: вход
 
@@ -413,7 +420,8 @@ POST /social/{provider}/return/{app}            форма провайдера 
 
 ```
 GET  /registers/{id}/events     SSE: scan.created, customer.pushReady, accrual.created,
-                                      redemption.requested, redemption.confirmed, redemption.expired
+                                      redemption.requested, redemption.confirmed, redemption.expired,
+                                      pack.changed
 GET  /registers/{id}/scans?since=…   лента за последние 30 минут
 POST /registers/{id}/lookup     { guestCode } → customer   (запасной способ, камера; Guest code или Pass code)
 ```
@@ -465,9 +473,10 @@ POST /registers/{id}/lookup     { guestCode } → customer   (запасной �
 | `operations` | все операции | `id`, `kind` (текст), `customerId`, `programId` (id), `counter` (текст), `amount`, `receiptAmount` (число; сумма чека в копейках, `null`, если её нет), `staffId`, `registerId`, `locationId` (id), `createdAt` (время) |
 | `scans` | все сканы | `id`, `customerId`, `registerId`, `locationId` (id), `createdAt` (время скана) |
 | `redemptions` | все списания | `id`, `customerId`, `programId` (id), `kind` (текст: `reward`, `discount`), `rewardId` (у скидки `null`), `counter`, `status` (текст), `cost`, `receiptAmount` (число), `staffId`, `registerId`, `locationId` (id), `requestedAt`, `expiresAt`, `confirmedAt`, `createdAt` (= `requestedAt`) (время) |
-| `notifications` | служебные уведомления, уведомления рассылок и напоминания клиентам бизнеса | `id`, `kind` (текст: `redemption.confirm`, `broadcast`, `reminder.almostThere`, `reminder.rewardWaiting`, `reminder.winBack`, `reminder.expiring`, `reminder.birthday`, `referral.rewarded`), `customerId`, `broadcastId` (id), `createdAt` (время) |
+| `notifications` | служебные уведомления, уведомления рассылок и напоминания клиентам бизнеса | `id`, `kind` (текст: `redemption.confirm`, `broadcast`, `reminder.almostThere`, `reminder.rewardWaiting`, `reminder.winBack`, `reminder.expiring`, `reminder.birthday`, `referral.rewarded`, `pack.used`), `customerId`, `broadcastId` (id), `createdAt` (время) |
 | `feedback` | отзывы владельцу | `id`, `customerId`, `locationId`, `staffId` (id), `rating` (число), `text` (текст), `readAt`, `resolvedAt`, `createdAt` (время) |
 | `feedbackReasons` | причины оценок: одна строка на каждую причину отзыва; отзывов без причин здесь нет | `id` (id отзыва), `customerId`, `locationId`, `staffId` (id), `reason` (текст), `rating` (число), `createdAt` (время) |
+| `packEntries` | записи абонементов | `id`, `packId`, `packTypeId`, `customerId` (id), `kind` (текст: `sale`, `use`, `undo`, `refund`, `forfeit`), `units`, `amount` (число, со знаком; `amount` в копейках), `staffId`, `registerId`, `locationId` (id), `createdAt` (время) |
 | `entities:x-<вид>` | пользовательские сущности этого вида | `id`, `createdAt`, `updatedAt` (время), `attrs.<область>.<путь>` |
 
 `customerId` — действующий клиент (после объединения карт при восстановлении), как в журнале операций. Строки удалённых гостей остаются обезличенными во всех наборах, кроме `customers`, `feedback` и `feedbackReasons`: отзывы удаляются вместе с данными гостя. Owner читает все области attrs.
@@ -721,6 +730,108 @@ GET  /images/{imageId}   байты картинки, без входа
 Ответ — `{ "businessId": "biz_…", "cards": [...] }`: бизнес кода и все карты гостя; приложение сразу открывает карту этого бизнеса. Код меняет баланс, поэтому начинает новый повод для напоминаний. Отзыв после кода не предлагается.
 
 После `DELETE /guest` код остаётся использованным, но связь с клиентом стирается.
+
+## Абонементы
+
+**Prepaid pack** (абонемент) — несколько единиц товара, которые клиент оплатил на кассе заранее и забирает по одной: «10 кофе по цене 8» ([ADR-0023](adr/0023-prepaid-packs.md)). Абонементы не связаны с программами: отметки, лимиты начислений, уровни, напоминания и сгорание их не касаются. Доступны на любом тарифе. Деньги и чеки проходят через кассу бизнеса, сервер только ведёт запись.
+
+### Вид абонемента
+
+`pack-type` — что владелец предлагает купить:
+
+```json
+{ "id": "pkt_01J…", "title": "10 кофе", "units": 10, "price": { "amount": 160000, "currency": "RUB" },
+  "active": true, "createdAt": "2026-12-29T10:00:00Z" }
+```
+
+| Поле | Правило |
+|---|---|
+| `title` | 1–60 символов, пробелы по краям сервер убирает |
+| `units` | целое от 2 до 100 |
+| `price` | цена всего абонемента: `amount` — от 1 до 100 000 000 копеек, `currency` — `RUB` |
+| `active` | можно ли продавать; по умолчанию `true`. Включённых видов у бизнеса не больше 10: `VALIDATION_FAILED`, `details.field: "active"`, `details.reason: "tooMany"` |
+
+Создаёт и меняет вид только Owner (`POST` и `PATCH /entities/pack-type`), читают Owner и Cashier. `DELETE` выключает вид, как у программы: записи о продажах ссылаются на него. Attrs у вида нет. Изменения не касаются уже проданных абонементов.
+
+### Проданный абонемент
+
+`prepaid-pack` — абонемент клиента с условиями на момент продажи. Список и отдельную запись через CRUD видит только Owner (кассиру — `FORBIDDEN`); фильтры — `status`, `customerId`, `packTypeId`, `createdAt`. Создать, изменить или удалить его через CRUD нельзя (`FORBIDDEN`), attrs у него нет. Список идёт от новых к старым.
+
+```json
+{ "id": "ppk_01J…", "packTypeId": "pkt_01J…", "customerId": "cus_01J…", "title": "10 кофе", "units": 10, "left": 7,
+  "price": { "amount": 160000, "currency": "RUB" }, "status": "active", "suggestedRefund": 112000,
+  "staffId": "stf_01J…", "registerId": "reg_01J…", "createdAt": "2026-12-29T10:00:00Z" }
+```
+
+| `status` | Когда |
+|---|---|
+| `active` | остались единицы |
+| `used` | все единицы выданы |
+| `refunded` | владелец записал возврат; сумма — в `refundAmount` |
+| `cancelled` | продажу отменили |
+| `forfeited` | гость удалил свои данные, когда единицы ещё оставались |
+
+`staffId` и `registerId` — кто и где продал. `suggestedRefund` есть только у `active`: `ceil(price × left / units)` в копейках. `closedAt` есть у всех статусов, кроме `active`. `left` у закрытого абонемента — 0.
+
+### Записи
+
+Каждое изменение — неизменяемая **Pack entry** (запись абонемента):
+
+| `kind` | `units` | `amount`, копейки | Кто |
+|---|---|---|---|
+| `sale` | + все единицы | + цена | сотрудник |
+| `use` | − выданные единицы | 0 | сотрудник |
+| `undo` | обратное отменённой записи | обратное отменённой записи | сотрудник; `undoes` — id отменённой записи |
+| `refund` | − остаток | − сумма возврата | Owner |
+| `forfeit` | − остаток | 0 | сервер, без сотрудника |
+
+Сумма `units` всех записей абонемента равна его `left`. Поэтому сумма `units` по бизнесу — сколько единиц он ещё должен гостям.
+
+### Команды
+
+Ответ каждой команды — `{ "pack": prepaid-pack, "entry": запись }`. Кассир работает только с кассами своих точек (`FORBIDDEN`). Чужие и неизвестные id — `NOT_FOUND`.
+
+`POST /commands/pack.sell` `{ customerId, packTypeId, units, price, registerId }` — Cashier и Owner. Записывает продажу после того, как гость заплатил. `units` и `price` — условия, которые видел кассир. Проверки по порядку: клиент, касса и её точка, вид; дальше `VALIDATION_FAILED`:
+
+1. вид включён (`details.field: "packTypeId"`, `details.reason: "inactive"`);
+2. `units` и `price` совпадают с видом (`details.field: "price"`, `details.reason: "changed"`): владелец мог поменять цену, пока карточка была открыта;
+3. у клиента меньше 10 абонементов в статусе `active` (`details.field: "customerId"`, `details.reason: "tooMany"`).
+
+`POST /commands/pack.use` `{ packId, units, registerId }` — Cashier и Owner. Списывает единицы. Проверки по порядку: абонемент, касса и её точка, дальше:
+
+1. `units` — целое от 1 (`VALIDATION_FAILED`, `details.field: "units"`);
+2. абонемент `active` (`VALIDATION_FAILED`, `details.field: "packId"`, `details.reason: "closed"`);
+3. единиц хватает (`INSUFFICIENT_BALANCE`, `details.balance`, `details.cost`);
+4. у клиента есть скан этой кассы за последние 15 минут (`VALIDATION_FAILED`, `details.field: "packId"`, `details.reason: "noScan"`). Поиск по Guest code или Pass code на этой кассе — тоже скан.
+
+Push-ready не нужен, подтверждения гостя нет. Если у гостя есть подписка на уведомления, он получает служебное уведомление `pack.used` («10 кофе: −1, осталось 7»), согласие на рассылки для него не нужно. Списание последней единицы переводит абонемент в `used`.
+
+`POST /commands/pack.undo` `{ entryId }` — Cashier и Owner. Отменяет последнюю неотменённую запись `sale` или `use`. Касса — та же, что у отменяемой записи. Проверки по порядку, `VALIDATION_FAILED` с `details.field: "entryId"`:
+
+1. запись — `sale` или `use`, она последняя неотменённая, и абонемент `active` или `used` (`details.reason: "notLast"`);
+2. с записи прошло меньше 10 минут (`details.reason: "tooLate"`).
+
+Отмена списания возвращает единицы (и статус `active`), отмена продажи переводит абонемент в `cancelled`.
+
+`POST /commands/pack.refund` `{ packId, amount }` — только Owner (проверяется первым). Записывает, что владелец вернул деньги, и закрывает абонемент целиком. Абонемент не `active` — `VALIDATION_FAILED`, `details.field: "packId"`, `details.reason: "closed"`; `amount` — от 0 до цены в копейках (`details.field: "amount"`).
+
+### Что видят кассир и гость
+
+У клиента (`Customer`, в ленте, в поиске, в событиях и на карте гостя) есть `packs` — его абонементы в этом бизнесе, сначала старые: все `active`, а также `used`, пока последнее списание ещё можно отменить. Нет поля или пустой список — абонементов нет.
+
+```json
+{ "id": "ppk_01J…", "title": "10 кофе", "units": 10, "left": 7, "price": { "amount": 160000, "currency": "RUB" },
+  "status": "active", "createdAt": "2026-12-29T10:00:00Z",
+  "undo": { "entryId": "pen_01J…", "kind": "use", "units": 1, "until": "2026-12-29T10:15:00Z" } }
+```
+
+`undo` — запись, которую сейчас отменит `pack.undo`; поля нет, если отменять нечего.
+
+После каждой команды касса (если она есть у записи) и гость получают событие `pack.changed`: `{ customer, pack, entry }`, где `customer` — с новым списком `packs`, а `pack` — `{ id, title, units, left, status }`.
+
+`GET /guest/customers/{id}/pack-entries` → `{ "entries": [...] }` — последние 50 записей абонементов этой карты, сначала новые: `{ id, packId, title, kind, units, createdAt }`. Сотрудника и суммы гость не видит.
+
+При объединении карт абонементы переходят к действующему клиенту. При `DELETE /guest` активные абонементы получают запись `forfeit` и статус `forfeited`; записи остаются у бизнеса без связи с человеком.
 
 ## Квоты (проверяет сервер)
 
@@ -1281,7 +1392,7 @@ GET  /images/{imageId}   байты картинки, без входа
 | Письмо регистрации бизнеса | `locale` из `POST /auth/sign-up` или `POST /auth/social/{provider}/start`, без него `ru`; если адрес уже принадлежит сотруднику, приходит письмо входа на его языке |
 | Письмо по приглашению сотрудника | `locale` владельца, создавшего приглашение |
 | Письмо восстановления гостю | заголовок `Accept-Language` запроса `POST /guest/recovery/email` |
-| Напоминания, поздравление с днём рождения, `referral.rewarded`, `redemption.confirm` | язык владельца бизнеса |
+| Напоминания, поздравление с днём рождения, `referral.rewarded`, `pack.used`, `redemption.confirm` | язык владельца бизнеса |
 | Названия встроенных отчётов и наборов картинок (`LocalizedText`) | язык приложения; нет перевода — `en` |
 | Тексты владельца: название бизнеса, названия наград и уровней в attrs, рассылки, опросы, предложения партнёров, сохранённые отчёты | как написаны: сервер их не переводит |
 | Тексты гостя: отзывы, ответы на опросы | как написаны |

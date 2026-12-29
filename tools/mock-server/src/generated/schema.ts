@@ -320,13 +320,13 @@ export interface paths {
          * @description Staff only, own business. Read rights follow the role: Cashier sees
          *     registers and customers of their locations, programs, locations;
          *     Owner sees everything (`segment`, `broadcast`, `image`,
-         *     `card-import`, `code-batch`, `plan-payment`, `feedback`, `survey`,
+         *     `card-import`, `code-batch`, `prepaid-pack`, `plan-payment`, `feedback`, `survey`,
          *     `survey-response` and `partner` are Owner-only).
-         *     `operation`, `redemption`, `image`, `card-import`, `code-batch` and
-         *     `plan-payment` are read-only kinds (images are created with
+         *     `operation`, `redemption`, `image`, `card-import`, `code-batch`,
+         *     `prepaid-pack` and `plan-payment` are read-only kinds (images are created with
          *     `POST /images`, Card imports with `cardImport.create`, Code batches
-         *     with `codeBatch.create`, Plan payments with
-         *     `planPayment.create`); `feedback` is created only by a guest
+         *     with `codeBatch.create`, Prepaid packs with `pack.sell`, Plan
+         *     payments with `planPayment.create`); `feedback` is created only by a guest
          *     (`createFeedback`) and changed only as `FeedbackPatch` says;
          *     `survey-response` is created only by a guest
          *     (`createSurveyResponse`) and never changed; `partner` is the
@@ -334,14 +334,18 @@ export interface paths {
          *     `partnerInvite.accept`. Filter
          *     fields of `card-import`: `status`, `programId`, `label` (`contains`),
          *     `createdAt`; of `code-batch`: `status`, `programId`, `createdAt`; of
+         *     `prepaid-pack`: `status`, `customerId`, `packTypeId`, `createdAt`; of
+         *     `pack-type`: `active`, `createdAt`; of
          *     `plan-payment`: `status`, `createdAt`; of `feedback`:
          *     `readAt`, `resolvedAt` (`exists`), `rating`, `locationId`,
          *     `staffId`, `customerId`, `createdAt`; of `survey`: `status`, `createdAt`; of
          *     `survey-response`: `surveyId`, `customerId`, `createdAt`; of
          *     `partner`: `createdAt`. Attrs are returned only in scopes the caller
-         *     may read (`survey`, `survey-response` and `partner` have no attrs).
+         *     may read (`survey`, `survey-response`, `partner`, `pack-type` and
+         *     `prepaid-pack` have no attrs).
          *     Pages are oldest first, except
-         *     `feedback`, `survey` and `survey-response`, which are newest first.
+         *     `feedback`, `survey`, `survey-response` and `prepaid-pack`, which are
+         *     newest first.
          */
         get: operations["listEntities"];
         put?: never;
@@ -349,9 +353,11 @@ export interface paths {
          * Create an entity
          * @description Owner only. Creatable kinds: `location`, `register`, `program`,
          *     `segment`, `broadcast` (as `draft`), `survey` (as `draft`; needs the
-         *     plan feature `surveys`, `FEATURE_NOT_IN_PLAN` checked first) and
+         *     plan feature `surveys`, `FEATURE_NOT_IN_PLAN` checked first),
+         *     `pack-type` (at most 10 `active` ones: `VALIDATION_FAILED`,
+         *     `details.field: active`, `details.reason: tooMany`, also in a patch) and
          *     custom `x-*` kinds. Business,
-         *     staff, customers, operations, redemptions, Card imports, Code batches, Plan
+         *     staff, customers, operations, redemptions, Card imports, Code batches, Prepaid packs, Plan
          *     payments, Feedback, Survey responses and Partnerships (`partner`) are
          *     created by sign-up, invites, scans (customers also by a Guest code
          *     lookup, a Card import claim, a Bag code, a Referral link or a Partner offer),
@@ -381,7 +387,8 @@ export interface paths {
          * Delete an entity
          * @description Owner only. Deletable kinds: `location` and `register` (without
          *     history they are deleted, otherwise archived), `program` (deactivated;
-         *     balances and the operation log are kept), `segment`, `broadcast` in
+         *     balances and the operation log are kept), `pack-type` (turned off:
+         *     `active: false`; sold packs are kept), `segment`, `broadcast` in
          *     `draft`, `staff` (a Cashier; the Owner cannot delete themselves) and
          *     `x-*`, `image` (a logo that uses it is cleared), `card-import` in any
          *     status (a waiting Claim link stops working; the Operation of a claimed
@@ -1198,6 +1205,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/commands/pack.sell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the sale of a Prepaid pack
+         * @description Cashier and Owner, on every plan (docs/protocol.md «Абонементы»,
+         *     ADR-0023). Recorded after the guest paid at the till; the server handles
+         *     no money. `units` and `price` are the terms the Cashier saw. Checks, in
+         *     this order: Customer (`NOT_FOUND`), register (`NOT_FOUND`, `FORBIDDEN`
+         *     in another Location), Pack type (`NOT_FOUND`), then `VALIDATION_FAILED`:
+         *     the type is active (`details.field: packTypeId`, `details.reason:
+         *     inactive`); `units` and `price` match it (`field: price`, `reason:
+         *     changed`); the Customer has fewer than 10 `active` packs (`field:
+         *     customerId`, `reason: tooMany`). The terms are copied into the pack.
+         *     Emits `pack.changed`.
+         */
+        post: operations["packSell"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commands/pack.use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write off units of a Prepaid pack
+         * @description Cashier and Owner. Checks, in this order: pack (`NOT_FOUND`), register
+         *     (`NOT_FOUND`, `FORBIDDEN` in another Location), `units` is at least 1
+         *     (`VALIDATION_FAILED`, `details.field: units`), the pack is `active`
+         *     (`field: packId`, `reason: closed`), enough units are left
+         *     (`INSUFFICIENT_BALANCE`), and the Customer has a Scan of this register
+         *     in the last 15 minutes (`field: packId`, `reason: noScan`; a Guest code
+         *     or Pass code lookup on this register is a Scan). No push-ready state
+         *     and no confirmation by the guest are needed. A guest with a Push
+         *     subscription gets the Service notification `pack.used`. The last unit
+         *     makes the pack `used`. Emits `pack.changed`.
+         */
+        post: operations["packUse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commands/pack.undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo the latest sale or write-off of a Prepaid pack
+         * @description Cashier and Owner; the entry's register must be in a Location of the
+         *     Cashier (`FORBIDDEN`), an unknown entry → `NOT_FOUND`. Then
+         *     `VALIDATION_FAILED` with `details.field: entryId`: the entry is a `sale`
+         *     or `use`, the latest one not undone, of an `active` or `used` pack
+         *     (`reason: notLast`); it is less than 10 minutes old (`reason:
+         *     tooLate`). Undoing a `use` returns its units and makes the pack
+         *     `active`; undoing a `sale` makes it `cancelled`. The entry stays, a new
+         *     `undo` entry is added. Emits `pack.changed`.
+         */
+        post: operations["packUndo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commands/pack.refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a refund and close a Prepaid pack
+         * @description Owner only (a Cashier gets `FORBIDDEN`, checked first). Records that
+         *     the Owner returned money for the units left and closes the whole pack:
+         *     status `refunded`. An unknown pack → `NOT_FOUND`; one that is not
+         *     `active` → `VALIDATION_FAILED` (`details.field: packId`,
+         *     `details.reason: closed`); `amount` is 0 to the price in kopecks
+         *     (`details.field: amount`). `suggestedRefund` of the pack is the
+         *     suggested amount. Emits `pack.changed`.
+         */
+        post: operations["packRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/commands/partnerInvite.create": {
         parameters: {
             query?: never;
@@ -1787,6 +1905,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guest/customers/{customerId}/pack-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History of the guest's Prepaid packs
+         * @description The latest 50 Pack entries of this Customer, newest first, without
+         *     the Staff member and the amount. A foreign, unknown or retired
+         *     Customer → `NOT_FOUND`.
+         */
+        get: operations["listGuestPackEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guest/customers/{customerId}/survey-responses": {
         parameters: {
             query?: never;
@@ -2171,7 +2311,8 @@ export interface paths {
          *       Reminders sent to Customers of the business): `id`, `kind` [text:
          *       `redemption.confirm`, `broadcast`, `reminder.almostThere`,
          *       `reminder.rewardWaiting`, `reminder.winBack`,
-         *       `reminder.expiring`, `reminder.birthday`, `referral.rewarded`],
+         *       `reminder.expiring`, `reminder.birthday`, `referral.rewarded`,
+         *       `pack.used`],
          *       `customerId`,
          *       `broadcastId` [id], `createdAt` [time].
          *     - `feedback` (private Feedback of guests): `id`, `customerId`,
@@ -2183,6 +2324,11 @@ export interface paths {
          *       without reasons has no rows): `id` [id of the Feedback],
          *       `customerId`, `locationId`, `staffId` [id], `reason` [text: a
          *       `FeedbackReason`], `rating` [number], `createdAt` [time].
+         *     - `packEntries` (Pack entries): `id`, `packId`, `packTypeId`,
+         *       `customerId` [id], `kind` [text: `sale`, `use`, `undo`, `refund`,
+         *       `forfeit`], `units`, `amount` [signed numbers, `amount` in
+         *       kopecks], `staffId`, `registerId`, `locationId` [id], `createdAt`
+         *       [time]. The sum of `units` is what the business still owes.
          *     - `entities:x-<kind>`: `id`, `createdAt`, `updatedAt` [time],
          *       `attrs.<scope>.<path>`.
          *
@@ -2932,6 +3078,12 @@ export interface components {
             birthdayBonus?: components["schemas"]["CustomerBirthdayBonus"];
             /** @description Live Personal offers in active programs, earliest `expiresAt` first; absent or empty when none. */
             offers?: components["schemas"]["PersonalOffer"][];
+            /**
+             * @description Prepaid packs of the Customer, oldest first: every `active` one,
+             *     and a `used` one while its last write-off can be undone. Absent
+             *     or empty when none.
+             */
+            packs?: components["schemas"]["CustomerPack"][];
             lastSeenAt?: components["schemas"]["Timestamp"];
             attrs?: components["schemas"]["Attrs"];
         };
@@ -3295,7 +3447,7 @@ export interface components {
          *     to this staff member; the locale of the earliest active Owner of the
          *     business is also the language of the texts the server writes for the business
          *     (Reminders, the birthday greeting, `referral.rewarded`,
-         *     `redemption.confirm`). Like `email`, it is shown only to the Owner
+         *     `pack.used`, `redemption.confirm`). Like `email`, it is shown only to the Owner
          *     and to the staff member. Only the staff member changes it
          *     (`StaffPatch.locale`). `lowRatingEmails` and `weeklyEmails` are
          *     shown only to the Owner they belong to.
@@ -3479,6 +3631,152 @@ export interface components {
         BagCodeUse: {
             businessId: components["schemas"]["Id"];
             cards: components["schemas"]["GuestCard"][];
+        };
+        /** @description What the Owner offers as a Prepaid pack; read by every Staff member. No attrs. */
+        PackType: {
+            id: components["schemas"]["Id"];
+            title: string;
+            units: number;
+            price: components["schemas"]["Price"];
+            /** @description Whether it can be sold. */
+            active: boolean;
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        PackTypeInput: {
+            /** @description Trimmed. */
+            title: string;
+            /** @description 2 to 100. */
+            units: number;
+            /** @description Of the whole pack; 1 to 100 000 000 kopecks. */
+            price: components["schemas"]["Price"];
+            /** @default true */
+            active?: boolean;
+        };
+        /** @description Packs already sold keep their terms. */
+        PackTypePatch: {
+            title?: string;
+            units?: number;
+            price?: components["schemas"]["Price"];
+            active?: boolean;
+        };
+        /**
+         * @description `forfeited`: the guest deleted their data while units were left.
+         * @enum {string}
+         */
+        PackStatus: "active" | "used" | "refunded" | "cancelled" | "forfeited";
+        /** @description A sold Prepaid pack with the terms of its sale. The list and the record are Owner only; no attrs. */
+        PrepaidPack: {
+            id: components["schemas"]["Id"];
+            packTypeId: components["schemas"]["Id"];
+            /** @description The effective Customer after a recovery merge. */
+            customerId: components["schemas"]["Id"];
+            title: string;
+            /** @description Units sold. */
+            units: number;
+            /** @description Units not handed out yet; 0 when the pack is closed. */
+            left: number;
+            price: components["schemas"]["Price"];
+            status: components["schemas"]["PackStatus"];
+            /** @description `ceil(price × left / units)` in kopecks; only while `active`. */
+            suggestedRefund?: number;
+            /** @description In kopecks; only when `refunded`. */
+            refundAmount?: number;
+            /** @description Who sold it. */
+            staffId: components["schemas"]["Id"];
+            /** @description Where it was sold. */
+            registerId: components["schemas"]["Id"];
+            createdAt: components["schemas"]["Timestamp"];
+            /** @description Absent while `active`. */
+            closedAt?: components["schemas"]["Timestamp"];
+        };
+        /** @enum {string} */
+        PackEntryKind: "sale" | "use" | "undo" | "refund" | "forfeit";
+        /** @description An immutable record of a change of a Prepaid pack. The `units` of all entries of a pack add up to its `left`. */
+        PackEntry: {
+            id: components["schemas"]["Id"];
+            packId: components["schemas"]["Id"];
+            kind: components["schemas"]["PackEntryKind"];
+            /** @description Signed: a sale adds, a write-off, refund or forfeit subtracts, an undo reverses. */
+            units: number;
+            /** @description Signed, in kopecks: a sale adds the price, a refund subtracts the money returned, an undo reverses; otherwise 0. */
+            amount: number;
+            /** @description Absent for `forfeit`. */
+            staffId?: components["schemas"]["Id"];
+            /** @description Absent for `refund` and `forfeit`. */
+            registerId?: components["schemas"]["Id"];
+            /** @description The undone entry; only for `undo`. */
+            undoes?: components["schemas"]["Id"];
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        PackSellInput: {
+            customerId: components["schemas"]["Id"];
+            packTypeId: components["schemas"]["Id"];
+            units: number;
+            price: components["schemas"]["Price"];
+            registerId: components["schemas"]["Id"];
+        };
+        PackUseInput: {
+            packId: components["schemas"]["Id"];
+            /** @description At least 1 (checked by the server in the documented order). */
+            units: number;
+            registerId: components["schemas"]["Id"];
+        };
+        PackUndoInput: {
+            entryId: components["schemas"]["Id"];
+        };
+        PackRefundInput: {
+            packId: components["schemas"]["Id"];
+            /** @description Money returned, 0 to the price, in kopecks (checked by the server in the documented order). */
+            amount: number;
+        };
+        PackResult: {
+            pack: components["schemas"]["PrepaidPack"];
+            entry: components["schemas"]["PackEntry"];
+        };
+        /** @description The entry `pack.undo` would undo now. */
+        PackUndoable: {
+            entryId: components["schemas"]["Id"];
+            /** @enum {string} */
+            kind: "sale" | "use";
+            /** @description Units sold or written off by that entry. */
+            units: number;
+            until: components["schemas"]["Timestamp"];
+        };
+        CustomerPack: {
+            id: components["schemas"]["Id"];
+            title: string;
+            units: number;
+            left: number;
+            price: components["schemas"]["Price"];
+            status: components["schemas"]["PackStatus"];
+            createdAt: components["schemas"]["Timestamp"];
+            /** @description Absent when nothing can be undone. */
+            undo?: components["schemas"]["PackUndoable"];
+        };
+        /** @description `pack.changed` data. The Customer carries the new `packs`. */
+        PackChangedEvent: {
+            customer: components["schemas"]["Customer"];
+            pack: {
+                id: components["schemas"]["Id"];
+                title: string;
+                units: number;
+                left: number;
+                status: components["schemas"]["PackStatus"];
+            };
+            entry: components["schemas"]["GuestPackEntry"];
+        };
+        GuestPackEntry: {
+            id: components["schemas"]["Id"];
+            packId: components["schemas"]["Id"];
+            /** @description Of the pack. */
+            title: string;
+            kind: components["schemas"]["PackEntryKind"];
+            /** @description Signed, see `PackEntry`. */
+            units: number;
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        GuestPackEntries: {
+            entries: components["schemas"]["GuestPackEntry"][];
         };
         /**
          * @description Private Feedback of a guest to the Owner (`createFeedback`). Owner
@@ -3890,7 +4188,7 @@ export interface components {
             updatedAt?: components["schemas"]["Timestamp"];
         };
         /** @description One entity; the shape follows the `kind` of the request path. */
-        Entity: components["schemas"]["Business"] | components["schemas"]["Location"] | components["schemas"]["Register"] | components["schemas"]["StaffMember"] | components["schemas"]["ProgramEntity"] | components["schemas"]["CustomerEntity"] | components["schemas"]["Segment"] | components["schemas"]["Broadcast"] | components["schemas"]["Operation"] | components["schemas"]["Redemption"] | components["schemas"]["Image"] | components["schemas"]["CardImport"] | components["schemas"]["CodeBatch"] | components["schemas"]["PlanPayment"] | components["schemas"]["Feedback"] | components["schemas"]["Survey"] | components["schemas"]["SurveyResponse"] | components["schemas"]["Partner"] | components["schemas"]["CustomEntity"];
+        Entity: components["schemas"]["Business"] | components["schemas"]["Location"] | components["schemas"]["Register"] | components["schemas"]["StaffMember"] | components["schemas"]["ProgramEntity"] | components["schemas"]["CustomerEntity"] | components["schemas"]["Segment"] | components["schemas"]["Broadcast"] | components["schemas"]["Operation"] | components["schemas"]["Redemption"] | components["schemas"]["Image"] | components["schemas"]["CardImport"] | components["schemas"]["CodeBatch"] | components["schemas"]["PackType"] | components["schemas"]["PrepaidPack"] | components["schemas"]["PlanPayment"] | components["schemas"]["Feedback"] | components["schemas"]["Survey"] | components["schemas"]["SurveyResponse"] | components["schemas"]["Partner"] | components["schemas"]["CustomEntity"];
         EntityPage: {
             items: components["schemas"]["Entity"][];
             /** @description Absent on the last page. */
@@ -3947,7 +4245,7 @@ export interface components {
             attrs: components["schemas"]["Attrs"];
         };
         /** @description Body of `POST /entities/{kind}`; the shape follows `kind`. */
-        EntityInput: components["schemas"]["LocationInput"] | components["schemas"]["RegisterInput"] | components["schemas"]["ProgramInput"] | components["schemas"]["SegmentInput"] | components["schemas"]["BroadcastInput"] | components["schemas"]["SurveyInput"] | components["schemas"]["CustomEntityInput"];
+        EntityInput: components["schemas"]["LocationInput"] | components["schemas"]["RegisterInput"] | components["schemas"]["ProgramInput"] | components["schemas"]["SegmentInput"] | components["schemas"]["BroadcastInput"] | components["schemas"]["SurveyInput"] | components["schemas"]["PackTypeInput"] | components["schemas"]["CustomEntityInput"];
         /**
          * @description `logoImageId`: setting it needs the plan feature `branding`
          *     (`FEATURE_NOT_IN_PLAN`, checked first), then an image of the same
@@ -4078,7 +4376,7 @@ export interface components {
             status?: "cancelled";
         };
         /** @description Body of `PATCH /entities/{kind}/{id}`; the shape follows `kind`. */
-        EntityPatch: components["schemas"]["BusinessPatch"] | components["schemas"]["LocationPatch"] | components["schemas"]["RegisterPatch"] | components["schemas"]["StaffPatch"] | components["schemas"]["ProgramPatch"] | components["schemas"]["SegmentPatch"] | components["schemas"]["BroadcastPatch"] | components["schemas"]["FeedbackPatch"] | components["schemas"]["SurveyPatch"] | components["schemas"]["PartnerPatch"];
+        EntityPatch: components["schemas"]["BusinessPatch"] | components["schemas"]["LocationPatch"] | components["schemas"]["RegisterPatch"] | components["schemas"]["StaffPatch"] | components["schemas"]["ProgramPatch"] | components["schemas"]["SegmentPatch"] | components["schemas"]["BroadcastPatch"] | components["schemas"]["FeedbackPatch"] | components["schemas"]["SurveyPatch"] | components["schemas"]["PackTypePatch"] | components["schemas"]["PartnerPatch"];
         /** @enum {string} */
         AttrsScope: "client" | "staff" | "owner" | "public";
         AttrsPatch: {
@@ -4463,10 +4761,12 @@ export interface components {
             /**
              * @description `referral.rewarded` is a Service notification to the referrer
              *     when a friend's first staff accrual gave them a referral bonus
-             *     (with `businessId`; no consent needed).
+             *     (with `businessId`; no consent needed). `pack.used` is a
+             *     Service notification to the guest whose Prepaid pack units a
+             *     Staff member wrote off (with `businessId`; no consent needed).
              * @enum {string}
              */
-            kind: "redemption.confirm" | "broadcast" | "reminder.almostThere" | "reminder.rewardWaiting" | "reminder.winBack" | "reminder.expiring" | "reminder.birthday" | "referral.rewarded";
+            kind: "redemption.confirm" | "broadcast" | "reminder.almostThere" | "reminder.rewardWaiting" | "reminder.winBack" | "reminder.expiring" | "reminder.birthday" | "referral.rewarded" | "pack.used";
             title: string;
             body: string;
             url?: string;
@@ -5106,7 +5406,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of entities, oldest first (`feedback`, `survey` and `survey-response` newest first). */
+            /** @description One page of entities, oldest first (`feedback`, `survey`, `survey-response` and `prepaid-pack` newest first). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6232,6 +6532,135 @@ export interface operations {
             501: components["responses"]["NotImplemented"];
         };
     };
+    packSell: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackSellInput"];
+            };
+        };
+        responses: {
+            /** @description The Prepaid pack and the new Pack entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    packUse: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackUseInput"];
+            };
+        };
+        responses: {
+            /** @description The Prepaid pack and the new Pack entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InsufficientBalance"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    packUndo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackUndoInput"];
+            };
+        };
+        responses: {
+            /** @description The Prepaid pack and the new Pack entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    packRefund: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackRefundInput"];
+            };
+        };
+        responses: {
+            /** @description The Prepaid pack and the new Pack entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
     createPartnerInvite: {
         parameters: {
             query?: never;
@@ -6874,6 +7303,31 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["LimitExceeded"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    listGuestPackEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["CustomerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pack entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestPackEntries"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
             501: components["responses"]["NotImplemented"];
         };
     };

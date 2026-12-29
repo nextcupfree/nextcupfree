@@ -29,6 +29,16 @@ describe("saved cards", () => {
     expect(saved?.["business"]).toEqual({ id: "bus_1", name: "Кофейня A", branding: true, logoImageId: "img_1", attrs: { public: { brandColor: "#123456" } } });
   });
 
+  it("keep what is left of Prepaid packs, without the price and closed ones", () => {
+    const pack = { id: "ppk_1", title: "10 кофе", units: 10, left: 7, price: { amount: 160000, currency: "RUB" as const }, status: "active" as const, createdAt: "2026-12-29T10:00:00Z" };
+    const saved = toSavedCard(card({ customer: customer({ packs: [pack, { ...pack, id: "ppk_2", left: 0, status: "used" }] }) }), 1000);
+    expect(saved.customer.packs).toEqual([{ id: "ppk_1", title: "10 кофе", units: 10, left: 7 }]);
+    writeSavedCards({ bus_1: saved });
+    expect(readSavedCards()).toEqual({ bus_1: saved });
+    save({ version: 1, cards: [{ ...saved, customer: { ...saved.customer, packs: "x" } }] });
+    expect(readSavedCards()).toEqual({});
+  });
+
   it("leave out fields of a Program and a tier that the card does not show", () => {
     const shown = {
       ...docsProgram,

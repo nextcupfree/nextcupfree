@@ -13,7 +13,8 @@ export function PolicyUz({ operator }: { operator: OperatorDetails }) {
       <ul>
         <li>Kartalaringizni tanish uchun cookieʼdagi qurilmaning tasodifiy identifikatori. Cookie 400 kungacha saqlanadi.</li>
         <li>Muassasalardagi kartalaringiz: mehmon raqami, belgilar hamda ularni hisoblash va yechib olish tarixi.</li>
-        <li>Balansni aloqasiz koʻrsatish uchun qurilmangizdagi kartalaringiz nusxasi: muassasa, mehmon raqami, balans, dastur qoidalari va dasturda darajalar boʻlsa, darajangiz hamda u hisoblanadigan xaridlar soni yoki summasi. Unda ismingiz, tugʻilgan kuningiz va xaridlar tarixi yoʻq. Nusxa maʼlumotlaringiz bilan birga oʻchiriladi; boshqa qurilmangizda — u yerdagi ilova yana aloqaga chiqqanda.</li>
+        <li>Abonementlar, agar ularni sotib olgan boʻlsangiz: nomi, narxi, qoldigʻi hamda xarid, yechib olish va qaytarish tarixi, ularni qaysi xodim yozgani. Bizda toʻlov maʼlumotlari yoʻq: siz muassasa kassasida toʻlaysiz.</li>
+        <li>Balansni aloqasiz koʻrsatish uchun qurilmangizdagi kartalaringiz nusxasi: muassasa, mehmon raqami, balans, abonementlar qoldigʻi, dastur qoidalari va dasturda darajalar boʻlsa, darajangiz hamda u hisoblanadigan xaridlar soni yoki summasi. Unda ismingiz, tugʻilgan kuningiz va xaridlar tarixi yoʻq. Nusxa maʼlumotlaringiz bilan birga oʻchiriladi; boshqa qurilmangizda — u yerdagi ilova yana aloqaga chiqqanda.</li>
         <li>Bildirishnomalarga obuna, agar ularni yoqqan boʻlsangiz: brauzer bildirishnomalarni yetkazish uchun bergan manzil.</li>
         <li>Aksiyalar va yangiliklarni olishga roziliklar: muassasa, rozilik matnining versiyasi va uni bergan yoki qaytarib olgan vaqtingiz.</li>
         <li>Tiklash usullari, agar ularni qoʻshgan boʻlsangiz: passkeyʼning ochiq kaliti va email.</li>
@@ -71,7 +72,7 @@ export function PolicyUz({ operator }: { operator: OperatorDetails }) {
       <h2>Qancha vaqt saqlaymiz</h2>
       <p>
         Kartalardan foydalanayotganingizcha yoki maʼlumotlar oʻchirilgunga qadar. Ism va tugʻilgan kun — ularni oʻchirmaguningizcha. Oʻchirilgandan keyin muassasalar hisobotlaridagi operatsiyalar
-        siz bilan bogʻlanmagan holda qoladi.
+        siz bilan bogʻlanmagan holda qoladi. Sotilgan abonementlar haqidagi yozuvlar ham shunday, olinmagan porsiyalar esa yoʻqoladi.
       </p>
       <h2>Sizning huquqlaringiz</h2>
       <ul>

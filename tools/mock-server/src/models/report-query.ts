@@ -54,6 +54,13 @@ const datasets: Record<string, Dataset> = {
     fields: { id: "id", customerId: "id", locationId: "id", staffId: "id", rating: "number", text: "text", readAt: "time", resolvedAt: "time", createdAt: "time" },
     attrs: false,
   },
+  packEntries: {
+    fields: {
+      id: "id", packId: "id", packTypeId: "id", customerId: "id", kind: "text", units: "number", amount: "number",
+      staffId: "id", registerId: "id", locationId: "id", createdAt: "time",
+    },
+    attrs: false,
+  },
   feedbackReasons: {
     fields: { id: "id", customerId: "id", locationId: "id", staffId: "id", reason: "text", rating: "number", createdAt: "time" },
     attrs: false,

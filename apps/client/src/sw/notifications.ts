@@ -12,6 +12,7 @@ const kinds: readonly string[] = [
   "reminder.expiring",
   "reminder.birthday",
   "referral.rewarded",
+  "pack.used",
 ] satisfies NotificationPayload["kind"][];
 
 function isPayload(value: unknown): value is NotificationPayload {
@@ -33,6 +34,7 @@ export function notificationFor(data: unknown, fallbackTitle = "nextcupfree"): S
     options.requireInteraction = true;
     if (data.redemptionId) options.tag = `redemption-${data.redemptionId}`;
   }
+  // Every write-off of a Prepaid pack stays on screen: the guest checks them (ADR-0023).
   // A newer Reminder of a business replaces an older one still on screen.
   if (isReminder(data) && data.businessId) options.tag = `reminder-${data.businessId}`;
   if (data.imageUrl) Object.assign(options, { image: data.imageUrl });

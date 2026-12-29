@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { card, cardsState, customer, errorBody, fakeServer, renderApp } from "../../test-utils.tsx";
-import { savedCardsKey } from "../../shared/saved-cards.ts";
+import { savedCardsKey, toSavedCard, writeSavedCards } from "../../shared/saved-cards.ts";
 import { clearAppStorage } from "./delete-data.ts";
 import { operator, operatorPlaceholder, operatorPlaceholders } from "./operator.ts";
 import { PolicyPage } from "./PolicyPage.tsx";
@@ -53,6 +53,53 @@ describe("Delete my data", () => {
     await waitFor(() => expect(server.find("GET /guest/cards").length).toBeGreaterThan(1));
     expect(screen.queryByText("Кофейня A")).toBeNull();
     expect(localStorage.getItem(savedCardsKey)).toBeNull();
+  });
+
+  it("warns about paid servings before the erase", async () => {
+    const pack = { id: "ppk_1", title: "10 кофе", units: 10, left: 7, price: { amount: 160000, currency: "RUB" as const }, status: "active" as const, createdAt: "2026-12-29T10:00:00Z" };
+    const mine = card({ customer: customer({ packs: [pack, { ...pack, id: "ppk_2", title: "Пустой", left: 0, status: "used" }] }) });
+    const server = fakeServer({ "GET /guest/cards": () => ({ body: { cards: [mine] } }), "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }) });
+    renderApp({ route: "/settings", server, cards: cardsState([mine]) });
+    await userEvent.click(await screen.findByRole("button", { name: "Delete my data" }));
+    expect(screen.getByText(/You will lose servings you have paid for/)).toBeTruthy();
+    expect(screen.getByText("Кофейня A: 10 кофе, 7 left")).toBeTruthy();
+    expect(screen.queryByText(/Пустой/)).toBeNull();
+  });
+
+  describe("when the cards are not loaded", () => {
+    const pack = { id: "ppk_1", title: "10 кофе", units: 10, left: 7, price: { amount: 160000, currency: "RUB" as const }, status: "active" as const, createdAt: "2026-12-29T10:00:00Z" };
+    const mine = card({ customer: customer({ packs: [pack] }) });
+    const recovery = { "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }) };
+    const erase = () => screen.getByRole("button", { name: "Yes, delete" }) as HTMLButtonElement;
+
+    it("waits for them before the erase", async () => {
+      let answer = () => {};
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      const server = fakeServer({ ...recovery, "GET /guest/cards": async () => (await held, { body: { cards: [mine] } }) });
+      renderApp({ route: "/settings", server });
+      await userEvent.click(await screen.findByRole("button", { name: "Delete my data" }));
+      expect(erase().disabled).toBe(true);
+      answer();
+      expect(await screen.findByText("Кофейня A: 10 кофе, 7 left")).toBeTruthy();
+      expect(erase().disabled).toBe(false);
+    });
+
+    it("says that paid servings could not be checked and still lets the guest delete", async () => {
+      const server = fakeServer({ ...recovery, "GET /guest/cards": () => ({ status: 500, body: errorBody("INTERNAL") }) });
+      renderApp({ route: "/settings", server });
+      await userEvent.click(await screen.findByRole("button", { name: "Delete my data" }));
+      expect(await screen.findByText(/We could not check/)).toBeTruthy();
+      expect(erase().disabled).toBe(false);
+    });
+
+    it("lists the packs of the saved cards", async () => {
+      writeSavedCards({ bus_1: toSavedCard(mine, 1000) });
+      const server = fakeServer({ ...recovery, "GET /guest/cards": () => ({ status: 500, body: errorBody("INTERNAL") }) });
+      renderApp({ route: "/settings", server });
+      await userEvent.click(await screen.findByRole("button", { name: "Delete my data" }));
+      expect(await screen.findByText("Кофейня A: 10 кофе, 7 left")).toBeTruthy();
+      expect(screen.getByText(/We could not check/)).toBeTruthy();
+    });
   });
 
   it("can be cancelled", async () => {

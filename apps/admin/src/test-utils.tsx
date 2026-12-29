@@ -9,25 +9,7 @@ import { RouterProvider } from "react-router/dom";
 import { AppProviders } from "./app/App.tsx";
 import { createAppClient } from "./app/protocol-watch.ts";
 import { routes as appRoutes } from "./app/router.tsx";
-import type {
-  Broadcast,
-  Business,
-  Customer,
-  CustomerEntity,
-  FeedScan,
-  Location,
-  Meta,
-  Operation,
-  Partner,
-  ProgramEntity,
-  Redemption,
-  Register,
-  Segment,
-  Session,
-  StaffMember,
-  Survey,
-  SurveyResponse,
-} from "./shared/types.ts";
+import type { Broadcast, Business, Customer, CustomerEntity, CustomerPack, FeedScan, Location, Meta, Operation, PackType, Partner, PrepaidPack, ProgramEntity, Redemption, Register, Segment, Session, StaffMember, Survey, SurveyResponse } from "./shared/types.ts";
 
 export type ServerCall = { method: string; path: string; search: string; body: unknown; headers: Headers };
 export type Reply = Response | { status?: number; body?: unknown };
@@ -264,4 +246,17 @@ export function renderWithProviders(ui: ReactElement, { server = fakeServer(), s
     </AppProviders>,
   );
   return { ...view, server };
+}
+
+export function packType(overrides: Partial<PackType> = {}): PackType {
+  return { id: "pkt_1", title: "10 кофе", units: 10, price: { amount: 160000, currency: "RUB" }, active: true, createdAt, ...overrides };
+}
+
+/** A pack as staff see it on a Customer; without `undo` nothing can be undone. */
+export function customerPack(overrides: Partial<CustomerPack> = {}): CustomerPack {
+  return { id: "ppk_1", title: "10 кофе", units: 10, left: 7, price: { amount: 160000, currency: "RUB" }, status: "active", createdAt, ...overrides };
+}
+
+export function prepaidPack(overrides: Partial<PrepaidPack> = {}): PrepaidPack {
+  return { ...customerPack(), packTypeId: "pkt_1", customerId: "cus_1", suggestedRefund: 112000, staffId: "stf_cashier", registerId: "reg_1", ...overrides };
 }

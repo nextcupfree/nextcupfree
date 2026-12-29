@@ -6,6 +6,7 @@ import { lazyCameBackPage } from "../features/came-back/index.ts";
 import { InvitePage, SignInPage, SignUpPage } from "../features/auth/index.ts";
 import { RegistersPage } from "../features/registers/index.ts";
 import { lazyFeedbackPage, lazyFeedbackStatsPage } from "../features/feedback/index.ts";
+import { lazyPacksPage } from "../features/packs/index.ts";
 import { lazyQuickStartPage } from "../features/quick-start/index.ts";
 import { RegisterPage } from "../features/scan-feed/index.ts";
 import { lazySocialCallbackPage } from "../features/social/index.ts";
@@ -56,6 +57,7 @@ export const routes: RouteObject[] = [
               { path: "programs/:programId", lazy: async () => ({ Component: (await import("../features/programs/index.ts")).ProgramEditorPage }) },
               { path: "card-imports", lazy: async () => ({ Component: (await import("../features/card-imports/index.ts")).CardImportsPage }) },
               { path: "bag-codes", lazy: async () => ({ Component: (await import("../features/bag-codes/index.ts")).BagCodesPage }) },
+              { path: "packs", lazy: lazyPacksPage },
               { path: "staff", lazy: async () => ({ Component: (await import("../features/staff/index.ts")).StaffPage }) },
               { path: "broadcasts", lazy: async () => ({ Component: (await import("../features/broadcasts/index.ts")).BroadcastsPage }) },
               { path: "broadcasts/new", lazy: async () => ({ Component: (await import("../features/broadcasts/index.ts")).BroadcastEditorPage }) },

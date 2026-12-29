@@ -1,14 +1,17 @@
 // The last known cards, kept on this Device to be shown without a connection. Only what the read-only
 // card needs: never the guest's name, birthday, consents, Surveys, Partner offers or Redemptions.
 // The key starts with `ncf.`, so «Delete my data» erases it with the app's other keys.
-import type { Customer, CustomerTier, GuestCard, Program, PublicBusiness } from "./types.ts";
+import type { Customer, CustomerPack, CustomerTier, GuestCard, Program, PublicBusiness } from "./types.ts";
 
 export const savedCardsKey = "ncf.cards";
 const formatVersion = 1;
 
+/** A Prepaid pack with units left. */
+export type SavedPack = Pick<CustomerPack, "id" | "title" | "units" | "left">;
+
 export type SavedCard = {
   business: PublicBusiness;
-  customer: Pick<Customer, "id" | "marker" | "balances" | "balanceExpiresAt" | "tiers" | "lastSeenAt">;
+  customer: Pick<Customer, "id" | "marker" | "balances" | "balanceExpiresAt" | "tiers" | "lastSeenAt"> & { packs?: SavedPack[] };
   programs: Program[];
   /** When the server last confirmed the balances (ms). */
   updatedAt: number;
@@ -25,6 +28,11 @@ function storage(): Store | undefined {
   } catch {
     return undefined;
   }
+}
+
+function toSavedPacks(packs: readonly CustomerPack[] = []): { packs?: SavedPack[] } {
+  const open = packs.filter((p) => p.left > 0).map(({ id, title, units, left }) => ({ id, title, units, left }));
+  return open.length > 0 ? { packs: open } : {};
 }
 
 function toSavedTier({ level, value, next }: CustomerTier): CustomerTier {
@@ -65,6 +73,7 @@ export function toSavedCard({ business, customer, programs }: GuestCard, updated
       balances: customer.balances,
       ...(customer.balanceExpiresAt ? { balanceExpiresAt: customer.balanceExpiresAt } : {}),
       ...(customer.tiers ? { tiers: Object.fromEntries(Object.entries(customer.tiers).map(([id, tier]) => [id, toSavedTier(tier)])) } : {}),
+      ...toSavedPacks(customer.packs),
       ...(customer.lastSeenAt ? { lastSeenAt: customer.lastSeenAt } : {}),
     },
     programs: programs.map(toSavedProgram),
@@ -87,6 +96,7 @@ function isSavedCard(value: unknown): value is SavedCard {
     typeof customer["id"] === "string" &&
     typeof customer["marker"] === "string" &&
     isObject(customer["balances"]) &&
+    (customer["packs"] === undefined || (Array.isArray(customer["packs"]) && customer["packs"].every((p) => isObject(p) && typeof p["title"] === "string"))) &&
     Array.isArray(programs) &&
     programs.every((program) => isObject(program) && typeof program["id"] === "string" && typeof program["mechanic"] === "string") &&
     typeof updatedAt === "number" &&

@@ -1,5 +1,5 @@
 // State of one Register page: the Scan feed, the latest known Customers and their Redemptions.
-import type { Customer, FeedScan, Redemption, RegisterEvent } from "../../shared/types.ts";
+import type { Customer, CustomerPack, FeedScan, Redemption, RegisterEvent } from "../../shared/types.ts";
 import { withBalance } from "./customer-update.ts";
 
 /** The feed shows the last 30 minutes (docs/protocol.md "Касса"). */
@@ -26,6 +26,8 @@ export type FeedAction =
   | { type: "customerDetails"; customer: Customer }
   /** A new balance from a command result, applied to the latest copy of the Customer (events may have changed the rest). */
   | { type: "balance"; customer: Customer; programId: string; counter: string; balance: number }
+  /** Prepaid packs loaded after a command. Dropped when an event has replaced `known` meanwhile: the event is newer. */
+  | { type: "packs"; customerId: string; packs: CustomerPack[] | undefined; known: CustomerPack[] | undefined }
   | { type: "redemption"; redemption: Redemption; customer?: Customer }
   | { type: "prune"; now: number }
   | { type: "connection"; connection: FeedState["connection"] };
@@ -108,6 +110,12 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
       const latest = state.customers[action.customer.id] ?? action.customer;
       return { ...state, customers: withCustomer(state.customers, withBalance(latest, action.programId, action.counter, action.balance)) };
     }
+    case "packs": {
+      const latest = state.customers[action.customerId];
+      if (!latest || latest.packs !== action.known) return state;
+      const { packs: _known, ...rest } = latest;
+      return { ...state, customers: { ...state.customers, [latest.id]: { ...rest, ...(action.packs ? { packs: action.packs } : {}) } } };
+    }
     case "redemption": {
       const key = redemptionKey(action.redemption.customerId, action.redemption.programId);
       const customers = action.customer ? withPartial(state.customers, action.customer) : state.customers;
@@ -131,6 +139,7 @@ export function eventActions(event: RegisterEvent): FeedAction[] {
     case "accrual.created":
       return [{ type: "customer", customer: event.data.customer }];
     case "customer.pushReady":
+    case "pack.changed":
       return [{ type: "customer", customer: event.data.customer, partial: true }];
     case "redemption.requested":
     case "redemption.confirmed":

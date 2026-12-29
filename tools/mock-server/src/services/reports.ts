@@ -9,6 +9,7 @@ import type { S } from "../store/store.ts";
 import type { StaffCaller } from "./access.ts";
 import { applyFilters } from "./filter.ts";
 import { feedbackOf } from "./feedback.ts";
+import { packEntryRows } from "./packs.ts";
 import { feedback, operation, redemption, staffCustomer } from "./views.ts";
 
 const log = logger("reports");
@@ -56,6 +57,8 @@ function rowsOf(app: App, businessId: string, dataset: string): Row[] {
         const { note: _note, reasons: _reasons, ...row } = feedback(f);
         return row as Row;
       });
+    case "packEntries":
+      return packEntryRows(app, businessId).map((e) => withLocation(e as Row));
     case "feedbackReasons":
       return feedbackOf(app, businessId).flatMap((f) => {
         const { id, customerId, locationId, staffId, rating, createdAt, reasons = [] } = feedback(f);

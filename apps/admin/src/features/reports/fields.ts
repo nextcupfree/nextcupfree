@@ -2,7 +2,7 @@
 // («Язык отчётов»); the builder E2E against the mock catches drift.
 import type { NameKind } from "./names.ts";
 
-export const datasets = ["customers", "operations", "scans", "redemptions", "notifications", "feedback", "feedbackReasons"] as const;
+export const datasets = ["customers", "operations", "scans", "redemptions", "notifications", "feedback", "feedbackReasons", "packEntries"] as const;
 export type Dataset = (typeof datasets)[number];
 
 export type FieldKind = "enum" | "id" | "text" | "number" | "boolean";
@@ -29,7 +29,10 @@ const notificationKinds = [
   "reminder.expiring",
   "referral.rewarded",
   "reminder.birthday",
+  "pack.used",
 ] as const;
+
+const packEntryKinds = ["sale", "use", "undo", "refund", "forfeit"] as const;
 
 const feedbackReasons = ["taste", "service", "speed", "cleanliness", "atmosphere", "price"] as const;
 
@@ -65,6 +68,14 @@ export const datasetFields: Record<Dataset, readonly FieldSpec[]> = {
   notifications: [{ name: "kind", kind: "enum", values: notificationKinds, breakdown: true }],
   feedback: [rating, id("locationId", "location"), id("staffId", "staff")],
   feedbackReasons: [{ name: "reason", kind: "enum", values: feedbackReasons, breakdown: true }, rating, id("locationId", "location"), id("staffId", "staff")],
+  // `amount` is money in kopecks: the Prepaid packs page shows it in rubles.
+  packEntries: [
+    { name: "kind", kind: "enum", values: packEntryKinds, breakdown: true },
+    id("locationId", "location"),
+    id("registerId", "register"),
+    id("staffId", "staff"),
+    { name: "units", kind: "number", breakdown: false },
+  ],
 };
 
 /** The measure of average ratings: shown with one decimal on the axis 1–5. */
@@ -79,6 +90,7 @@ export const datasetMeasures: Record<Dataset, readonly string[]> = {
   notifications: ["count", "countDistinct:customerId"],
   feedback: ["count", "countDistinct:customerId", averageRating],
   feedbackReasons: ["count", "countDistinct:customerId", averageRating],
+  packEntries: ["count", "countDistinct:customerId", "sum:units"],
 };
 
 export function isDataset(value: unknown): value is Dataset {

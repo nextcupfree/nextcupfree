@@ -1,7 +1,7 @@
 // Generated from openapi.yaml by `pnpm --filter @nextcupfree/mock-server generate`; do not edit.
 export const routesSpec: unknown = {
  "info": {
-  "version": "0.1.6"
+  "version": "0.1.7"
  },
  "paths": {
   "/meta": {
@@ -706,6 +706,50 @@ export const routesSpec: unknown = {
     }
    }
   },
+  "/commands/pack.sell": {
+   "post": {
+    "operationId": "packSell",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {}
+     }
+    }
+   }
+  },
+  "/commands/pack.use": {
+   "post": {
+    "operationId": "packUse",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {}
+     }
+    }
+   }
+  },
+  "/commands/pack.undo": {
+   "post": {
+    "operationId": "packUndo",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {}
+     }
+    }
+   }
+  },
+  "/commands/pack.refund": {
+   "post": {
+    "operationId": "packRefund",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {}
+     }
+    }
+   }
+  },
   "/commands/partnerInvite.create": {
    "post": {
     "operationId": "createPartnerInvite"
@@ -980,6 +1024,21 @@ export const routesSpec: unknown = {
       "application/json": {}
      }
     }
+   }
+  },
+  "/guest/customers/{customerId}/pack-entries": {
+   "get": {
+    "operationId": "listGuestPackEntries",
+    "parameters": [
+     {
+      "name": "customerId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
    }
   },
   "/guest/customers/{customerId}/survey-responses": {

@@ -41,7 +41,7 @@ The Playwright E2E suite runs this pass and more automatically: `pnpm e2e` ([too
 | `/invite/:token` | `auth` | anyone | accept a staff invite |
 | `/` | `app` | staff | remembered Register, else `/registers` (an Owner without Locations goes to `/quick-start`) |
 | `/registers` | `registers` | staff | Register picker by Location |
-| `/registers/:registerId` | `scan-feed`, `accrual`, `redemption`, `guest-code`, `adjustment` | staff | Scan feed and the selected Customer (`?customer=`) |
+| `/registers/:registerId` | `scan-feed`, `accrual`, `redemption`, `guest-code`, `adjustment`, `packs` | staff | Scan feed and the selected Customer (`?customer=`) |
 | `/unsubscribe` | `weekly-email` | anyone | the link of a Weekly email (`?token=`): the button turns the email off without signing in |
 | `/account` | `account` | staff | profile, passkeys, an Owner's Weekly email switch, language (also saved as the own Staff `locale`), sign out |
 | `/operations` | `operations` | staff | Operation log |
@@ -54,6 +54,7 @@ The Playwright E2E suite runs this pass and more automatically: `pnpm e2e` ([too
 | `/segments`, `/segments/new`, `/segments/:segmentId` | `segments` | Owner | Segments from presets (all, visited recently, not visited for a while, new); 🔒 for conditions not on the plan |
 | `/feedback` | `feedback` | Owner | Feedback from guests: filters in the URL, mark resolved, the Owner's note, the own setting of low-rating emails |
 | `/feedback/stats` | `feedback` | Owner | Feedback statistics by period and Location; 🔒 comparison of Locations and Cashiers |
+| `/packs` | `packs` | Owner | Prepaid packs: Pack types on sale, totals of a period, sold packs and refunds; selling and writing off are in the Customer panel |
 | `/reports`, `/reports/builder`, `/reports/builder/:reportId` | `reports` | Owner | Report cards from `packages/reports`, the report builder and saved reports |
 | `/reports/accruals` | `accrual-control` | Owner | Accrual signals: many Accruals to one guest, Accruals without a recent Scan |
 | `/reports/came-back` | `came-back` | Owner | Guests who came back after a Broadcast or a Reminder, with their receipts, for 30 or 90 days |

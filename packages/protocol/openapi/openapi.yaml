@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: nextcupfree protocol
-  version: 0.1.6
+  version: 0.1.7
   description: |
     Contract between nextcupfree frontends and any server. Semantics: docs/protocol.md.
 
@@ -166,6 +166,8 @@ paths:
           $ref: "#/components/schemas/RedemptionEvent"
         redemption.expired:
           $ref: "#/components/schemas/RedemptionEvent"
+        pack.changed:
+          $ref: "#/components/schemas/PackChangedEvent"
       security:
         - staffSession: []
       parameters:
@@ -474,13 +476,13 @@ paths:
         Staff only, own business. Read rights follow the role: Cashier sees
         registers and customers of their locations, programs, locations;
         Owner sees everything (`segment`, `broadcast`, `image`,
-        `card-import`, `code-batch`, `plan-payment`, `feedback`, `survey`,
+        `card-import`, `code-batch`, `prepaid-pack`, `plan-payment`, `feedback`, `survey`,
         `survey-response` and `partner` are Owner-only).
-        `operation`, `redemption`, `image`, `card-import`, `code-batch` and
-        `plan-payment` are read-only kinds (images are created with
+        `operation`, `redemption`, `image`, `card-import`, `code-batch`,
+        `prepaid-pack` and `plan-payment` are read-only kinds (images are created with
         `POST /images`, Card imports with `cardImport.create`, Code batches
-        with `codeBatch.create`, Plan payments with
-        `planPayment.create`); `feedback` is created only by a guest
+        with `codeBatch.create`, Prepaid packs with `pack.sell`, Plan
+        payments with `planPayment.create`); `feedback` is created only by a guest
         (`createFeedback`) and changed only as `FeedbackPatch` says;
         `survey-response` is created only by a guest
         (`createSurveyResponse`) and never changed; `partner` is the
@@ -488,14 +490,18 @@ paths:
         `partnerInvite.accept`. Filter
         fields of `card-import`: `status`, `programId`, `label` (`contains`),
         `createdAt`; of `code-batch`: `status`, `programId`, `createdAt`; of
+        `prepaid-pack`: `status`, `customerId`, `packTypeId`, `createdAt`; of
+        `pack-type`: `active`, `createdAt`; of
         `plan-payment`: `status`, `createdAt`; of `feedback`:
         `readAt`, `resolvedAt` (`exists`), `rating`, `locationId`,
         `staffId`, `customerId`, `createdAt`; of `survey`: `status`, `createdAt`; of
         `survey-response`: `surveyId`, `customerId`, `createdAt`; of
         `partner`: `createdAt`. Attrs are returned only in scopes the caller
-        may read (`survey`, `survey-response` and `partner` have no attrs).
+        may read (`survey`, `survey-response`, `partner`, `pack-type` and
+        `prepaid-pack` have no attrs).
         Pages are oldest first, except
-        `feedback`, `survey` and `survey-response`, which are newest first.
+        `feedback`, `survey`, `survey-response` and `prepaid-pack`, which are
+        newest first.
       security:
         - staffSession: []
       parameters:
@@ -505,7 +511,7 @@ paths:
         - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: One page of entities, oldest first (`feedback`, `survey` and `survey-response` newest first).
+          description: One page of entities, oldest first (`feedback`, `survey`, `survey-response` and `prepaid-pack` newest first).
           content:
             application/json:
               schema:
@@ -525,9 +531,11 @@ paths:
       description: |
         Owner only. Creatable kinds: `location`, `register`, `program`,
         `segment`, `broadcast` (as `draft`), `survey` (as `draft`; needs the
-        plan feature `surveys`, `FEATURE_NOT_IN_PLAN` checked first) and
+        plan feature `surveys`, `FEATURE_NOT_IN_PLAN` checked first),
+        `pack-type` (at most 10 `active` ones: `VALIDATION_FAILED`,
+        `details.field: active`, `details.reason: tooMany`, also in a patch) and
         custom `x-*` kinds. Business,
-        staff, customers, operations, redemptions, Card imports, Code batches, Plan
+        staff, customers, operations, redemptions, Card imports, Code batches, Prepaid packs, Plan
         payments, Feedback, Survey responses and Partnerships (`partner`) are
         created by sign-up, invites, scans (customers also by a Guest code
         lookup, a Card import claim, a Bag code, a Referral link or a Partner offer),
@@ -635,7 +643,8 @@ paths:
       description: |
         Owner only. Deletable kinds: `location` and `register` (without
         history they are deleted, otherwise archived), `program` (deactivated;
-        balances and the operation log are kept), `segment`, `broadcast` in
+        balances and the operation log are kept), `pack-type` (turned off:
+        `active: false`; sold packs are kept), `segment`, `broadcast` in
         `draft`, `staff` (a Cashier; the Owner cannot delete themselves) and
         `x-*`, `image` (a logo that uses it is cleared), `card-import` in any
         status (a waiting Claim link stops working; the Operation of a claimed
@@ -1849,6 +1858,175 @@ paths:
           $ref: "#/components/responses/NotFound"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /commands/pack.sell:
+    post:
+      tags: [commands]
+      operationId: packSell
+      summary: Record the sale of a Prepaid pack
+      description: |
+        Cashier and Owner, on every plan (docs/protocol.md «Абонементы»,
+        ADR-0023). Recorded after the guest paid at the till; the server handles
+        no money. `units` and `price` are the terms the Cashier saw. Checks, in
+        this order: Customer (`NOT_FOUND`), register (`NOT_FOUND`, `FORBIDDEN`
+        in another Location), Pack type (`NOT_FOUND`), then `VALIDATION_FAILED`:
+        the type is active (`details.field: packTypeId`, `details.reason:
+        inactive`); `units` and `price` match it (`field: price`, `reason:
+        changed`); the Customer has fewer than 10 `active` packs (`field:
+        customerId`, `reason: tooMany`). The terms are copied into the pack.
+        Emits `pack.changed`.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackSellInput"
+      responses:
+        "200":
+          description: The Prepaid pack and the new Pack entry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/pack.use:
+    post:
+      tags: [commands]
+      operationId: packUse
+      summary: Write off units of a Prepaid pack
+      description: |
+        Cashier and Owner. Checks, in this order: pack (`NOT_FOUND`), register
+        (`NOT_FOUND`, `FORBIDDEN` in another Location), `units` is at least 1
+        (`VALIDATION_FAILED`, `details.field: units`), the pack is `active`
+        (`field: packId`, `reason: closed`), enough units are left
+        (`INSUFFICIENT_BALANCE`), and the Customer has a Scan of this register
+        in the last 15 minutes (`field: packId`, `reason: noScan`; a Guest code
+        or Pass code lookup on this register is a Scan). No push-ready state
+        and no confirmation by the guest are needed. A guest with a Push
+        subscription gets the Service notification `pack.used`. The last unit
+        makes the pack `used`. Emits `pack.changed`.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackUseInput"
+      responses:
+        "200":
+          description: The Prepaid pack and the new Pack entry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/InsufficientBalance"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/pack.undo:
+    post:
+      tags: [commands]
+      operationId: packUndo
+      summary: Undo the latest sale or write-off of a Prepaid pack
+      description: |
+        Cashier and Owner; the entry's register must be in a Location of the
+        Cashier (`FORBIDDEN`), an unknown entry → `NOT_FOUND`. Then
+        `VALIDATION_FAILED` with `details.field: entryId`: the entry is a `sale`
+        or `use`, the latest one not undone, of an `active` or `used` pack
+        (`reason: notLast`); it is less than 10 minutes old (`reason:
+        tooLate`). Undoing a `use` returns its units and makes the pack
+        `active`; undoing a `sale` makes it `cancelled`. The entry stays, a new
+        `undo` entry is added. Emits `pack.changed`.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackUndoInput"
+      responses:
+        "200":
+          description: The Prepaid pack and the new Pack entry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/pack.refund:
+    post:
+      tags: [commands]
+      operationId: packRefund
+      summary: Record a refund and close a Prepaid pack
+      description: |
+        Owner only (a Cashier gets `FORBIDDEN`, checked first). Records that
+        the Owner returned money for the units left and closes the whole pack:
+        status `refunded`. An unknown pack → `NOT_FOUND`; one that is not
+        `active` → `VALIDATION_FAILED` (`details.field: packId`,
+        `details.reason: closed`); `amount` is 0 to the price in kopecks
+        (`details.field: amount`). `suggestedRefund` of the pack is the
+        suggested amount. Emits `pack.changed`.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackRefundInput"
+      responses:
+        "200":
+          description: The Prepaid pack and the new Pack entry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /commands/partnerInvite.create:
     post:
       tags: [commands]
@@ -2035,6 +2213,8 @@ paths:
           $ref: "#/components/schemas/RedemptionEvent"
         redemption.expired:
           $ref: "#/components/schemas/RedemptionEvent"
+        pack.changed:
+          $ref: "#/components/schemas/PackChangedEvent"
       security:
         - guestDevice: []
       parameters:
@@ -2668,6 +2848,32 @@ paths:
           $ref: "#/components/responses/LimitExceeded"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /guest/customers/{customerId}/pack-entries:
+    get:
+      tags: [guest]
+      operationId: listGuestPackEntries
+      summary: History of the guest's Prepaid packs
+      description: |
+        The latest 50 Pack entries of this Customer, newest first, without
+        the Staff member and the amount. A foreign, unknown or retired
+        Customer → `NOT_FOUND`.
+      security:
+        - guestDevice: []
+      parameters:
+        - $ref: "#/components/parameters/CustomerId"
+      responses:
+        "200":
+          description: Pack entries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestPackEntries"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /guest/customers/{customerId}/survey-responses:
     post:
       tags: [guest]
@@ -3196,7 +3402,8 @@ paths:
           Reminders sent to Customers of the business): `id`, `kind` [text:
           `redemption.confirm`, `broadcast`, `reminder.almostThere`,
           `reminder.rewardWaiting`, `reminder.winBack`,
-          `reminder.expiring`, `reminder.birthday`, `referral.rewarded`],
+          `reminder.expiring`, `reminder.birthday`, `referral.rewarded`,
+          `pack.used`],
           `customerId`,
           `broadcastId` [id], `createdAt` [time].
         - `feedback` (private Feedback of guests): `id`, `customerId`,
@@ -3208,6 +3415,11 @@ paths:
           without reasons has no rows): `id` [id of the Feedback],
           `customerId`, `locationId`, `staffId` [id], `reason` [text: a
           `FeedbackReason`], `rating` [number], `createdAt` [time].
+        - `packEntries` (Pack entries): `id`, `packId`, `packTypeId`,
+          `customerId` [id], `kind` [text: `sale`, `use`, `undo`, `refund`,
+          `forfeit`], `units`, `amount` [signed numbers, `amount` in
+          kopecks], `staffId`, `registerId`, `locationId` [id], `createdAt`
+          [time]. The sum of `units` is what the business still owes.
         - `entities:x-<kind>`: `id`, `createdAt`, `updatedAt` [time],
           `attrs.<scope>.<path>`.
 
@@ -4614,6 +4826,14 @@ components:
           description: Live Personal offers in active programs, earliest `expiresAt` first; absent or empty when none.
           items:
             $ref: "#/components/schemas/PersonalOffer"
+        packs:
+          type: array
+          description: |
+            Prepaid packs of the Customer, oldest first: every `active` one,
+            and a `used` one while its last write-off can be undone. Absent
+            or empty when none.
+          items:
+            $ref: "#/components/schemas/CustomerPack"
         lastSeenAt:
           $ref: "#/components/schemas/Timestamp"
         attrs:
@@ -4929,7 +5149,7 @@ components:
           enum: [succeeded, canceled]
     EntityKind:
       type: string
-      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|card-import|code-batch|plan-payment|feedback|survey|survey-response|partner|x-[a-z][a-z0-9-]{0,31})$"
+      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|card-import|code-batch|pack-type|prepaid-pack|plan-payment|feedback|survey|survey-response|partner|x-[a-z][a-z0-9-]{0,31})$"
       example: location
     Trial:
       type: object
@@ -5168,7 +5388,7 @@ components:
         to this staff member; the locale of the earliest active Owner of the
         business is also the language of the texts the server writes for the business
         (Reminders, the birthday greeting, `referral.rewarded`,
-        `redemption.confirm`). Like `email`, it is shown only to the Owner
+        `pack.used`, `redemption.confirm`). Like `email`, it is shown only to the Owner
         and to the staff member. Only the staff member changes it
         (`StaffPatch.locale`). `lowRatingEmails` and `weeklyEmails` are
         shown only to the Owner they belong to.
@@ -5491,6 +5711,286 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GuestCard"
+    PackType:
+      type: object
+      required: [id, title, units, price, active, createdAt]
+      description: What the Owner offers as a Prepaid pack; read by every Staff member. No attrs.
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        title:
+          type: string
+        units:
+          type: integer
+          minimum: 2
+          maximum: 100
+        price:
+          $ref: "#/components/schemas/Price"
+        active:
+          type: boolean
+          description: Whether it can be sold.
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    PackTypeInput:
+      type: object
+      required: [title, units, price]
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Trimmed.
+        units:
+          type: integer
+          description: 2 to 100.
+        price:
+          allOf:
+            - $ref: "#/components/schemas/Price"
+          description: Of the whole pack; 1 to 100 000 000 kopecks.
+        active:
+          type: boolean
+          default: true
+    PackTypePatch:
+      type: object
+      additionalProperties: false
+      description: Packs already sold keep their terms.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 60
+        units:
+          type: integer
+        price:
+          $ref: "#/components/schemas/Price"
+        active:
+          type: boolean
+    PackStatus:
+      type: string
+      enum: [active, used, refunded, cancelled, forfeited]
+      description: "`forfeited`: the guest deleted their data while units were left."
+    PrepaidPack:
+      type: object
+      required: [id, packTypeId, customerId, title, units, left, price, status, staffId, registerId, createdAt]
+      description: A sold Prepaid pack with the terms of its sale. The list and the record are Owner only; no attrs.
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        packTypeId:
+          $ref: "#/components/schemas/Id"
+        customerId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: The effective Customer after a recovery merge.
+        title:
+          type: string
+        units:
+          type: integer
+          description: Units sold.
+        left:
+          type: integer
+          minimum: 0
+          description: Units not handed out yet; 0 when the pack is closed.
+        price:
+          $ref: "#/components/schemas/Price"
+        status:
+          $ref: "#/components/schemas/PackStatus"
+        suggestedRefund:
+          type: integer
+          description: "`ceil(price × left / units)` in kopecks; only while `active`."
+        refundAmount:
+          type: integer
+          minimum: 0
+          description: In kopecks; only when `refunded`.
+        staffId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: Who sold it.
+        registerId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: Where it was sold.
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+        closedAt:
+          allOf:
+            - $ref: "#/components/schemas/Timestamp"
+          description: Absent while `active`.
+    PackEntryKind:
+      type: string
+      enum: [sale, use, undo, refund, forfeit]
+    PackEntry:
+      type: object
+      required: [id, packId, kind, units, amount, createdAt]
+      description: An immutable record of a change of a Prepaid pack. The `units` of all entries of a pack add up to its `left`.
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        packId:
+          $ref: "#/components/schemas/Id"
+        kind:
+          $ref: "#/components/schemas/PackEntryKind"
+        units:
+          type: integer
+          description: "Signed: a sale adds, a write-off, refund or forfeit subtracts, an undo reverses."
+        amount:
+          type: integer
+          description: "Signed, in kopecks: a sale adds the price, a refund subtracts the money returned, an undo reverses; otherwise 0."
+        staffId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: Absent for `forfeit`.
+        registerId:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: Absent for `refund` and `forfeit`.
+        undoes:
+          allOf:
+            - $ref: "#/components/schemas/Id"
+          description: The undone entry; only for `undo`.
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    PackSellInput:
+      type: object
+      required: [customerId, packTypeId, units, price, registerId]
+      additionalProperties: false
+      properties:
+        customerId:
+          $ref: "#/components/schemas/Id"
+        packTypeId:
+          $ref: "#/components/schemas/Id"
+        units:
+          type: integer
+        price:
+          $ref: "#/components/schemas/Price"
+        registerId:
+          $ref: "#/components/schemas/Id"
+    PackUseInput:
+      type: object
+      required: [packId, units, registerId]
+      additionalProperties: false
+      properties:
+        packId:
+          $ref: "#/components/schemas/Id"
+        units:
+          type: integer
+          description: At least 1 (checked by the server in the documented order).
+        registerId:
+          $ref: "#/components/schemas/Id"
+    PackUndoInput:
+      type: object
+      required: [entryId]
+      additionalProperties: false
+      properties:
+        entryId:
+          $ref: "#/components/schemas/Id"
+    PackRefundInput:
+      type: object
+      required: [packId, amount]
+      additionalProperties: false
+      properties:
+        packId:
+          $ref: "#/components/schemas/Id"
+        amount:
+          type: integer
+          description: Money returned, 0 to the price, in kopecks (checked by the server in the documented order).
+    PackResult:
+      type: object
+      required: [pack, entry]
+      properties:
+        pack:
+          $ref: "#/components/schemas/PrepaidPack"
+        entry:
+          $ref: "#/components/schemas/PackEntry"
+    PackUndoable:
+      type: object
+      required: [entryId, kind, units, until]
+      description: The entry `pack.undo` would undo now.
+      properties:
+        entryId:
+          $ref: "#/components/schemas/Id"
+        kind:
+          type: string
+          enum: [sale, use]
+        units:
+          type: integer
+          minimum: 1
+          description: Units sold or written off by that entry.
+        until:
+          $ref: "#/components/schemas/Timestamp"
+    CustomerPack:
+      type: object
+      required: [id, title, units, left, price, status, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        title:
+          type: string
+        units:
+          type: integer
+        left:
+          type: integer
+          minimum: 0
+        price:
+          $ref: "#/components/schemas/Price"
+        status:
+          $ref: "#/components/schemas/PackStatus"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+        undo:
+          allOf:
+            - $ref: "#/components/schemas/PackUndoable"
+          description: Absent when nothing can be undone.
+    PackChangedEvent:
+      description: "`pack.changed` data. The Customer carries the new `packs`."
+      type: object
+      required: [customer, pack, entry]
+      properties:
+        customer:
+          $ref: "#/components/schemas/Customer"
+        pack:
+          type: object
+          required: [id, title, units, left, status]
+          properties:
+            id:
+              $ref: "#/components/schemas/Id"
+            title:
+              type: string
+            units:
+              type: integer
+            left:
+              type: integer
+            status:
+              $ref: "#/components/schemas/PackStatus"
+        entry:
+          $ref: "#/components/schemas/GuestPackEntry"
+    GuestPackEntry:
+      type: object
+      required: [id, packId, title, kind, units, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        packId:
+          $ref: "#/components/schemas/Id"
+        title:
+          type: string
+          description: Of the pack.
+        kind:
+          $ref: "#/components/schemas/PackEntryKind"
+        units:
+          type: integer
+          description: Signed, see `PackEntry`.
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    GuestPackEntries:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuestPackEntry"
     Feedback:
       type: object
       required: [id, customerId, rating, createdAt]
@@ -6243,6 +6743,8 @@ components:
         - $ref: "#/components/schemas/Image"
         - $ref: "#/components/schemas/CardImport"
         - $ref: "#/components/schemas/CodeBatch"
+        - $ref: "#/components/schemas/PackType"
+        - $ref: "#/components/schemas/PrepaidPack"
         - $ref: "#/components/schemas/PlanPayment"
         - $ref: "#/components/schemas/Feedback"
         - $ref: "#/components/schemas/Survey"
@@ -6377,6 +6879,7 @@ components:
         - $ref: "#/components/schemas/SegmentInput"
         - $ref: "#/components/schemas/BroadcastInput"
         - $ref: "#/components/schemas/SurveyInput"
+        - $ref: "#/components/schemas/PackTypeInput"
         - $ref: "#/components/schemas/CustomEntityInput"
     BusinessPatch:
       type: object
@@ -6667,6 +7170,7 @@ components:
         - $ref: "#/components/schemas/BroadcastPatch"
         - $ref: "#/components/schemas/FeedbackPatch"
         - $ref: "#/components/schemas/SurveyPatch"
+        - $ref: "#/components/schemas/PackTypePatch"
         - $ref: "#/components/schemas/PartnerPatch"
     AttrsScope:
       type: string
@@ -7362,11 +7866,13 @@ components:
       properties:
         kind:
           type: string
-          enum: [redemption.confirm, broadcast, reminder.almostThere, reminder.rewardWaiting, reminder.winBack, reminder.expiring, reminder.birthday, referral.rewarded]
+          enum: [redemption.confirm, broadcast, reminder.almostThere, reminder.rewardWaiting, reminder.winBack, reminder.expiring, reminder.birthday, referral.rewarded, pack.used]
           description: |
             `referral.rewarded` is a Service notification to the referrer
             when a friend's first staff accrual gave them a referral bonus
-            (with `businessId`; no consent needed).
+            (with `businessId`; no consent needed). `pack.used` is a
+            Service notification to the guest whose Prepaid pack units a
+            Staff member wrote off (with `businessId`; no consent needed).
         title:
           type: string
         body:
@@ -7388,7 +7894,7 @@ components:
           description: One-time token for `POST /guest/redemptions/{redemptionId}/confirm`; only in `redemption.confirm`.
     QueryDataset:
       type: string
-      pattern: "^(customers|operations|scans|redemptions|notifications|feedback|feedbackReasons|entities:x-[a-z][a-z0-9-]{0,31})$"
+      pattern: "^(customers|operations|scans|redemptions|notifications|feedback|feedbackReasons|packEntries|entities:x-[a-z][a-z0-9-]{0,31})$"
     QueryFilter:
       type: object
       required: [field, op]

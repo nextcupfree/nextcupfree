@@ -14,4 +14,4 @@ export type SurveyAnswer = Schemas["SurveyAnswer"];
 export type SurveyReward = Schemas["SurveyReward"];
 export type GuestPartnerOffer = Schemas["GuestPartnerOffer"];
 export type WalletProviderId = Schemas["WalletProviderId"];
-export type { Customer, GuestEvent, GuestScanResult, Meta, Redemption, RedemptionEvent } from "@nextcupfree/sdk";
+export type { Customer, CustomerPack, GuestEvent, GuestScanResult, Meta, Redemption, RedemptionEvent } from "@nextcupfree/sdk";

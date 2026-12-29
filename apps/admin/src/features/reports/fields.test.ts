@@ -19,7 +19,12 @@ describe("report builder fields", () => {
       "reminder.expiring",
       "referral.rewarded",
       "reminder.birthday",
+      "pack.used",
     ]);
+  });
+
+  it("offers every Pack entry kind of the protocol", () => {
+    expect(values("packEntries", "kind")).toEqual(["sale", "use", "undo", "refund", "forfeit"]);
   });
 
   it("offers every Feedback reason of the protocol", () => {

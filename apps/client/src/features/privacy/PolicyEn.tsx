@@ -13,7 +13,8 @@ export function PolicyEn({ operator }: { operator: OperatorDetails }) {
       <ul>
         <li>A random device identifier in a cookie, to recognise your cards. The cookie lasts up to 400 days.</li>
         <li>Your cards at businesses: guest number, stamps and the history of earning and redeeming them.</li>
-        <li>A copy of your cards on your device, to show the balance without a connection: the business, guest number, balance, program rules and, if the program has levels, your level with the number or total of purchases it is based on. It holds no name, birthday or purchase history. The copy is erased together with your data; on another device of yours, once the app there is online again.</li>
+        <li>Prepaid packs, if you bought any: the name, the price, what is left and the history of purchases, uses and refunds with the staff member who recorded them. We have no payment data: you pay at the till of the business.</li>
+        <li>A copy of your cards on your device, to show the balance without a connection: the business, guest number, balance, what is left in your prepaid packs, program rules and, if the program has levels, your level with the number or total of purchases it is based on. It holds no name, birthday or purchase history. The copy is erased together with your data; on another device of yours, once the app there is online again.</li>
         <li>Your notification subscription, if you turned notifications on: the address your browser issued for delivering them.</li>
         <li>Consents to receive offers and news: the business, the consent text version and when you gave or withdrew it.</li>
         <li>Recovery methods, if you added them: the passkey public key and the email.</li>
@@ -57,7 +58,7 @@ export function PolicyEn({ operator }: { operator: OperatorDetails }) {
       </p>
       <p>Google Wallet cards are stored by Google, see “Wallet cards”.</p>
       <h2>How long we keep it</h2>
-      <p>While you use your cards or until you delete your data. Your name and birthday: until you delete them. After deletion, operations stay in business reports without any link to you.</p>
+      <p>While you use your cards or until you delete your data. Your name and birthday: until you delete them. After deletion, operations stay in business reports without any link to you. So do the records of packs sold, and servings you have not collected are lost.</p>
       <h2>Your rights</h2>
       <ul>
         <li>Withdraw consent to offers from a business — on the card or in settings.</li>

@@ -11,6 +11,7 @@ import { moveClaims } from "./card-imports.ts";
 import { mergeBirthday } from "./birthday.ts";
 import { moveFeedback } from "./feedback.ts";
 import { moveOffers } from "./offers.ts";
+import { movePacks } from "./packs.ts";
 import { moveResponses } from "./surveys.ts";
 import { mergePartner } from "./partners.ts";
 import { mergeReferrals } from "./referrals.ts";
@@ -52,6 +53,7 @@ export function mergeGuests(app: App, sourceId: string, targetId: string): void 
     moveFeedback(app, c.id, t.id);
     moveResponses(app, c.id, t.id);
     moveOffers(app, c.id, t.id);
+    movePacks(app, c.id, t.id);
     moveWalletPasses(app, c.id, t.id);
     mergeReferrals(app, c.id, t.id);
     mergePartner(c, t);
