@@ -19,6 +19,7 @@ import { BirthdayBlock } from "./BirthdayBlock.tsx";
 import { GuestDetails } from "./GuestDetails.tsx";
 import { FeedbackPrompt } from "./FeedbackPrompt.tsx";
 import { InviteFriend } from "./InviteFriend.tsx";
+import { OfferBlock } from "./OfferBlock.tsx";
 import { PartnerOffers } from "./PartnerOffers.tsx";
 import { PendingReferral } from "./PendingReferral.tsx";
 import { localDate, promoOf, reviewLinkOf, reviewSnoozed, snoozeReview } from "./promo.ts";
@@ -102,6 +103,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
         <PendingReferral card={card} />
 
         <PendingSurveyReward card={card} />
+
+        <OfferBlock card={card} />
 
         {programs
           .filter((program) => program.active)

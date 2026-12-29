@@ -271,3 +271,26 @@ describe("Customer panel: tiers and bonuses", () => {
     expect(screen.queryByText(/tier bonus|for a friend/)).toBeNull();
   });
 });
+
+describe("Customer panel: a Personal offer", () => {
+  const offer = (id: string, amount: number, expiresAt: Date) => ({ id, programId: "prg_1", counter: "stamps", amount, expiresAt: expiresAt.toISOString() });
+  const panelWith = (offers: ReturnType<typeof offer>[]) => openPanel(panelServer({ "GET /registers/reg_1/scans": () => ({ body: { items: [feedScan({ customer: customer({ offers }) })] } }) }));
+
+  it("shows the one the next accrual uses, with its last day", async () => {
+    const panel = await panelWith([offer("ofr_1", 2, new Date(2099, 0, 6)), offer("ofr_2", 1, new Date(2099, 0, 9))]);
+    expect(await within(panel).findByText("🎁 +2 stamps with this accrual, until January 5")).toBeTruthy();
+    expect(within(panel).getAllByText(/🎁/)).toHaveLength(1);
+  });
+
+  it("does not show an expired one", async () => {
+    const panel = await panelWith([offer("ofr_1", 2, new Date(Date.now() - 1000))]);
+    expect(within(panel).queryByText(/🎁/)).toBeNull();
+  });
+
+  it("names the bonus after the accrual", async () => {
+    const bonus = operation({ id: "opr_2", kind: "offer", amount: 2, customerId: "cus_1" });
+    const panel = await openPanel(panelServer({ "POST /commands/accrual.create": () => ({ body: { operation: operation(), balance: 6, bonuses: [bonus] } }) }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Add 1" }));
+    expect(await screen.findByText("+2 personal bonus")).toBeTruthy();
+  });
+});

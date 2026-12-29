@@ -1,4 +1,4 @@
-import { Button, Field, Notice, Spinner, Stack, TextField, useFormatters, useT, type Translate } from "@nextcupfree/ui";
+import { Button, Field, Notice, Spinner, Stack, Switch, TextField, useFormatters, useT, type Translate } from "@nextcupfree/ui";
 import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
@@ -10,8 +10,11 @@ import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { errorCode } from "../../shared/errors.ts";
 import { useIdempotencyKeys } from "../../shared/idempotency.ts";
 import { broadcastScheduled, broadcastSegments, broadcastsFeature, hasFeature, surveysFeature } from "../../shared/plan.ts";
+import { OfferFields } from "../../shared/OfferFields.tsx";
+import { newOffer, offerErrors, offerField, toOffer, type OfferField, type OfferForm } from "../../shared/offer-terms.ts";
 import { PlanLink, PlanLock } from "../../shared/PlanLock.tsx";
-import type { Broadcast, Segment, Survey } from "../../shared/types.ts";
+import { programLabel } from "../../shared/programs.ts";
+import type { Broadcast, ProgramEntity, Segment, Survey } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
 import { broadcastsMessages } from "./messages.ts";
 import { StatusBadge } from "./StatusBadge.tsx";
@@ -22,7 +25,7 @@ const bodyMax = 240;
 /** Select value of "All customers": the filterless Segment, made on save when there is none. */
 const allValue = "all";
 
-type Loaded = { broadcastId: string | undefined; broadcast: Broadcast | undefined; segments: Segment[]; surveys: Survey[] };
+type Loaded = { broadcastId: string | undefined; broadcast: Broadcast | undefined; segments: Segment[]; surveys: Survey[]; programs: ProgramEntity[] };
 
 /** Navigation state after creating a draft: the new page shows "Saved.". */
 type EditorNavigationState = { saved?: boolean } | null;
@@ -35,19 +38,20 @@ export function BroadcastEditorPage() {
   // Survey invitations need the plan feature surveys: without it no survey is offered (or asked for).
   const withSurveys = hasFeature(business, surveysFeature);
   const load = useCallback(async (): Promise<Loaded> => {
-    const [broadcast, segments, surveys] = await Promise.all([
+    const [broadcast, segments, surveys, programs] = await Promise.all([
       broadcastId ? sdk.entities.get("broadcast", broadcastId).then((b) => b as Broadcast) : Promise.resolve(undefined),
       listAll<Segment>(sdk, "segment"),
       withSurveys ? listAll<Survey>(sdk, "survey").then((r) => r.items) : Promise.resolve([]),
+      listAll<ProgramEntity>(sdk, "program"),
     ]);
-    return { broadcastId, broadcast, segments: segments.items, surveys };
+    return { broadcastId, broadcast, segments: segments.items, surveys, programs: programs.items };
   }, [sdk, broadcastId, withSurveys]);
   const { state, reload } = useLoad(load, "broadcast");
   if (state.status === "loading") return <Spinner />;
   if (state.status === "error") return <ErrorNotice error={state.error} onRetry={reload} />;
   // useLoad keeps the previous data while it reloads: wait for the data of this route.
   if (state.data.broadcastId !== broadcastId) return <Spinner />;
-  return <BroadcastEditor key={broadcastId ?? "new"} broadcast={state.data.broadcast} segments={state.data.segments} surveys={state.data.surveys} />;
+  return <BroadcastEditor key={broadcastId ?? "new"} broadcast={state.data.broadcast} segments={state.data.segments} surveys={state.data.surveys} programs={state.data.programs} />;
 }
 
 const filtered = (s: Segment) => (s.query.filters ?? []).length > 0;
@@ -75,11 +79,18 @@ function isLink(value: string): boolean {
   }
 }
 
-type Form = { title: string; body: string; url: string; imageUrl: string; segment: string; sendAt: string; surveyId: string };
+type Form = { title: string; body: string; url: string; imageUrl: string; segment: string; sendAt: string; surveyId: string; offer: BroadcastOfferForm | null };
+/** A Personal offer in the form: its Program and terms. */
+type BroadcastOfferForm = OfferForm & { programId: string };
 
 function formOf(b: Broadcast | undefined, all: Segment | undefined): Form {
   const segment = b ? (all && b.segmentId === all.id ? allValue : b.segmentId) : allValue;
-  return { title: b?.title ?? "", body: b?.body ?? "", url: b?.url ?? "", imageUrl: b?.imageUrl ?? "", segment, sendAt: toLocalInput(b?.scheduledAt), surveyId: b?.surveyId ?? "" };
+  return { title: b?.title ?? "", body: b?.body ?? "", url: b?.url ?? "", imageUrl: b?.imageUrl ?? "", segment, sendAt: toLocalInput(b?.scheduledAt), surveyId: b?.surveyId ?? "", offer: b?.offer ? offerFormOf(b.offer.programId, b.offer) : null };
+}
+
+/** Always the same key order: the form is compared as JSON. */
+function offerFormOf(programId: string, { counter, amount, validDays }: OfferForm): BroadcastOfferForm {
+  return { programId, counter, amount, validDays };
 }
 
 /** A new broadcast opened from a survey (`?survey=<id>`): a Survey invitation with its title and a short text. */
@@ -87,7 +98,7 @@ function invitationOf(form: Form, survey: Survey | undefined, body: string): For
   return survey ? { ...form, surveyId: survey.id, title: survey.title.slice(0, titleMax), body } : form;
 }
 
-function BroadcastEditor({ broadcast, segments, surveys }: { broadcast: Broadcast | undefined; segments: Segment[]; surveys: Survey[] }) {
+function BroadcastEditor({ broadcast, segments, surveys, programs }: Omit<Loaded, "broadcastId">) {
   const t = useT(broadcastsMessages);
   const sdk = useSdk();
   const navigate = useNavigate();
@@ -101,6 +112,8 @@ function BroadcastEditor({ broadcast, segments, surveys }: { broadcast: Broadcas
   const [searchParams] = useSearchParams();
   // Active surveys can be invited to; the draft's own survey stays listed even if it is no longer active.
   const offered = surveys.filter((s) => s.status === "active" || s.id === broadcast?.surveyId);
+  // A bonus goes to an active Program; the draft's own one stays listed even if it was turned off.
+  const offerable = programs.filter((p) => p.active || p.id === broadcast?.offer?.programId);
   const [form, setForm] = useState<Form>(() => {
     const base = formOf(broadcast, all);
     if (broadcast) return base;
@@ -127,7 +140,9 @@ function BroadcastEditor({ broadcast, segments, surveys }: { broadcast: Broadcas
     url: form.url !== "" && !isLink(form.url) ? t("editor.urlInvalid") : undefined,
     imageUrl: form.imageUrl !== "" && !isLink(form.imageUrl) ? t("editor.urlInvalid") : undefined,
   };
-  const invalid = Object.values(errors).some(Boolean);
+  const offerProgram = programs.find((p) => p.id === form.offer?.programId);
+  const offerInvalid = form.offer !== null && (!offerProgram || Object.keys(offerErrors(form.offer, offerProgram)).length > 0);
+  const invalid = Object.values(errors).some(Boolean) || offerInvalid;
   const dirty = JSON.stringify(form) !== JSON.stringify(formOf(current, all));
 
   const run = async <T,>(label: string, call: () => Promise<T>, retry?: () => void): Promise<T | undefined> => {
@@ -169,9 +184,11 @@ function BroadcastEditor({ broadcast, segments, surveys }: { broadcast: Broadcas
       ...(form.imageUrl ? { imageUrl: form.imageUrl } : {}),
     };
     const survey = form.surveyId ? { surveyId: form.surveyId } : {};
+    const terms = form.offer ? toOffer(form.offer) : undefined;
+    const offer = form.offer && terms ? { offer: { programId: form.offer.programId, ...terms } } : {};
     const at = paidSchedule ? fromLocalInput(form.sendAt) : undefined;
     if (!current) {
-      const created = await run("save", async () => sdk.entities.create("broadcast", { ...fields, ...survey, segmentId: (await chooseSegment()).id, ...(at ? { scheduledAt: at } : {}) }));
+      const created = await run("save", async () => sdk.entities.create("broadcast", { ...fields, ...survey, ...offer, segmentId: (await chooseSegment()).id, ...(at ? { scheduledAt: at } : {}) }));
       if (created) void navigate(`/broadcasts/${encodeURIComponent(created.id)}`, { replace: true, state: { saved: true } satisfies EditorNavigationState });
       return;
     }
@@ -181,9 +198,10 @@ function BroadcastEditor({ broadcast, segments, surveys }: { broadcast: Broadcas
       const chosen = await chooseSegment();
       nextAll = chosen.all;
       const surveyPatch = form.surveyId ? survey : current.surveyId ? { surveyId: null } : {};
+      const offerPatch = form.offer ? offer : current.offer ? { offer: null } : {};
       // An emptied link or image field removes what the saved draft had.
       const removed = { ...(!form.url && current.url ? { url: null } : {}), ...(!form.imageUrl && current.imageUrl ? { imageUrl: null } : {}) };
-      return sdk.entities.update("broadcast", current.id, { ...fields, ...removed, ...surveyPatch, segmentId: chosen.id, ...schedule });
+      return sdk.entities.update("broadcast", current.id, { ...fields, ...removed, ...surveyPatch, ...offerPatch, segmentId: chosen.id, ...schedule });
     });
     if (!updated) return;
     const next = updated as Broadcast;
@@ -236,6 +254,7 @@ function BroadcastEditor({ broadcast, segments, surveys }: { broadcast: Broadcas
     if ((await run("delete", () => sdk.entities.delete("broadcast", current.id).then(() => true))) === true) void navigate("/broadcasts");
   };
 
+  const refusedOffer: OfferField | undefined = error && protocolCode(error.cause) === "VALIDATION_FAILED" ? offerField(detailString(error.cause, "field") ?? "", "offer") : undefined;
   const refusal = error ? describeRefusal(error.cause, t) : undefined;
   const errorView = refusal ? <Notice tone="warning">{refusal}</Notice> : error ? <ErrorNotice error={error.cause} {...(error.retry ? { onRetry: error.retry } : {})} /> : null;
   const heading = current ? t("editor.editTitle") : t("editor.newTitle");
@@ -314,6 +333,38 @@ function BroadcastEditor({ broadcast, segments, surveys }: { broadcast: Broadcas
               )}
             </Field>
           ) : null}
+          {offerable[0] ? (
+            <Switch
+              label={t("editor.offer")}
+              hint={t("editor.offerHint")}
+              checked={form.offer !== null}
+              onChange={(on) => edit({ offer: on && offerable[0] ? offerFormOf(offerable[0].id, newOffer(offerable[0])) : null })}
+            />
+          ) : null}
+          {form.offer && offerable.length > 1 ? (
+            <Field label={t("editor.offerProgram")}>
+              {(control) => (
+                <select
+                  {...control}
+                  className="ncf-input"
+                  value={form.offer?.programId}
+                  onChange={(e) => {
+                    const next = offerable.find((p) => p.id === e.target.value);
+                    if (next && form.offer) edit({ offer: offerFormOf(next.id, { ...form.offer, counter: newOffer(next).counter }) });
+                  }}
+                >
+                  {offerable.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {programLabel(p)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          ) : null}
+          {form.offer && offerProgram ? (
+            <OfferFields value={form.offer} onChange={(next) => edit({ offer: offerFormOf(offerProgram.id, next) })} program={offerProgram} refused={refusedOffer} />
+          ) : null}
           <Field label={paidSchedule ? t("editor.sendAt") : `${t("editor.sendAt")} 🔒`} hint={
               paidSchedule ? (
                 t("editor.sendAtHint")
@@ -373,6 +424,8 @@ function describeRefusal(cause: unknown, t: Translate<(typeof broadcastsMessages
   }
   if (code === "VALIDATION_FAILED" && detailString(cause, "field") === "segmentId") return t("refused.empty");
   if (code === "VALIDATION_FAILED" && detailString(cause, "field") === "surveyId") return t("refused.surveyNotActive");
+  if (code === "VALIDATION_FAILED" && detailString(cause, "field") === "offer.programId") return t("refused.offerProgram");
+  if (code === "VALIDATION_FAILED" && detailString(cause, "field")?.startsWith("offer.")) return t("refused.offer");
   return undefined;
 }
 
@@ -389,6 +442,7 @@ function BroadcastView({ broadcast: b }: { broadcast: Broadcast }) {
       </Stack>
       <strong>{b.title}</strong>
       <p className="ncf-broadcast-view__body">{b.body}</p>
+      {b.offer ? <p>🎁 {t("broadcasts.offer", { amount: b.offer.amount, count: b.offer.validDays })}</p> : null}
       {b.url ? <p className="ncf-muted">{b.url}</p> : null}
       {b.imageUrl ? <p className="ncf-muted">{b.imageUrl}</p> : null}
     </Stack>

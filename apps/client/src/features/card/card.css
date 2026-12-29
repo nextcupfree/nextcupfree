@@ -94,6 +94,23 @@
   color: var(--ncf-color-accent);
 }
 
+.ncf-offers {
+  padding: var(--ncf-space-3);
+  border: 1px solid var(--ncf-color-accent);
+  border-radius: var(--ncf-radius-l);
+}
+
+.ncf-offers ul,
+.ncf-offers p {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ncf-offers li {
+  font-weight: 600;
+}
+
 .ncf-feedback {
   padding: var(--ncf-space-3);
   border: 1px solid var(--ncf-color-border);

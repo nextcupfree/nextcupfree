@@ -1,5 +1,5 @@
-import { resolveMechanic } from "@nextcupfree/mechanics";
-import { Button, Card, GuestMarker, Stack, useT } from "@nextcupfree/ui";
+import { formatUnits, resolveMechanic } from "@nextcupfree/mechanics";
+import { Button, Card, GuestMarker, Stack, useFormatters, useLocale, useT } from "@nextcupfree/ui";
 import { useState, type Dispatch } from "react";
 import { AccrualButtons, ReceiptAccrualForm } from "../accrual/index.ts";
 import { AdjustmentForm } from "../adjustment/index.ts";
@@ -7,6 +7,7 @@ import { useIsOwner } from "../../app/session.tsx";
 import { RedemptionBlock } from "../redemption/index.ts";
 import { mainCounter } from "../../shared/programs.ts";
 import type { Customer, ProgramEntity, Redemption, Register } from "../../shared/types.ts";
+import { useNow } from "../../shared/useNow.ts";
 import type { FeedAction } from "./feed-store.ts";
 import { scanFeedMessages } from "./messages.ts";
 
@@ -35,6 +36,19 @@ function BirthdayFlag({ program, status, byReceipt }: { program: ProgramEntity; 
       {status === "available" && gift?.text ? <p className="ncf-birthday-flag__text">{gift.text}</p> : null}
     </div>
   );
+}
+
+/** The Personal offer the next accrual of the Program uses: the one that ends first (`Customer.offers` is sorted so). */
+function OfferFlag({ customer, program }: { customer: Customer; program: ProgramEntity }) {
+  const t = useT(scanFeedMessages);
+  const { locale } = useLocale();
+  const { formatDate } = useFormatters();
+  const now = useNow(60_000);
+  const offer = customer.offers?.find((o) => o.programId === program.id && Date.parse(o.expiresAt) > now);
+  if (!offer) return null;
+  // `expiresAt` is the midnight after the last day.
+  const date = formatDate(Date.parse(offer.expiresAt) - 1, "dayMonth");
+  return <p className="ncf-offer-flag">{t("panel.offer", { units: formatUnits(locale, program, offer.amount), date })}</p>;
 }
 
 const nameMax = 40;
@@ -80,6 +94,7 @@ export function CustomerPanel({ customer, register, programs, redemptions, dispa
                 tier={customer.tiers?.[program.id]}
               />
               <BirthdayFlag program={program} status={customer.birthdayBonus?.[program.id]} byReceipt={byReceipt} />
+              <OfferFlag customer={customer} program={program} />
               {byReceipt ? (
                 <ReceiptAccrualForm
                   key={prefill?.n ?? 0}

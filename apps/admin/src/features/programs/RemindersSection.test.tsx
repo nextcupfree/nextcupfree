@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { renderWithProviders } from "../../test-utils.tsx";
+import { docsProgram, renderWithProviders } from "../../test-utils.tsx";
 import { remindersForm, type ReminderForm } from "./reminders.ts";
 import { RemindersSection } from "./RemindersSection.tsx";
 
@@ -11,6 +11,7 @@ function Echo({ onChange = () => {}, initial = remindersForm(undefined) }: { onC
   const [value, setValue] = useState(initial);
   return (
     <RemindersSection
+      program={docsProgram()}
       value={value}
       onChange={(next) => {
         setValue(next);
@@ -25,6 +26,7 @@ function Clamping({ onChange }: { onChange: (f: ReminderForm) => void }) {
   const [value, setValue] = useState(() => ({ ...remindersForm(undefined), winBack: { on: true, days: 30 } }));
   return (
     <RemindersSection
+      program={docsProgram()}
       value={value}
       onChange={(next) => {
         const days = next.winBack.days;
@@ -91,14 +93,14 @@ describe("RemindersSection", () => {
 
   it("marks a rule the server refused", () => {
     renderWithProviders(
-      <RemindersSection value={{ ...remindersForm(undefined), winBack: { on: true, days: 30 } }} onChange={() => {}} refused="winBack" />,
+      <RemindersSection program={docsProgram()} value={{ ...remindersForm(undefined), winBack: { on: true, days: 30 } }} onChange={() => {}} refused="winBack" />,
     );
     expect(screen.getByLabelText("“We miss you” after, days").getAttribute("aria-invalid")).toBe("true");
   });
 
   it("is read-only when locked", () => {
     renderWithProviders(
-      <RemindersSection value={{ ...remindersForm(undefined), winBack: { on: true, days: 30 } }} onChange={() => {}} locked />,
+      <RemindersSection program={docsProgram()} value={{ ...remindersForm(undefined), winBack: { on: true, days: 30 } }} onChange={() => {}} locked />,
     );
     for (const name of ["One stamp left", "Reward is waiting", "We miss you"]) {
       expect((screen.getByRole("switch", { name }) as HTMLButtonElement).disabled).toBe(true);
@@ -108,7 +110,7 @@ describe("RemindersSection", () => {
 
   it("shows only the rules of the given kinds", async () => {
     const onChange = vi.fn();
-    renderWithProviders(<RemindersSection value={remindersForm(undefined)} onChange={onChange} kinds={["rewardWaiting", "expiring"]} />);
+    renderWithProviders(<RemindersSection program={docsProgram()} value={remindersForm(undefined)} onChange={onChange} kinds={["rewardWaiting", "expiring"]} />);
     expect(screen.queryByRole("switch", { name: "One stamp left" })).toBeNull();
     expect(screen.queryByRole("switch", { name: "We miss you" })).toBeNull();
     await userEvent.click(screen.getByRole("switch", { name: "Expiring soon" }));
@@ -116,7 +118,7 @@ describe("RemindersSection", () => {
   });
 
   it("explains the expiring rule with its days before", () => {
-    renderWithProviders(<RemindersSection value={{ ...remindersForm(undefined), expiring: { on: true, days: 40 } }} onChange={() => {}} kinds={["expiring"]} />);
+    renderWithProviders(<RemindersSection program={docsProgram()} value={{ ...remindersForm(undefined), expiring: { on: true, days: 40 } }} onChange={() => {}} kinds={["expiring"]} />);
     expect(screen.getByText("The balance is about to expire: a reminder a few days before.")).toBeTruthy();
     expect(screen.getByLabelText("“Expiring soon” before, days").getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("A whole number from 1 to 30")).toBeTruthy();
@@ -126,5 +128,18 @@ describe("RemindersSection", () => {
     renderWithProviders(<Echo initial={{ ...remindersForm(undefined), almostThere: { on: true, days: 7 } }} />, { locale: "ru" });
     expect(screen.getByRole("switch", { name: "Осталась 1 отметка" })).toBeTruthy();
     expect(screen.getByLabelText("«Осталась 1 отметка» через, дней")).toBeTruthy();
+  });
+
+  it("adds a bonus to the win-back rule and keeps it while the rule is on", async () => {
+    const onChange = vi.fn();
+    renderWithProviders(<Echo onChange={onChange} initial={{ ...remindersForm(undefined), winBack: { on: true, days: 30 } }} />);
+    await userEvent.click(screen.getByRole("switch", { name: "Add a bonus" }));
+    expect(last(onChange).winBack.offer).toEqual({ counter: "stamps", amount: 1, validDays: 7 });
+    await userEvent.clear(screen.getByLabelText("Bonus size"));
+    await userEvent.type(screen.getByLabelText("Bonus size"), "2");
+    expect(last(onChange).winBack).toEqual({ on: true, days: 30, offer: { counter: "stamps", amount: 2, validDays: 7 } });
+    await userEvent.click(screen.getByRole("switch", { name: "Add a bonus" }));
+    expect(last(onChange).winBack.offer).toBeUndefined();
+    expect(screen.queryByLabelText("Bonus size")).toBeNull();
   });
 });
