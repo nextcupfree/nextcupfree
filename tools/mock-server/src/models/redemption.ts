@@ -26,7 +26,7 @@ const discountBody: Record<Locale, (cost: number, receipt: string) => string> = 
 };
 
 /** Rubles of a kopeck amount in a locale: "800", "500,99" or "500.99" (no grouping). */
-function rubles(locale: Locale, kopecks: number): string {
+export function rubles(locale: Locale, kopecks: number): string {
   const whole = kopecks % 100 === 0;
   return new Intl.NumberFormat(intlTag[locale], { useGrouping: false, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(kopecks / 100);
 }

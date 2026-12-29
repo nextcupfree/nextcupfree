@@ -10,8 +10,9 @@ import { addPasskey, passkeysSupported } from "../../shared/passkeys.ts";
 import { isCancelled } from "../../shared/webauthn.ts";
 import { accountMessages } from "./messages.ts";
 import { LinkedAccounts } from "../social/index.ts";
+import { WeeklyEmailSwitch } from "../weekly-email/index.ts";
 
-/** `/account` — who is signed in, passkeys, linked accounts, language, sign-out. */
+/** `/account` — who is signed in, passkeys, linked accounts, the weekly email, language, sign-out. */
 export function AccountPage() {
   const t = useT(accountMessages);
   const navigate = useNavigate();
@@ -40,6 +41,7 @@ export function AccountPage() {
       </Card>
       <PasskeySection />
       <LinkedAccounts />
+      <WeeklyEmailSwitch />
       <LanguageSwitcher />
       <div>
         <Button variant="secondary" loading={leaving} onClick={() => void leave()}>

@@ -9,6 +9,7 @@ import { lazyFeedbackPage, lazyFeedbackStatsPage } from "../features/feedback/in
 import { lazyQuickStartPage } from "../features/quick-start/index.ts";
 import { RegisterPage } from "../features/scan-feed/index.ts";
 import { lazySocialCallbackPage } from "../features/social/index.ts";
+import { lazyUnsubscribePage } from "../features/weekly-email/index.ts";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { RedirectSignedIn, RequireOwner, RequireSession } from "./guards.tsx";
 import { HomeRedirect } from "./HomeRedirect.tsx";
@@ -32,6 +33,8 @@ export const routes: RouteObject[] = [
       { path: "invite/:token", element: <InvitePage /> },
       // Handles the session itself: a signed-out Owner signs in and comes back here.
       { path: "partners/accept", lazy: async () => ({ Component: (await import("../features/partners/index.ts")).AcceptInvitePage }) },
+      // The link of a Weekly email: no session needed.
+      { path: "unsubscribe", lazy: lazyUnsubscribePage },
       // Sign-in, sign-up and linking all come back here; the server knows which.
       { path: "social/:provider", lazy: lazySocialCallbackPage },
       {

@@ -16,7 +16,7 @@ for await (const ev of api.registers.events(registerId)) {
 |---|---|
 | `meta()` | `GET /meta` |
 | `guest` | scan, cards, events, push subscription and Marketing consent, Install link, Redemption confirmation, Guest code, client attrs, data deletion, `recovery` (passkey, email) |
-| `auth` | staff sign-up, email link, passkeys, invite, logout, session |
+| `auth` | staff sign-up, email link, passkeys, invite, logout, session, unsubscribing from the Weekly email |
 | `registers` | Scan feed, register events, Guest code lookup |
 | `entities`, `entitySchemas` | CRUD of `/entities/{kind}` (incl. `x-*`), attrs patches, attrs JSON Schemas |
 | `commands` | `accrual.create`, `redemption.*`, `operation.adjust`, `staff.invite`, `broadcast.send` |

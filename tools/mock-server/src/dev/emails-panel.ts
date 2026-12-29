@@ -1,5 +1,5 @@
 // Dev panel: `GET /_dev/emails` lists the emails the mock would have sent, as clickable links
-// into the admin app (sign-in, sign-up, invite, low ratings) or the guest app (recovery). No scripts.
+// into the admin app (sign-in, sign-up, invite, low ratings, unsubscribe) or the guest app (recovery). No scripts.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { App } from "../app.ts";
 import { emailLink } from "../models/email.ts";
@@ -19,7 +19,7 @@ export function emailsPanel(app: App, req: IncomingMessage, res: ServerResponse,
     .map(
       (e) =>
         `<tr><td>${escape(new Date(e.sentAt).toISOString())}</td><td>${escape(e.to)}</td><td>${escape(e.kind)}</td>` +
-        `<td lang="${escape(e.locale)}">${escape(e.subject)}</td><td>${escape(e.locale)}</td>` +
+        `<td lang="${escape(e.locale)}">${escape(e.subject)}${e.weekly ? `<pre>${escape(e.text)}</pre>` : ""}</td><td>${escape(e.locale)}</td>` +
         `<td><a href="${escape(emailLink(e, app.config))}">Open link</a></td></tr>`,
     )
     .join("\n");

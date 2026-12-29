@@ -71,6 +71,7 @@ const expected: Record<string, string> = {
   "POST /guest/recovery/email": "guestRecoveryEmailRequest",
   "POST /guest/recovery/email/verify": "guestRecoveryEmailVerify",
   "DELETE /guest": "deleteGuest",
+  "POST /weekly-email/unsubscribe": "unsubscribeWeeklyEmail",
   "POST /guest/card-imports/claim": "claimCardImport",
   "POST /guest/recovery/social/{provider}/start": "guestSocialStart",
   "POST /guest/recovery/social/complete": "guestSocialComplete",
@@ -768,8 +769,8 @@ describe("languages", () => {
 });
 
 describe("version", () => {
-  it("is 0.1.4 in the spec and the package constant", () => {
-    expect(spec.info.version).toBe("0.1.4");
+  it("is 0.1.5 in the spec and the package constant", () => {
+    expect(spec.info.version).toBe("0.1.5");
     expect(PROTOCOL_VERSION).toBe(spec.info.version);
   });
 });
@@ -975,5 +976,31 @@ describe("behaviour added in 0.1.4", () => {
     expect(customer({ ...base, offers: [{ ...live, expiresAt: undefined }] })).toBe(false);
     expect((spec.components.schemas["Operation"]?.["properties"] as Record<string, Schema>)["kind"]?.["enum"]).toContain("offer");
     expect(protocolDoc).toContain("## Персональные предложения");
+  });
+});
+
+describe("behaviour added in 0.1.5", () => {
+  it("has an Owner's own setting for the Weekly email", () => {
+    const patch = componentValidator("StaffPatch");
+    expect(patch({ weeklyEmails: false }), JSON.stringify(patch.errors)).toBe(true);
+    expect(patch({ weeklyEmails: null })).toBe(false);
+  });
+
+  it("unsubscribes by a token without a session, an Origin or a key", () => {
+    const op = operations.find((o) => o.key === "POST /weekly-email/unsubscribe")?.op as Operation & { description?: string };
+    expect(op.security).toEqual([]);
+    expect(op.requestBody).toBeUndefined();
+    expect(op.parameters).toContainEqual(expect.objectContaining({ name: "token", in: "query", required: true }));
+    expect(Object.keys(op.responses ?? {})).toEqual(["204", "400", "404", "501"]);
+  });
+
+  it("shows tests what a Weekly email says", () => {
+    const emails = componentValidator("TestEmails");
+    const email = (weekly: Schema) => ({ items: [{ to: "owner@example.com", kind: "weekly", token: "t", sentAt: "2026-12-28T06:00:00Z", weekly }] });
+    const base = { weekStart: "2026-12-21", visits: 120, newCustomers: 14 };
+    expect(emails(email({ ...base, previousVisits: 98, cameBack: 5, receipts: 345000, advice: { kind: "happyHours", weekday: 2 } })), JSON.stringify(emails.errors)).toBe(true);
+    expect(emails(email({ ...base, rewards: 7 })), JSON.stringify(emails.errors)).toBe(true);
+    expect(emails(email({ ...base, advice: { kind: "buyPlan" } }))).toBe(false);
+    for (const text of ["## Письмо недели", "/unsubscribe?token=<token>", "List-Unsubscribe-Post"]) expect(protocolDoc).toContain(text);
   });
 });

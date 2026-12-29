@@ -81,6 +81,10 @@ export type StaffRec = {
   locale: S["Locale"];
   /** An Owner's own setting: `false` turns the emails about low ratings off. */
   lowRatingEmails?: boolean;
+  /** An Owner's own setting: `false` turns the Weekly email off. */
+  weeklyEmails?: boolean;
+  /** Turns the Weekly email off without signing in; made with the first one and kept. Never logged. */
+  weeklyEmailToken?: string;
   attrs: Attrs;
   createdAt: number;
   passkeys: PasskeyRec[];
@@ -372,9 +376,9 @@ export type SocialStateRec = {
 export type SocialCodeRec = { code: string; state: string; provider: string; subject: string; email?: string; emailVerified: boolean };
 /** Emails with a one-time link. */
 export type LinkEmailKind = "sign-in" | "sign-up" | "invite" | "guest-recovery";
-export type EmailKind = LinkEmailKind | "low-rating";
+export type EmailKind = LinkEmailKind | "low-rating" | "weekly";
 /** An email the server would send (`token` unless `low-rating`); `subject` and `text` are in `locale` (the dev panel shows them, `/_test/emails` does not). */
-export type EmailRec = { to: string; kind: EmailKind; token?: string; sentAt: number; locale: S["Locale"]; subject: string; text: string };
+export type EmailRec = { to: string; kind: EmailKind; token?: string; sentAt: number; locale: S["Locale"]; subject: string; text: string; weekly?: S["TestWeeklyEmail"] };
 export type NotificationRec = {
   id: string;
   businessId: string;
@@ -451,6 +455,8 @@ export class Store {
   cardImports = new Map<string, CardImportRec>();
   referrals = new Map<string, ReferralRec>();
   feedback = new Map<string, FeedbackRec>();
+  /** Weeks already handled, by `${businessId}:${date of its Monday}`, with the Advice of the email. */
+  weeklyEmails = new Map<string, { advice?: S["TestWeeklyAdvice"]["kind"] }>();
   surveys = new Map<string, SurveyRec>();
   surveyResponses = new Map<string, SurveyResponseRec>();
   partnerships = new Map<string, PartnershipRec>();

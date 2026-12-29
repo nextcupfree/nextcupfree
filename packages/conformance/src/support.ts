@@ -479,6 +479,31 @@ export async function waitForLowRatingEmails(to: string, count: number, timeoutM
   }
 }
 
+/** Weekly emails to an address, newest first. */
+export async function weeklyEmails(to: string) {
+  const { items } = await admin.client.testSupport.emails({ to });
+  return items.filter((x) => x.kind === "weekly");
+}
+
+/** Waits until an address has `count` Weekly emails (they are sent in the background) and returns the newest. */
+export async function waitForWeeklyEmail(to: string, count = 1, timeoutMs = 5000) {
+  const deadline = performance.now() + timeoutMs;
+  for (;;) {
+    const items = await weeklyEmails(to);
+    const [newest] = items;
+    if (newest && items.length === count) return newest;
+    if (items.length > count || performance.now() > deadline) throw new Error(`${to}: ${items.length} weekly email(s) after ${timeoutMs} ms, expected ${count}`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
+/** Moves the server clock to hh:mm of the next Monday (from a Monday, a week ahead). */
+export async function advanceToMonday(hour: number, minute = 0, timeZone = "Europe/Moscow"): Promise<Date> {
+  const midnight = await advanceToLocal(0, 0, timeZone);
+  await advance(((8 - localWeekday(midnight, timeZone)) % 7) * 86400);
+  return advanceToLocal(hour, minute, timeZone);
+}
+
 /** Invites a staff member by email and signs them in: unlike `staff`, they have an address. */
 export async function staffWithEmail(inviter: Actor, name: string, role: "owner" | "cashier") {
   const invite = await inviter.client.commands.staffInvite({ role });

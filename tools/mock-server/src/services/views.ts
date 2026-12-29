@@ -239,6 +239,7 @@ export function staffMember(s: StaffRec, viewer: Viewer, self: boolean): S["Staf
         email: viewer === "owner" || self ? s.email : undefined,
         locale: viewer === "owner" || self ? s.locale : undefined,
         lowRatingEmails: self && s.role === "owner" ? s.lowRatingEmails !== false : undefined,
+        weeklyEmails: self && s.role === "owner" ? s.weeklyEmails !== false : undefined,
       },
     ),
     s.attrs,

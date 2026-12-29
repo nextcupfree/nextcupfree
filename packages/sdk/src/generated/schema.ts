@@ -1226,6 +1226,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/weekly-email/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn the Weekly email off by the token of the email
+         * @description Sets `weeklyEmails` of the Owner the token belongs to to `false`
+         *     (docs/protocol.md «Письмо недели»). Called by the page
+         *     `/unsubscribe` of the admin app and, as one-click unsubscribe
+         *     (RFC 8058), by mail services: no session, `Origin` or
+         *     `Idempotency-Key` is needed, any request body is ignored. The token
+         *     does not expire and only turns this email off; a repeat answers 204
+         *     too, with or without a key. An unknown token → `NOT_FOUND`.
+         */
+        post: operations["unsubscribeWeeklyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guest/cards": {
         parameters: {
             query?: never;
@@ -3159,8 +3185,8 @@ export interface components {
          *     (Reminders, the birthday greeting, `referral.rewarded`,
          *     `redemption.confirm`). Like `email`, it is shown only to the Owner
          *     and to the staff member. Only the staff member changes it
-         *     (`StaffPatch.locale`). `lowRatingEmails` is shown only to the Owner
-         *     it belongs to.
+         *     (`StaffPatch.locale`). `lowRatingEmails` and `weeklyEmails` are
+         *     shown only to the Owner they belong to.
          */
         StaffMember: {
             id: components["schemas"]["Id"];
@@ -3180,6 +3206,12 @@ export interface components {
              *     Present only for the caller's own record of an Owner.
              */
             lowRatingEmails?: boolean;
+            /**
+             * @description An Owner receives the Weekly email (docs/protocol.md «Письмо
+             *     недели»); `true` unless they turned it off or unsubscribed.
+             *     Present only for the caller's own record of an Owner.
+             */
+            weeklyEmails?: boolean;
             attrs?: components["schemas"]["Attrs"];
             createdAt: components["schemas"]["Timestamp"];
         };
@@ -3798,8 +3830,9 @@ export interface components {
          *     "locale"`); an unknown staff member → `NOT_FOUND` (a Cashier
          *     patching another staff member → `FORBIDDEN`); `locale` in a patch of
          *     another staff member, also from the Owner → `FORBIDDEN`, and nothing
-         *     of that patch is changed. `lowRatingEmails` is an Owner's own
-         *     setting: the same `FORBIDDEN` for another staff member.
+         *     of that patch is changed. `lowRatingEmails` and `weeklyEmails` are
+         *     an Owner's own settings: the same `FORBIDDEN` for another staff
+         *     member.
          */
         StaffPatch: {
             role?: components["schemas"]["StaffRole"];
@@ -3808,6 +3841,7 @@ export interface components {
             displayName?: string;
             locale?: components["schemas"]["Locale"];
             lowRatingEmails?: boolean;
+            weeklyEmails?: boolean;
         };
         /** @description Replaces the given top-level fields. */
         ProgramPatch: {
@@ -4393,11 +4427,43 @@ export interface components {
             items: {
                 to: string;
                 /** @enum {string} */
-                kind: "sign-in" | "sign-up" | "invite" | "guest-recovery" | "low-rating";
-                /** @description The one-time token of the link; absent for `low-rating`, whose link has none. */
+                kind: "sign-in" | "sign-up" | "invite" | "guest-recovery" | "low-rating" | "weekly";
+                /** @description The one-time token of the link; for `weekly` the unsubscribe token, which is not one-time; absent for `low-rating`, whose link has none. */
                 token?: string;
                 sentAt: components["schemas"]["Timestamp"];
+                weekly?: components["schemas"]["TestWeeklyEmail"];
             }[];
+        };
+        /**
+         * @description What a Weekly email says (docs/protocol.md «Письмо недели»); only
+         *     for kind `weekly`. Either `cameBack` or `rewards` is present.
+         */
+        TestWeeklyEmail: {
+            /**
+             * Format: date
+             * @description The Monday the week starts with, in the time zone of the business.
+             */
+            weekStart: string;
+            visits: number;
+            /** @description Absent when the business was created after the start of the previous week. */
+            previousVisits?: number;
+            newCustomers: number;
+            cameBack?: number;
+            /**
+             * Format: int64
+             * @description Kopecks; absent when zero.
+             */
+            receipts?: number;
+            rewards?: number;
+            advice?: components["schemas"]["TestWeeklyAdvice"];
+        };
+        TestWeeklyAdvice: {
+            /** @enum {string} */
+            kind: "winBack" | "happyHours" | "askForPush";
+            /** @description `winBack`: reachable Customers whose last Scan was 30 to 60 days ago. */
+            guests?: number;
+            /** @description `happyHours`: the quiet ISO weekday, 1 = Monday. */
+            weekday?: number;
         };
     };
     responses: {
@@ -6028,6 +6094,32 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    unsubscribeWeeklyEmail: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: {
+                /** @description Client-generated key (8–128 chars); retries reuse it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Owner gets no more Weekly emails. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
             404: components["responses"]["NotFound"];
             501: components["responses"]["NotImplemented"];
         };

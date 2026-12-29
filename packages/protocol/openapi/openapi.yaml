@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: nextcupfree protocol
-  version: 0.1.4
+  version: 0.1.5
   description: |
     Contract between nextcupfree frontends and any server. Semantics: docs/protocol.md.
 
@@ -1869,6 +1869,38 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /weekly-email/unsubscribe:
+    post:
+      tags: [auth]
+      operationId: unsubscribeWeeklyEmail
+      summary: Turn the Weekly email off by the token of the email
+      description: |
+        Sets `weeklyEmails` of the Owner the token belongs to to `false`
+        (docs/protocol.md «Письмо недели»). Called by the page
+        `/unsubscribe` of the admin app and, as one-click unsubscribe
+        (RFC 8058), by mail services: no session, `Origin` or
+        `Idempotency-Key` is needed, any request body is ignored. The token
+        does not expire and only turns this email off; a repeat answers 204
+        too, with or without a key. An unknown token → `NOT_FOUND`.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        "204":
+          description: The Owner gets no more Weekly emails.
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
         "404":
           $ref: "#/components/responses/NotFound"
         "501":
@@ -4980,8 +5012,8 @@ components:
         (Reminders, the birthday greeting, `referral.rewarded`,
         `redemption.confirm`). Like `email`, it is shown only to the Owner
         and to the staff member. Only the staff member changes it
-        (`StaffPatch.locale`). `lowRatingEmails` is shown only to the Owner
-        it belongs to.
+        (`StaffPatch.locale`). `lowRatingEmails` and `weeklyEmails` are
+        shown only to the Owner they belong to.
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -5005,6 +5037,12 @@ components:
           description: |
             An Owner receives emails about low ratings (docs/protocol.md
             «Письмо о низкой оценке»); `true` unless they turned it off.
+            Present only for the caller's own record of an Owner.
+        weeklyEmails:
+          type: boolean
+          description: |
+            An Owner receives the Weekly email (docs/protocol.md «Письмо
+            недели»); `true` unless they turned it off or unsubscribed.
             Present only for the caller's own record of an Owner.
         attrs:
           $ref: "#/components/schemas/Attrs"
@@ -6165,8 +6203,9 @@ components:
         "locale"`); an unknown staff member → `NOT_FOUND` (a Cashier
         patching another staff member → `FORBIDDEN`); `locale` in a patch of
         another staff member, also from the Owner → `FORBIDDEN`, and nothing
-        of that patch is changed. `lowRatingEmails` is an Owner's own
-        setting: the same `FORBIDDEN` for another staff member.
+        of that patch is changed. `lowRatingEmails` and `weeklyEmails` are
+        an Owner's own settings: the same `FORBIDDEN` for another staff
+        member.
       properties:
         role:
           $ref: "#/components/schemas/StaffRole"
@@ -6184,6 +6223,8 @@ components:
         locale:
           $ref: "#/components/schemas/Locale"
         lowRatingEmails:
+          type: boolean
+        weeklyEmails:
           type: boolean
     ProgramPatch:
       type: object
@@ -7297,9 +7338,54 @@ components:
                 type: string
               kind:
                 type: string
-                enum: [sign-in, sign-up, invite, guest-recovery, low-rating]
+                enum: [sign-in, sign-up, invite, guest-recovery, low-rating, weekly]
               token:
                 type: string
-                description: The one-time token of the link; absent for `low-rating`, whose link has none.
+                description: The one-time token of the link; for `weekly` the unsubscribe token, which is not one-time; absent for `low-rating`, whose link has none.
               sentAt:
                 $ref: "#/components/schemas/Timestamp"
+              weekly:
+                $ref: "#/components/schemas/TestWeeklyEmail"
+    TestWeeklyEmail:
+      type: object
+      required: [weekStart, visits, newCustomers]
+      description: |
+        What a Weekly email says (docs/protocol.md «Письмо недели»); only
+        for kind `weekly`. Either `cameBack` or `rewards` is present.
+      properties:
+        weekStart:
+          type: string
+          format: date
+          description: The Monday the week starts with, in the time zone of the business.
+        visits:
+          type: integer
+        previousVisits:
+          type: integer
+          description: Absent when the business was created after the start of the previous week.
+        newCustomers:
+          type: integer
+        cameBack:
+          type: integer
+        receipts:
+          type: integer
+          format: int64
+          description: Kopecks; absent when zero.
+        rewards:
+          type: integer
+        advice:
+          $ref: "#/components/schemas/TestWeeklyAdvice"
+    TestWeeklyAdvice:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [winBack, happyHours, askForPush]
+        guests:
+          type: integer
+          description: "`winBack`: reachable Customers whose last Scan was 30 to 60 days ago."
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: "`happyHours`: the quiet ISO weekday, 1 = Monday."
