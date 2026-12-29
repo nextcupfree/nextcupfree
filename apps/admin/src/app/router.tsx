@@ -55,6 +55,7 @@ export const routes: RouteObject[] = [
               { path: "programs/new", lazy: async () => ({ Component: (await import("../features/programs/index.ts")).ProgramEditorPage }) },
               { path: "programs/:programId", lazy: async () => ({ Component: (await import("../features/programs/index.ts")).ProgramEditorPage }) },
               { path: "card-imports", lazy: async () => ({ Component: (await import("../features/card-imports/index.ts")).CardImportsPage }) },
+              { path: "bag-codes", lazy: async () => ({ Component: (await import("../features/bag-codes/index.ts")).BagCodesPage }) },
               { path: "staff", lazy: async () => ({ Component: (await import("../features/staff/index.ts")).StaffPage }) },
               { path: "broadcasts", lazy: async () => ({ Component: (await import("../features/broadcasts/index.ts")).BroadcastsPage }) },
               { path: "broadcasts/new", lazy: async () => ({ Component: (await import("../features/broadcasts/index.ts")).BroadcastEditorPage }) },

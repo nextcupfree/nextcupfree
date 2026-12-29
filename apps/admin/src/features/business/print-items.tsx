@@ -1,5 +1,5 @@
 // The print kit: what the Owner can print with one Register code. Every item fills one A4 page;
-// texts follow the `I18nProvider` around it (the print language). Sizes are in print.css.
+// texts follow the `I18nProvider` around it (the print language). Sizes are in shared/print.css.
 import { QrCode, useT } from "@nextcupfree/ui";
 import type { ReactNode } from "react";
 import { guestScanUrl } from "../../shared/guest-url.ts";

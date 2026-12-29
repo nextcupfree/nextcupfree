@@ -40,6 +40,7 @@ describe("PrintPage", () => {
     await userEvent.selectOptions(item, "Takeaway insert (4 per page)");
     expect(container.querySelectorAll("svg.ncf-qr-code")).toHaveLength(4);
     expect(screen.getByText(/“Takeaway” register/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /bag codes/ }).getAttribute("href")).toBe("/bag-codes");
 
     await userEvent.selectOptions(item, "Cashier phrase (4 per page)");
     expect(screen.getByRole("heading", { name: "What to say to the guest" })).toBeTruthy();
