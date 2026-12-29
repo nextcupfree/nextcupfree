@@ -27,6 +27,7 @@ Broadcasts by hand (after step 5, with the guest's notifications on):
 1. `/broadcasts` → "New broadcast" → title and text, segment "All customers" → "Save draft" → "Send" → confirm. Between 22:00 and 09:00 Moscow time nothing goes out until 09:00: move the mock clock with `POST /api/v1/_test/clock` if needed.
 2. "All broadcasts" → "Reload": the broadcast is "Sent", "1 of 1 delivered".
 3. `http://127.0.0.1:4010/_dev/push` → "Tap" on the broadcast → the guest card opens (or the broadcast's link).
+4. With "Add a bonus" on, the guest card shows "A bonus for you" and the next accrual adds it.
 4. `/segments` → "New segment" → "Not visited for a while": on the free plan it carries 🔒 and a send to it is refused with a plan notice.
 
 The Playwright E2E suite runs this pass and more automatically: `pnpm e2e` ([tools/e2e](../../tools/e2e/README.md)).
