@@ -6,6 +6,7 @@ import { hasCamera } from "../../shared/camera.ts";
 import { useCard, useCards, useCardsActions, useSavedCard } from "../../shared/cards-store.tsx";
 import { ErrorNotice } from "../../shared/ErrorNotice.tsx";
 import { InstalledAppHint, InstallPanel } from "../install/index.ts";
+import { PacksBlock } from "../packs/index.ts";
 import { PushPanel } from "../push/index.ts";
 import { PendingRedemption } from "../redemption/index.ts";
 import { LinkAccount, SocialNotice } from "../social/index.ts";
@@ -103,6 +104,8 @@ function CardView({ card, justScanned }: { card: GuestCard; justScanned: boolean
         <PendingReferral card={card} />
 
         <PendingSurveyReward card={card} />
+
+        <PacksBlock key={customer.id} card={card} />
 
         <OfferBlock card={card} />
 

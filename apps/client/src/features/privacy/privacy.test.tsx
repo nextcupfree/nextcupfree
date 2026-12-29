@@ -55,6 +55,17 @@ describe("Delete my data", () => {
     expect(localStorage.getItem(savedCardsKey)).toBeNull();
   });
 
+  it("warns about paid servings before the erase", async () => {
+    const pack = { id: "ppk_1", title: "10 кофе", units: 10, left: 7, price: { amount: 160000, currency: "RUB" as const }, status: "active" as const, createdAt: "2026-12-29T10:00:00Z" };
+    const mine = card({ customer: customer({ packs: [pack, { ...pack, id: "ppk_2", title: "Пустой", left: 0, status: "used" }] }) });
+    const server = fakeServer({ "GET /guest/cards": () => ({ body: { cards: [mine] } }), "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }) });
+    renderApp({ route: "/settings", server, cards: cardsState([mine]) });
+    await userEvent.click(await screen.findByRole("button", { name: "Delete my data" }));
+    expect(screen.getByText(/You will lose servings you have paid for/)).toBeTruthy();
+    expect(screen.getByText("Кофейня A: 10 кофе, 7 left")).toBeTruthy();
+    expect(screen.queryByText(/Пустой/)).toBeNull();
+  });
+
   it("can be cancelled", async () => {
     const server = fakeServer({ "GET /guest/recovery": () => ({ body: { passkeys: [], social: [] } }) });
     renderApp({ route: "/settings", server });

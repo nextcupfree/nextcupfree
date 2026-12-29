@@ -102,3 +102,14 @@ describe("referral and expiring notifications", () => {
   });
 });
 
+
+describe("a write-off of a Prepaid pack", () => {
+  const used = { kind: "pack.used", title: "Кофейня A", body: "10 кофе: −1, осталось 7", url: "/cards/bus_1", businessId: "bus_1" };
+
+  it("is shown with the server text, never replaces another one and opens the card", () => {
+    const shown = notificationFor(used);
+    expect(shown).toMatchObject({ title: "Кофейня A", options: { body: "10 кофе: −1, осталось 7", data: used } });
+    expect(shown.options.tag).toBeUndefined();
+    expect(clickUrl(used, "https://app.example")).toBe("/cards/bus_1");
+  });
+});

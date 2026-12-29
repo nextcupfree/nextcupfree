@@ -1,4 +1,4 @@
-// Applies live guest events (accruals, push-ready, redemptions) to the cards store.
+// Applies live guest events (accruals, push-ready, redemptions, prepaid packs) to the cards store.
 import { ProtocolError } from "@nextcupfree/sdk";
 import { useEffect, useState } from "react";
 import { useSdk } from "../app/sdk-context.tsx";
@@ -16,6 +16,7 @@ export function eventActions(event: GuestEvent): CardsAction[] {
       return actions;
     }
     case "customer.pushReady":
+    case "pack.changed":
       return [{ type: "customer", customer: event.data.customer }];
     case "redemption.requested":
     case "redemption.confirmed":
