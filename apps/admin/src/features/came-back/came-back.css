@@ -1,0 +1,63 @@
+.ncf-came-back,
+.ncf-came-back__tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ncf-space-2);
+}
+
+.ncf-came-back h2,
+.ncf-came-back p,
+.ncf-came-back__tile h2,
+.ncf-came-back__tile p {
+  margin: 0;
+}
+
+.ncf-came-back__tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ncf-space-4);
+}
+
+.ncf-came-back__tile {
+  flex: 1 1 16rem;
+}
+
+.ncf-came-back__number {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.ncf-came-back__scroll {
+  overflow-x: auto;
+}
+
+.ncf-came-back table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ncf-font-size-s);
+}
+
+.ncf-came-back th,
+.ncf-came-back td {
+  padding: var(--ncf-space-2);
+  border-bottom: 1px solid var(--ncf-color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.ncf-came-back thead th {
+  font-weight: 600;
+}
+
+.ncf-came-back tbody th {
+  font-weight: 400;
+}
+
+.ncf-came-back td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ncf-came-back__note {
+  display: block;
+}
