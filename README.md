@@ -30,7 +30,7 @@ This repository holds the frontends and the contract. The production server is p
 | `packages/conformance` | Protocol test suite for any server |
 | `tools/mock-server` | In-memory server for development and the live demo |
 
-Status: **preparing the first release**. The guest app and the admin app are built and tested against the mock server and the private server (protocol `0.1.4`); a pilot with the first coffee shops comes next. See [docs/roadmap.md](./docs/roadmap.md).
+Status: **preparing the first release**. The guest app and the admin app are built and tested against the mock server and the private server (protocol `0.1.5`); a pilot with the first coffee shops comes next. See [docs/roadmap.md](./docs/roadmap.md).
 
 ## Docs (in Russian)
 
