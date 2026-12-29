@@ -1,6 +1,6 @@
 import type { CommandOptions } from "./commands.ts";
 import { type Context, enc } from "./context.ts";
-import type { Body, Ok } from "./types.ts";
+import type { Body, Ok, QueryOf } from "./types.ts";
 
 /** Staff sign-in. Email endpoints always answer 202 so addresses cannot be probed. */
 export function auth({ t }: Context) {
@@ -17,6 +17,8 @@ export function auth({ t }: Context) {
       t.request("POST", "/auth/passkey/login/verify", { body: input }),
     /** Accept a staff invite (valid 7 days); a sign-in link is sent to the email. */
     acceptInvite: (input: Body<"authInviteAccept">): Promise<void> => t.request("POST", "/auth/invite/accept", { body: input }),
+    /** Turns the Weekly email off by the token of the email; no session needed, a repeat is fine. */
+    unsubscribeWeeklyEmail: (query: QueryOf<"unsubscribeWeeklyEmail">): Promise<void> => t.request("POST", "/weekly-email/unsubscribe", { query }),
     logout: (): Promise<void> => t.request("POST", "/auth/logout"),
     /** Current staff member and business; UNAUTHENTICATED without a session. */
     session: (): Promise<Ok<"getSession">> => t.request("GET", "/auth/session"),

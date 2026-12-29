@@ -8,7 +8,8 @@ import type { Locale } from "./locale.ts";
 export function emailLink(email: Pick<EmailRec, "kind" | "token">, config: Pick<Config, "adminAppUrl" | "guestAppUrl">): string {
   if (email.kind === "low-rating") return lowRatingLink(config);
   const guest = email.kind === "guest-recovery";
-  const url = new URL(guest ? "/recover" : "/sign-in", `${guest ? config.guestAppUrl : config.adminAppUrl}/`);
+  const page = guest ? "/recover" : email.kind === "weekly" ? "/unsubscribe" : "/sign-in";
+  const url = new URL(page, `${guest ? config.guestAppUrl : config.adminAppUrl}/`);
   url.searchParams.set("token", email.token ?? "");
   return url.toString();
 }

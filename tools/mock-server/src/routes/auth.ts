@@ -6,6 +6,7 @@ import { staffOf } from "../services/access.ts";
 import { acceptInvite, currentSession, emailLink, signInPasskeyOwner, signUp, verifyEmailLink } from "../services/auth.ts";
 import { authenticationOptions, passkeyView, registrationOptions, verifyAuthentication, verifyRegistration } from "../services/passkeys.ts";
 import { completeStaff, maxReturnBody, returnFromProvider, staffIdentities, startStaff, unlinkStaff } from "../services/social.ts";
+import { unsubscribeWeeklyEmail } from "../services/weekly-email.ts";
 import { invalid } from "../platform/errors.ts";
 import type { Ctx } from "../platform/http.ts";
 
@@ -30,6 +31,10 @@ export const authHandlers: Handlers = {
     staffOf(ctx);
     ctx.app.store.sessions.delete(ctx.cookies[staffCookie] ?? "");
     return noContent([clearCookie(staffCookie, ctx.secure)]);
+  },
+  unsubscribeWeeklyEmail: ({ app, query }) => {
+    unsubscribeWeeklyEmail(app, query["token"] as string);
+    return noContent();
   },
   getSession: (ctx) => ok(currentSession(ctx.app, staffOf(ctx))),
   authSocialStart: (ctx) => startStaff(ctx, ctx.params["provider"] ?? "", ctx.body as S["SocialStaffStartInput"]),

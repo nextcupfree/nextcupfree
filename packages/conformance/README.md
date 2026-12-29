@@ -19,6 +19,7 @@ Protocol conformance suite. Checks core invariants through the SDK: only staff a
 | `broadcasts` | `broadcast.send` check order, plan features `broadcasts.segments` and `broadcasts.scheduled`, Push-ready recipients only, yearly and weekly quotas, quiet hours by Location time zone, scheduled delivery, cancel, consent re-check at delivery, idempotent replay |
 | `adjust` | `operation.adjust`: Owner only, no program limits, never below zero |
 | `auth` | sign-up and email links, single-use and 15-minute links, single-use 7-day invites, logout of one session, sessions of deleted staff, passkeys |
+| `weekly-email` | numbers of the last week, guests who came back and their receipts, one email a week, no email for an empty week, the Owner's own setting, one-click unsubscribe, isolation |
 | `guest` | cards, Guest code lookup, Install link, recovery by email and passkey with merging, data deletion |
 
 Operations a server answers with `NOT_IMPLEMENTED` are wrapped in `skipIfNotImplemented(ctx, fn)` (or `refusal(ctx, fn)` for expected errors), so the test is skipped instead of failed.

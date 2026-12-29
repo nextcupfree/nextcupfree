@@ -327,9 +327,13 @@ const kinds: Record<string, Kind> = {
         log.debug("low rating emails of another staff member refused", { viewer: c.viewer });
         throw forbidden("only the Owner themselves changes their low rating emails");
       }
+      if (s.id !== c.staff.id && patch["weeklyEmails"] !== undefined) {
+        log.debug("weekly email of another staff member refused", { viewer: c.viewer });
+        throw forbidden("only the Owner themselves changes their weekly email");
+      }
       if (s.id === c.staff.id && patch["role"] !== undefined && patch["role"] !== s.role) throw invalid("role", "the Owner cannot change their own role");
       patchLocationIds(app, c.business.id, s, patch, "staff");
-      set(s, patch, ["role", "displayName", "locale", "lowRatingEmails"]);
+      set(s, patch, ["role", "displayName", "locale", "lowRatingEmails", "weeklyEmails"]);
     },
     remove: (app, c, rec) => {
       const s = rec as StaffRec;

@@ -16,6 +16,7 @@ import { startLowRatingEmails } from "./services/feedback.ts";
 import { startSweeper } from "./services/redemption.ts";
 import { startReminders } from "./services/reminders.ts";
 import { startWalletScanner } from "./services/wallet.ts";
+import { startWeeklyEmails } from "./services/weekly-email.ts";
 
 export type Running = { app: App; server: Server; url: string; close: () => Promise<void> };
 
@@ -28,7 +29,7 @@ export async function start(config: Config): Promise<Running> {
     server.listen(config.port, config.host, resolve);
   });
   app.listening((server.address() as AddressInfo).port);
-  const stopTimers = [startSweeper, startDispatcher, startReminders, startExpirySweeper, startLowRatingEmails, startWalletScanner].map((startTimer) => startTimer(app));
+  const stopTimers = [startSweeper, startDispatcher, startReminders, startExpirySweeper, startLowRatingEmails, startWeeklyEmails, startWalletScanner].map((startTimer) => startTimer(app));
   return {
     app,
     server,

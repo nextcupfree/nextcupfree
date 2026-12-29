@@ -27,6 +27,9 @@ export const notImplementedOperations: ReadonlySet<OperationId> = new Set<Operat
  */
 const anyOrigin: ReadonlySet<OperationId> = new Set<OperationId>(["socialReturn"]);
 
+/** Operations whose body is not read: a mail service unsubscribes with a form (docs/protocol.md «Письмо недели»). */
+const ignoredBodies: ReadonlySet<OperationId> = new Set<OperationId>(["unsubscribeWeeklyEmail"]);
+
 /** Operations whose body depends on `kind`; their handlers validate it. */
 const kindBodies: ReadonlySet<OperationId> = new Set<OperationId>(["createEntity", "updateEntity"]);
 
@@ -69,7 +72,9 @@ export function createRouter(app: App, handlers: Handlers, extra?: Extra) {
       const rawRoute = mutation && route.rawTypes.length > 0;
       // A raw body is read only to one byte over the limit; the handler names the problem in protocol order.
       const raw = rawRoute ? { contentType: header(req, "content-type"), bytes: await readRaw(req, maxImageBytes) } : undefined;
-      const body = mutation && !rawRoute ? await readJson(req) : undefined;
+      const ignored = ignoredBodies.has(route.operationId);
+      if (ignored) await readRaw(req, 0);
+      const body = mutation && !rawRoute && !ignored ? await readJson(req) : undefined;
       if (route.validateBody && !kindBodies.has(route.operationId)) {
         if (body === undefined && route.bodyRequired) throw invalid("body", "request body is required");
         if (body !== undefined && !route.validateBody(body)) throw invalidFrom(route.validateBody.errors?.[0]);

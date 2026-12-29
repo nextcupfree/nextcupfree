@@ -1,7 +1,7 @@
 // Generated from openapi.yaml by `pnpm --filter @nextcupfree/mock-server generate`; do not edit.
 export const routesSpec: unknown = {
  "info": {
-  "version": "0.1.4"
+  "version": "0.1.5"
  },
  "paths": {
   "/meta": {
@@ -707,6 +707,21 @@ export const routesSpec: unknown = {
      {
       "name": "token",
       "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/weekly-email/unsubscribe": {
+   "post": {
+    "operationId": "unsubscribeWeeklyEmail",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "query",
       "required": true,
       "schema": {
        "type": "string"

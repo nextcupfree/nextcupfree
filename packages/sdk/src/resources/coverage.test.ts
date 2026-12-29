@@ -145,6 +145,10 @@ const rows: Row[] = [
     method: "POST", path: "/auth/invite/accept", body: { token: "i".repeat(16), email: "c@b.ru", displayName: "Оля" }, response: () => empty(202),
   },
   { operationId: "authLogout", call: (c) => c.auth.logout(), method: "POST", path: "/auth/logout", response: () => empty(204) },
+  {
+    operationId: "unsubscribeWeeklyEmail", call: (c) => c.auth.unsubscribeWeeklyEmail({ token: "tok/1" }),
+    method: "POST", path: "/weekly-email/unsubscribe?token=tok%2F1", response: () => empty(204),
+  },
   { operationId: "getSession", call: (c) => c.auth.session(), method: "GET", path: "/auth/session" },
   {
     operationId: "authSocialStart", call: (c) => c.auth.social.start("yandex", { intent: "signUp", businessName: "Кофейня", email: "o@b.ru" }),
