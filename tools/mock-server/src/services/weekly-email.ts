@@ -3,6 +3,7 @@
 import type { App } from "../app.ts";
 import { emailLink } from "../models/email.ts";
 import { effectivePlan, hasFeature } from "../models/plan.ts";
+import { freshDays } from "../models/reminder.ts";
 import { weeklyTexts } from "../models/weekly-email.ts";
 import { isTimeZone, localMidnight, localParts, startOf } from "../models/zoned-time.ts";
 import { notFound } from "../platform/errors.ts";
@@ -24,6 +25,9 @@ const sendWindowMs = 48 * hourMs;
 /** "Came back" counts as the admin report on guests who came back. */
 const visitMs = 7 * dayMs;
 const awayMs = 14 * dayMs;
+
+/** The `winBack` Advice: no Scan for so long. */
+const awayDays = 30;
 
 type Weekly = S["TestWeeklyEmail"];
 export type WeeklyAdvice = S["TestWeeklyAdvice"];
@@ -133,7 +137,9 @@ function advise(app: App, business: BusinessRec, week: Week): WeeklyAdvice | und
   const recent = new Set([1, 2, 3].map((weeks) => app.store.weeklyEmails.get(weekKey(business.id, dateOf(week.daysBeforeEnd(7 + weeks * 7), week.timeZone)))?.advice));
 
   if (!recent.has("winBack") && hasFeature(plan, "reminders") && programs.length > 0 && programs.every((p) => !p.reminders?.winBack)) {
-    const guests = customers.filter((c) => c.lastSeenAt <= week.daysBeforeEnd(30) && isPushReady(app, c)).length;
+    // A Reminder with `afterDays: 30` is stale `freshDays` later: guests away for longer would never get it.
+    const guests = customers.filter((c) => c.lastSeenAt <= week.daysBeforeEnd(awayDays) && c.lastSeenAt > week.daysBeforeEnd(awayDays + freshDays) && isPushReady(app, c)).length;
+    log.debug("winBack advice checked", { businessId: business.id, guests });
     if (guests >= 10) return { kind: "winBack", guests };
   }
   if (!recent.has("happyHours") && hasFeature(plan, "happyHours") && programs.length > 0) {

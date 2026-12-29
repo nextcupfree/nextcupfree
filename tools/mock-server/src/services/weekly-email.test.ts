@@ -5,6 +5,7 @@ import { locales } from "../models/locale.ts";
 import { weeklyTexts } from "../models/weekly-email.ts";
 import { loadConfig } from "../platform/config.ts";
 import type { CustomerRec, S } from "../store/store.ts";
+import { scanReminders } from "./reminders.ts";
 import { createTestBusiness } from "./test-support.ts";
 import { dispatchWeeklyEmails, quietDay, unsubscribeWeeklyEmail } from "./weekly-email.ts";
 
@@ -98,6 +99,16 @@ describe("numbers", () => {
     expect(weekly()).toMatchObject({ cameBack });
   });
 
+  it("still counts a guest who came back and then deleted their data", () => {
+    const { app, guest, scan, message, receipt, weekly } = setup();
+    const { id } = guest();
+    message(id, "broadcast", start - day);
+    scan(id, noon);
+    receipt(id, noon, 60_000);
+    app.store.customers.delete(id);
+    expect(weekly()).toMatchObject({ visits: 1, newCustomers: 0, cameBack: 1, receipts: 60_000 });
+  });
+
   it("adds the receipts of the local day of the visit", () => {
     const { guest, scan, message, receipt, weekly } = setup();
     const { id } = guest();
@@ -183,6 +194,28 @@ describe("advice", () => {
     expect(on.weekly()).not.toHaveProperty("advice");
   });
 
+  it("counts only guests the win-back reminder still reaches", () => {
+    const s = setup(["reminders"]);
+    awayGuests(s, 9);
+    s.guest(end - 60 * day + 1, true);
+    for (const days of [60, 90, 365]) s.guest(end - days * day, true);
+    expect(s.weekly()?.advice).toEqual({ kind: "winBack", guests: 10 });
+    const late = setup(["reminders"]);
+    for (let i = 0; i < 12; i++) late.guest(end - 90 * day, true);
+    late.scan(late.guest().id, noon);
+    expect(late.weekly()).not.toHaveProperty("advice");
+  });
+
+  it("promises a reminder that the server then sends", () => {
+    const s = setup(["reminders"]);
+    awayGuests(s, 12);
+    for (let i = 0; i < 5; i++) s.guest(end - 90 * day, true);
+    const guests = s.weekly()?.advice?.guests;
+    s.program.reminders = { winBack: { afterDays: 30 } };
+    scanReminders(s.app);
+    expect([...s.app.store.reminders.values()].filter((x) => x.kind === "reminder.winBack")).toHaveLength(guests ?? -1);
+  });
+
   it("offers happy hours on the quiet weekday, not again within four weeks", () => {
     const s = setup(["happyHours"]);
     quietTuesdays(s);
@@ -223,6 +256,7 @@ describe("texts", () => {
       expect(subject).toMatch(/21.*27/);
       for (const part of ["Кофейня {n}", "1201", "983", "14", "3450", links.stats, links.unsubscribe]) expect(text).toContain(part);
       expect(text.replace("Кофейня {n}", "")).not.toMatch(/[{}]|undefined/);
+      if (advice.kind === "winBack") expect(text).toMatch(/30.*60.*37/);
     }
   });
 

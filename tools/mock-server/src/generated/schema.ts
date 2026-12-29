@@ -4460,7 +4460,7 @@ export interface components {
         TestWeeklyAdvice: {
             /** @enum {string} */
             kind: "winBack" | "happyHours" | "askForPush";
-            /** @description `winBack`: reachable Customers without a Scan for 30 days. */
+            /** @description `winBack`: reachable Customers whose last Scan was 30 to 60 days ago. */
             guests?: number;
             /** @description `happyHours`: the quiet ISO weekday, 1 = Monday. */
             weekday?: number;

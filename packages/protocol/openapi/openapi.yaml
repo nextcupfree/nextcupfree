@@ -7383,7 +7383,7 @@ components:
           enum: [winBack, happyHours, askForPush]
         guests:
           type: integer
-          description: "`winBack`: reachable Customers without a Scan for 30 days."
+          description: "`winBack`: reachable Customers whose last Scan was 30 to 60 days ago."
         weekday:
           type: integer
           minimum: 1
