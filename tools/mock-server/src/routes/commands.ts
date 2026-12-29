@@ -7,6 +7,7 @@ import { send } from "../services/broadcasts.ts";
 import { cancelCodeBatch, createCodeBatch } from "../services/bag-codes.ts";
 import { createCardImports, linkCardImport } from "../services/card-imports.ts";
 import { acceptInvite, createInvite, previewInvite } from "../services/partners.ts";
+import { refundPack, sellPack, undoPackEntry, usePack } from "../services/packs.ts";
 import { startTrial } from "../services/plan.ts";
 import { createPlanPayment } from "../services/plan-payments.ts";
 import { adjust, cancel, request, resend } from "../services/redemption.ts";
@@ -16,6 +17,10 @@ export const commandHandlers: Handlers = {
   redemptionRequest: (ctx) => ok(request(ctx.app, staffOf(ctx), ctx.body as S["RedemptionRequestInput"])),
   redemptionResend: (ctx) => ok(resend(ctx.app, ctx, (ctx.body as S["RedemptionRef"]).redemptionId)),
   redemptionCancel: (ctx) => ok(cancel(ctx.app, staffOf(ctx), (ctx.body as S["RedemptionRef"]).redemptionId)),
+  packSell: (ctx) => ok(sellPack(ctx.app, staffOf(ctx), ctx.body as S["PackSellInput"])),
+  packUse: (ctx) => ok(usePack(ctx.app, staffOf(ctx), ctx.body as S["PackUseInput"])),
+  packUndo: (ctx) => ok(undoPackEntry(ctx.app, staffOf(ctx), (ctx.body as S["PackUndoInput"]).entryId)),
+  packRefund: (ctx) => ok(refundPack(ctx.app, ownerOf(ctx), ctx.body as S["PackRefundInput"])),
   operationAdjust: (ctx) => ok(adjust(ctx.app, ownerOf(ctx), ctx.body as S["OperationAdjustInput"])),
   staffInvite: (ctx) => ok(invite(ctx.app, ownerOf(ctx), ctx.body as S["StaffInviteInput"])),
   broadcastSend: (ctx) => ok(send(ctx.app, ownerOf(ctx), (ctx.body as S["BroadcastRef"]).broadcastId)),

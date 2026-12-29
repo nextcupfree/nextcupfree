@@ -13,6 +13,7 @@ import { claimCardImport } from "../services/card-imports.ts";
 import { sendFeedback } from "../services/feedback.ts";
 import { answerSurvey } from "../services/surveys.ts";
 import { joinPartner } from "../services/partners.ts";
+import { guestPackEntries } from "../services/packs.ts";
 import { deleteBirthday, setBirthday } from "../services/birthday.ts";
 import { acceptReferral, referralLink } from "../services/referrals.ts";
 import { confirm } from "../services/redemption.ts";
@@ -61,6 +62,7 @@ export const guestHandlers: Handlers = {
     deleteBirthday(ctx.app, guestOf(ctx), ctx.params["customerId"] ?? "");
     return noContent();
   },
+  listGuestPackEntries: (ctx) => ok(guestPackEntries(ctx.app, guestOf(ctx), ctx.params["customerId"] ?? "")),
   confirmRedemption: (ctx) => ok(confirm(ctx.app, guestOf(ctx), ctx.params["redemptionId"] ?? "", (ctx.body as S["TokenInput"]).token)),
   getGuestCode: (ctx) => ok(guestCode(ctx.app, guestOf(ctx))),
   patchGuestCustomerAttrs: (ctx) =>

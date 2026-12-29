@@ -111,6 +111,17 @@ export type CodeBatchStatus = Schemas["CodeBatchStatus"];
 export type CodeBatchLinks = Schemas["CodeBatchLinks"];
 export type CodeBatchInput = Schemas["CodeBatchInput"];
 export type BagCodeUse = Schemas["BagCodeUse"];
+export type PackType = Schemas["PackType"];
+export type PackTypeInput = Schemas["PackTypeInput"];
+export type PackTypePatch = Schemas["PackTypePatch"];
+export type PrepaidPack = Schemas["PrepaidPack"];
+export type PackStatus = Schemas["PackStatus"];
+export type PackEntry = Schemas["PackEntry"];
+export type PackEntryKind = Schemas["PackEntryKind"];
+export type PackResult = Schemas["PackResult"];
+export type CustomerPack = Schemas["CustomerPack"];
+export type PackUndoable = Schemas["PackUndoable"];
+export type GuestPackEntry = Schemas["GuestPackEntry"];
 export type PublicBusiness = Schemas["PublicBusiness"];
 export type Query = Schemas["Query"];
 export type SocialProviderId = Schemas["SocialProviderId"];
@@ -128,6 +139,7 @@ export type ScanCreatedEvent = Schemas["ScanCreatedEvent"];
 export type AccrualCreatedEvent = Schemas["AccrualCreatedEvent"];
 export type CustomerPushReadyEvent = Schemas["CustomerPushReadyEvent"];
 export type RedemptionEvent = Schemas["RedemptionEvent"];
+export type PackChangedEvent = Schemas["PackChangedEvent"];
 
 type Typed<T extends string, D> = ServerEvent<D> & { type: T };
 
@@ -138,7 +150,8 @@ export type RegisterEvent =
   | Typed<"customer.pushReady", CustomerPushReadyEvent>
   | Typed<"redemption.requested", RedemptionEvent>
   | Typed<"redemption.confirmed", RedemptionEvent>
-  | Typed<"redemption.expired", RedemptionEvent>;
+  | Typed<"redemption.expired", RedemptionEvent>
+  | Typed<"pack.changed", PackChangedEvent>;
 
 /** Events of the guest stream (`GET /guest/events`): the register set without scans. */
 export type GuestEvent = Exclude<RegisterEvent, { type: "scan.created" }>;

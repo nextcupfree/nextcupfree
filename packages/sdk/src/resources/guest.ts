@@ -37,6 +37,8 @@ export function guest(ctx: Context) {
      */
     useBagCode: (input: Body<"useBagCode">, o: CommandOptions = {}): Promise<Ok<"useBagCode">> =>
       t.request("POST", "/guest/bag-codes/use", { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
+    /** The latest 50 Pack entries of a card, newest first. */
+    packEntries: (customerId: string): Promise<Ok<"listGuestPackEntries">> => t.request("GET", `/guest/customers/${enc(customerId)}/pack-entries`),
     /** Redemption confirmation with the one-time token from the notification. */
     confirmRedemption: (redemptionId: string, input: Body<"confirmRedemption">): Promise<Ok<"confirmRedemption">> =>
       t.request("POST", `/guest/redemptions/${enc(redemptionId)}/confirm`, { body: input }),

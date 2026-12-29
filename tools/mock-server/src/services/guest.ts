@@ -13,6 +13,7 @@ import { forgetBagCodes } from "./bag-codes.ts";
 import { forgetClaims } from "./card-imports.ts";
 import { deleteFeedbackOf } from "./feedback.ts";
 import { deleteOffersOf } from "./offers.ts";
+import { forfeitPacksOf } from "./packs.ts";
 import { deleteResponsesOf } from "./surveys.ts";
 import { forgetReferrals } from "./referrals.ts";
 import { createCustomer, publishToGuest, publishToRegisters, recentRegisters } from "./customers.ts";
@@ -127,6 +128,7 @@ export function deleteGuest(app: App, caller: GuestCaller): void {
   deleteFeedbackOf(app, ids);
   deleteResponsesOf(app, ids);
   deleteOffersOf(app, ids);
+  forfeitPacksOf(app, ids);
   voidPassesOf(app, ids);
   for (const c of customers) dropCustomer(app, c);
   for (const d of app.store.devicesOfGuest(guestId)) app.store.devices.delete(d.token);

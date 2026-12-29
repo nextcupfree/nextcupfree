@@ -18,6 +18,7 @@ import { cancelRecipients } from "./broadcasts.ts";
 import { checkBroadcastOffer } from "./offers.ts";
 import { codeBatchesOf, codeBatchView } from "./bag-codes.ts";
 import { cardImportsOf, deleteCardImport } from "./card-imports.ts";
+import { createPackType, packTypeView, packView, updatePackType } from "./packs.ts";
 import { feedbackOf, patchFeedback } from "./feedback.ts";
 import { imagesOf, removeImage } from "./images.ts";
 import { planPaymentsOf, planPaymentView } from "./plan-payments.ts";
@@ -91,6 +92,7 @@ function registerHasHistory(app: App, registerId: string): boolean {
   for (const s of app.store.scans.values()) if (s.registerId === registerId) return true;
   for (const o of app.store.operations.values()) if (o.registerId === registerId) return true;
   for (const r of app.store.redemptions.values()) if (r.registerId === registerId) return true;
+  for (const e of app.store.packEntries.values()) if (e.registerId === registerId) return true;
   return false;
 }
 
@@ -168,6 +170,30 @@ const kinds: Record<string, Kind> = {
     cashierList: false,
     cashierReads: () => false,
     hasAttrs: false,
+  },
+
+  "pack-type": {
+    all: (app, businessId) => ofBusiness(app.store.packTypes, businessId),
+    view: (app, rec) => packTypeView(app.store.packTypes.get(rec.id) ?? (rec as never)),
+    cashierList: true,
+    cashierReads: () => true,
+    hasAttrs: false,
+    inputSchema: "PackTypeInput",
+    patchSchema: "PackTypePatch",
+    create: (app, c, input) => createPackType(app, c, input as S["PackTypeInput"]),
+    update: (app, _c, rec, patch) => updatePackType(app, rec.id, patch as S["PackTypePatch"]),
+    // Sold packs refer to it: turned off, not deleted.
+    remove: (app, _c, rec) => updatePackType(app, rec.id, { active: false }),
+  },
+
+  // Changed only by the pack commands.
+  "prepaid-pack": {
+    all: (app, businessId) => ofBusiness(app.store.packs, businessId),
+    view: (app, rec) => packView(app.store.packs.get(rec.id) ?? (rec as never)),
+    cashierList: false,
+    cashierReads: () => false,
+    hasAttrs: false,
+    newestFirst: true,
   },
 
   feedback: {

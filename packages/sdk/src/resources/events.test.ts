@@ -18,10 +18,10 @@ describe("event streams", () => {
 
   it("types every event of both streams", () => {
     expectTypeOf<RegisterEvent["type"]>().toEqualTypeOf<
-      "scan.created" | "accrual.created" | "customer.pushReady" | "redemption.requested" | "redemption.confirmed" | "redemption.expired"
+      "scan.created" | "accrual.created" | "customer.pushReady" | "redemption.requested" | "redemption.confirmed" | "redemption.expired" | "pack.changed"
     >();
     expectTypeOf<GuestEvent["type"]>().toEqualTypeOf<
-      "accrual.created" | "customer.pushReady" | "redemption.requested" | "redemption.confirmed" | "redemption.expired"
+      "accrual.created" | "customer.pushReady" | "redemption.requested" | "redemption.confirmed" | "redemption.expired" | "pack.changed"
     >();
   });
 

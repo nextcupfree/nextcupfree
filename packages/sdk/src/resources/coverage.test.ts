@@ -55,6 +55,22 @@ const rows: Row[] = [
     operationId: "useBagCode", call: (c) => c.guest.useBagCode({ code: "c".repeat(16) }),
     method: "POST", path: "/guest/bag-codes/use", body: { code: "c".repeat(16) },
   },
+  { operationId: "listGuestPackEntries", call: (c) => c.guest.packEntries("cus/1"), method: "GET", path: "/guest/customers/cus%2F1/pack-entries" },
+  {
+    operationId: "packSell",
+    call: (c) => c.commands.packSell({ customerId: "cus_1", packTypeId: "pkt_1", units: 10, price: { amount: 160000, currency: "RUB" }, registerId: "reg_1" }),
+    method: "POST", path: "/commands/pack.sell",
+    body: { customerId: "cus_1", packTypeId: "pkt_1", units: 10, price: { amount: 160000, currency: "RUB" }, registerId: "reg_1" },
+  },
+  {
+    operationId: "packUse", call: (c) => c.commands.packUse({ packId: "ppk_1", units: 1, registerId: "reg_1" }),
+    method: "POST", path: "/commands/pack.use", body: { packId: "ppk_1", units: 1, registerId: "reg_1" },
+  },
+  { operationId: "packUndo", call: (c) => c.commands.packUndo({ entryId: "pen_1" }), method: "POST", path: "/commands/pack.undo", body: { entryId: "pen_1" } },
+  {
+    operationId: "packRefund", call: (c) => c.commands.packRefund({ packId: "ppk_1", amount: 0 }),
+    method: "POST", path: "/commands/pack.refund", body: { packId: "ppk_1", amount: 0 },
+  },
   { operationId: "claimInstall", call: (c) => c.guest.claimInstall({ token: "t".repeat(16) }), method: "POST", path: "/guest/claim-install", body: { token: "t".repeat(16) } },
   {
     operationId: "confirmRedemption", call: (c) => c.guest.confirmRedemption("rdm_1", { token: "c".repeat(16) }),

@@ -9,6 +9,7 @@ import { tierOf, tierValue } from "../models/tiers.ts";
 import { customerBirthdayBonus, guestBirthday } from "./birthday.ts";
 import { timeZoneOf } from "./broadcasts.ts";
 import { customerOffers } from "./offers.ts";
+import { customerPacks } from "./packs.ts";
 import { guestSurvey, pendingSurveyReward } from "./surveys.ts";
 import { guestPartnerOffers } from "./partners.ts";
 import type {
@@ -114,6 +115,7 @@ export function guestCustomer(app: App, c: CustomerRec): S["Customer"] {
       ...customerTiers(app, c, true),
       ...customerBirthdayBonus(app, c, true),
       ...customerOffers(app, c),
+      ...customerPacks(app, c),
       lastSeenAt: iso(c.lastSeenAt),
     },
     c.attrs,
@@ -133,6 +135,7 @@ export function staffCustomer(app: App, c: CustomerRec, viewer: Viewer = "cashie
       ...customerTiers(app, c, false),
       ...customerBirthdayBonus(app, c, false),
       ...customerOffers(app, c),
+      ...customerPacks(app, c),
       lastSeenAt: iso(c.lastSeenAt),
       marketingConsent: c.consent !== undefined,
       createdAt: iso(c.createdAt),

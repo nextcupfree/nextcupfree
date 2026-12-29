@@ -26,6 +26,17 @@ export function commands({ t }: Context) {
     redemptionRequest: (input: RedemptionRequestInput, o?: CommandOptions): Promise<Ok<"redemptionRequest">> => run("redemption.request", input, o),
     redemptionResend: (input: Body<"redemptionResend">, o?: CommandOptions): Promise<Ok<"redemptionResend">> => run("redemption.resend", input, o),
     redemptionCancel: (input: Body<"redemptionCancel">, o?: CommandOptions): Promise<Ok<"redemptionCancel">> => run("redemption.cancel", input, o),
+    /**
+     * Record a Prepaid pack the guest paid for at the till. `units` and `price` are the terms the Cashier saw:
+     * VALIDATION_FAILED with `price`/`changed` when the Pack type has other ones now.
+     */
+    packSell: (input: Body<"packSell">, o?: CommandOptions): Promise<Ok<"packSell">> => run("pack.sell", input, o),
+    /** Write units off a pack; needs a Scan of this Register by the guest in the last 15 minutes, not a push-ready Customer. */
+    packUse: (input: Body<"packUse">, o?: CommandOptions): Promise<Ok<"packUse">> => run("pack.use", input, o),
+    /** Undo the last sale or write-off of a pack within 10 minutes. */
+    packUndo: (input: Body<"packUndo">, o?: CommandOptions): Promise<Ok<"packUndo">> => run("pack.undo", input, o),
+    /** Record the money given back and close the pack (Owner only). */
+    packRefund: (input: Body<"packRefund">, o?: CommandOptions): Promise<Ok<"packRefund">> => run("pack.refund", input, o),
     /** Owner correction of a counter with a reason; never below zero. */
     operationAdjust: (input: Body<"operationAdjust">, o?: CommandOptions): Promise<Ok<"operationAdjust">> => run("operation.adjust", input, o),
     /** One-time staff invite link, valid 7 days. */
