@@ -1,6 +1,7 @@
 // Protocol shapes of stored records, filtered for the viewer.
 import type { App } from "../app.ts";
 import { visibleAttrs, type Viewer } from "../models/attrs.ts";
+import { batchStatusOf } from "../models/bag-code.ts";
 import { statusOf } from "../models/card-import.ts";
 import { expiresAt } from "../models/expiry.ts";
 import { birthdayFeature, brandingFeature, effectivePlan, happyHoursFeature, hasFeature, paidPeriodOf, referralsFeature, tiersFeature, trialOf } from "../models/plan.ts";
@@ -15,6 +16,7 @@ import type {
   BroadcastRec,
   BusinessRec,
   CardImportRec,
+  CodeBatchRec,
   CustomRec,
   CustomerRec,
   FeedbackRec,
@@ -273,6 +275,13 @@ export function cardImport(c: CardImportRec, now: number): S["CardImport"] {
   return optional(
     { id: c.id, programId: c.programId, counter: c.counter, amount: c.amount, status: statusOf(c, now), expiresAt: iso(c.expiresAt), createdAt: iso(c.createdAt) },
     { label: c.label, claimedAt: c.claimedAt === undefined ? undefined : iso(c.claimedAt), customerId: c.customerId },
+  );
+}
+
+export function codeBatch(b: CodeBatchRec, used: number, now: number): S["CodeBatch"] {
+  return optional(
+    { id: b.id, programId: b.programId, counter: b.counter, status: batchStatusOf(b, now), issued: b.issued, used, expiresAt: iso(b.expiresAt), createdAt: iso(b.createdAt) },
+    { cancelledAt: b.cancelledAt === undefined ? undefined : iso(b.cancelledAt) },
   );
 }
 

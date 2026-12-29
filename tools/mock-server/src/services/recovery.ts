@@ -6,6 +6,7 @@ import { newId, newToken } from "../platform/ids.ts";
 import { logger } from "../platform/log.ts";
 import type { DeviceRec, GuestRec, S } from "../store/store.ts";
 import { type GuestCaller } from "./access.ts";
+import { moveBagCodes } from "./bag-codes.ts";
 import { moveClaims } from "./card-imports.ts";
 import { mergeBirthday } from "./birthday.ts";
 import { moveFeedback } from "./feedback.ts";
@@ -47,6 +48,7 @@ export function mergeGuests(app: App, sourceId: string, targetId: string): void 
     for (const s of app.store.scans.values()) if (s.customerId === c.id) s.customerId = t.id;
     for (const n of app.store.notifications) if (n.customerId === c.id) n.customerId = t.id;
     moveClaims(app, c.id, t.id);
+    moveBagCodes(app, c.id, t.id);
     moveFeedback(app, c.id, t.id);
     moveResponses(app, c.id, t.id);
     moveOffers(app, c.id, t.id);

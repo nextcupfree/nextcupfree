@@ -51,6 +51,10 @@ const rows: Row[] = [
     operationId: "claimCardImport", call: (c) => c.guest.claimCardImport({ token: "t".repeat(16) }),
     method: "POST", path: "/guest/card-imports/claim", body: { token: "t".repeat(16) },
   },
+  {
+    operationId: "useBagCode", call: (c) => c.guest.useBagCode({ code: "c".repeat(16) }),
+    method: "POST", path: "/guest/bag-codes/use", body: { code: "c".repeat(16) },
+  },
   { operationId: "claimInstall", call: (c) => c.guest.claimInstall({ token: "t".repeat(16) }), method: "POST", path: "/guest/claim-install", body: { token: "t".repeat(16) } },
   {
     operationId: "confirmRedemption", call: (c) => c.guest.confirmRedemption("rdm_1", { token: "c".repeat(16) }),
@@ -212,6 +216,14 @@ const rows: Row[] = [
   {
     operationId: "cardImportLink", call: (c) => c.commands.cardImportLink({ cardImportId: "cim_1" }),
     method: "POST", path: "/commands/cardImport.link", body: { cardImportId: "cim_1" },
+  },
+  {
+    operationId: "codeBatchCreate", call: (c) => c.commands.codeBatchCreate({ programId: "prg_1", counter: "stamps", count: 12 }),
+    method: "POST", path: "/commands/codeBatch.create", body: { programId: "prg_1", counter: "stamps", count: 12 },
+  },
+  {
+    operationId: "codeBatchCancel", call: (c) => c.commands.codeBatchCancel({ codeBatchId: "cbt_1" }),
+    method: "POST", path: "/commands/codeBatch.cancel", body: { codeBatchId: "cbt_1" },
   },
   {
     operationId: "createPlanPayment", call: (c) => c.commands.createPlanPayment({ offerId: "month" }),

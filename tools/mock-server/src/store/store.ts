@@ -148,7 +148,7 @@ export type ScanRec = {
   scannedAt: number;
   createdAt: number;
 };
-export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier" | "happyHour" | "birthday" | "survey" | "partner" | "offer";
+export type OperationKind = "accrual" | "welcome" | "redemption" | "adjustment" | "import" | "expiry" | "referral" | "tier" | "happyHour" | "birthday" | "survey" | "partner" | "offer" | "bagCode";
 export type OperationRec = {
   id: string;
   businessId: string;
@@ -245,6 +245,25 @@ export type CardImportRec = {
   createdAt: number;
   claimedAt?: number;
   /** The Customer that got the Stamps; follows recovery merges, cleared by `DELETE /guest`. */
+  customerId?: string;
+};
+/** Bag codes issued at once; `used` is counted from the codes. */
+export type CodeBatchRec = {
+  id: string;
+  businessId: string;
+  programId: string;
+  counter: string;
+  issued: number;
+  expiresAt: number;
+  createdAt: number;
+  cancelledAt?: number;
+};
+/** A Bag code; only the hash of the printed code is kept. */
+export type BagCodeRec = {
+  batchId: string;
+  codeHash: string;
+  usedAt?: number;
+  /** The Customer that got the unit; follows recovery merges, cleared by `DELETE /guest`. */
   customerId?: string;
 };
 /** A Plan payment; the simulated provider settles it (`/_dev/checkout/{id}`, `/_test/plan-payments/{id}/settle`). */
@@ -453,6 +472,9 @@ export class Store {
   custom = new Map<string, CustomRec>();
   images = new Map<string, ImageRec>();
   cardImports = new Map<string, CardImportRec>();
+  codeBatches = new Map<string, CodeBatchRec>();
+  /** By code batch id. */
+  bagCodes = new Map<string, BagCodeRec[]>();
   referrals = new Map<string, ReferralRec>();
   feedback = new Map<string, FeedbackRec>();
   /** Weeks already handled, by `${businessId}:${date of its Monday}`, with the Advice of the email. */

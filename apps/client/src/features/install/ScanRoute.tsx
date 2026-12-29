@@ -3,15 +3,18 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { installMessages } from "./messages.ts";
 
-/** Register code path of a scanned URL, only for links of this site (`/q/<code>`). */
-export function registerCodePath(text: string, origin: string): string | null {
+/** Page of a scanned URL, only for links of this site: a Register code (`/q/<code>`) or a Bag code (`/bag?code=<code>`). */
+export function scannedPath(text: string, origin: string): string | null {
+  let url: URL;
   try {
-    const url = new URL(text);
-    if (url.origin !== origin) return null;
-    return /^\/q\/[A-Za-z0-9]+$/.test(url.pathname) ? url.pathname : null;
+    url = new URL(text);
   } catch {
     return null;
   }
+  if (url.origin !== origin) return null;
+  if (/^\/q\/[A-Za-z0-9]+$/.test(url.pathname)) return url.pathname;
+  const bagCode = url.pathname === "/bag" ? url.searchParams.get("code") : null;
+  return bagCode ? `/bag?code=${encodeURIComponent(bagCode)}` : null;
 }
 
 /** Business whose card opened the scanner, from the router state; null when opened elsewhere. */
@@ -29,8 +32,10 @@ export function ScanRoute() {
   const [wrong, setWrong] = useState(false);
 
   const onResult = (text: string) => {
-    const path = registerCodePath(text, window.location.origin);
+    const path = scannedPath(text, window.location.origin);
     if (!path) {
+      // Never the text itself: it may hold a one-time code.
+      if (import.meta.env.DEV) console.warn("[client/install] scanned QR code refused");
       setWrong(true);
       return;
     }

@@ -153,6 +153,36 @@
   width: calc(40 * var(--mm));
 }
 
+/* 3 x 4 Bag codes, every one different; several pages in a row. */
+.ncf-print-page--bag-codes {
+  grid-template: repeat(4, 1fr) / repeat(3, 1fr);
+  padding: calc(8 * var(--mm));
+}
+
+.ncf-print-page--bag-codes + .ncf-print-page--bag-codes {
+  margin-top: var(--ncf-space-4);
+}
+
+.ncf-print-page--bag-codes .ncf-print-page__copy {
+  gap: calc(1 * var(--mm));
+  padding: calc(2 * var(--mm));
+  border: var(--cut);
+  font-size: calc(2.8 * var(--mm));
+}
+
+.ncf-print-page--bag-codes h2 {
+  font-size: calc(3.2 * var(--mm));
+}
+
+/* The size leaves room for the longest Business name (4 lines). */
+.ncf-print-page--bag-codes .ncf-qr-code {
+  width: calc(36 * var(--mm));
+}
+
+.ncf-print-page--bag-codes .ncf-print-page__url {
+  font-size: calc(2.2 * var(--mm));
+}
+
 /* 2 x 2 cards of A6. */
 .ncf-print-page--insert,
 .ncf-print-page--phrase {
@@ -231,6 +261,11 @@
     page: ncf-kit;
     break-inside: avoid;
     box-shadow: none;
+  }
+
+  .ncf-print-page--bag-codes + .ncf-print-page--bag-codes {
+    margin-top: 0;
+    break-before: page;
   }
 
   /* The frame of the admin app adds nothing around a full A4 page. */

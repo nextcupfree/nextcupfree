@@ -1,7 +1,7 @@
 // Generated from openapi.yaml by `pnpm --filter @nextcupfree/mock-server generate`; do not edit.
 export const routesSpec: unknown = {
  "info": {
-  "version": "0.1.5"
+  "version": "0.1.6"
  },
  "paths": {
   "/meta": {
@@ -684,6 +684,28 @@ export const routesSpec: unknown = {
     }
    }
   },
+  "/commands/codeBatch.create": {
+   "post": {
+    "operationId": "codeBatchCreate",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {}
+     }
+    }
+   }
+  },
+  "/commands/codeBatch.cancel": {
+   "post": {
+    "operationId": "codeBatchCancel",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {}
+     }
+    }
+   }
+  },
   "/commands/partnerInvite.create": {
    "post": {
     "operationId": "createPartnerInvite"
@@ -805,6 +827,17 @@ export const routesSpec: unknown = {
   "/guest/card-imports/claim": {
    "post": {
     "operationId": "claimCardImport",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {}
+     }
+    }
+   }
+  },
+  "/guest/bag-codes/use": {
+   "post": {
+    "operationId": "useBagCode",
     "requestBody": {
      "required": true,
      "content": {

@@ -73,6 +73,7 @@ const expected: Record<string, string> = {
   "DELETE /guest": "deleteGuest",
   "POST /weekly-email/unsubscribe": "unsubscribeWeeklyEmail",
   "POST /guest/card-imports/claim": "claimCardImport",
+  "POST /guest/bag-codes/use": "useBagCode",
   "POST /guest/recovery/social/{provider}/start": "guestSocialStart",
   "POST /guest/recovery/social/complete": "guestSocialComplete",
   "DELETE /guest/recovery/social/{provider}": "guestSocialUnlink",
@@ -119,6 +120,8 @@ const expected: Record<string, string> = {
   "POST /commands/trial.start": "startTrial",
   "POST /commands/cardImport.create": "cardImportCreate",
   "POST /commands/cardImport.link": "cardImportLink",
+  "POST /commands/codeBatch.create": "codeBatchCreate",
+  "POST /commands/codeBatch.cancel": "codeBatchCancel",
   "POST /commands/planPayment.create": "createPlanPayment",
   "POST /commands/partnerInvite.create": "createPartnerInvite",
   "POST /commands/partnerInvite.accept": "acceptPartnerInvite",
@@ -769,8 +772,8 @@ describe("languages", () => {
 });
 
 describe("version", () => {
-  it("is 0.1.5 in the spec and the package constant", () => {
-    expect(spec.info.version).toBe("0.1.5");
+  it("is 0.1.6 in the spec and the package constant", () => {
+    expect(spec.info.version).toBe("0.1.6");
     expect(PROTOCOL_VERSION).toBe(spec.info.version);
   });
 });
@@ -1002,5 +1005,37 @@ describe("behaviour added in 0.1.5", () => {
     expect(emails(email({ ...base, rewards: 7 })), JSON.stringify(emails.errors)).toBe(true);
     expect(emails(email({ ...base, advice: { kind: "buyPlan" } }))).toBe(false);
     for (const text of ["## Письмо недели", "/unsubscribe?token=<token>", "List-Unsubscribe-Post"]) expect(protocolDoc).toContain(text);
+  });
+});
+
+describe("behaviour added in 0.1.6", () => {
+  it("validates the Code batch example of docs/protocol.md against CodeBatchLinks", () => {
+    const validate = componentValidator("CodeBatchLinks");
+    const example = jsonBlockAfter("## Коды в пакет") as object;
+    expect(validate(example), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ ...example, status: "waiting" })).toBe(false);
+    expect(validate({ ...example, links: undefined })).toBe(false);
+  });
+
+  it("takes a Program, a counter and a count to issue Bag codes", () => {
+    const validate = componentValidator("CodeBatchInput");
+    expect(validate({ programId: "prg_1", counter: "stamps", count: 24 }), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ programId: "prg_1", counter: "stamps" })).toBe(false);
+    expect(validate({ programId: "prg_1", counter: "stamps", count: 24, amount: 2 })).toBe(false);
+  });
+
+  it("gives a used Bag code its business and the cards of the guest", () => {
+    const input = componentValidator("BagCodeInput");
+    expect(input({ code: "abc" }), JSON.stringify(input.errors)).toBe(true);
+    expect(input({ token: "abc" })).toBe(false);
+    const result = componentValidator("BagCodeUse");
+    expect(result({ businessId: "biz_1", cards: [] }), JSON.stringify(result.errors)).toBe(true);
+    expect(result({ cards: [] })).toBe(false);
+  });
+
+  it("knows the operation kind bagCode and the entity kind code-batch", () => {
+    expect((spec.components.schemas["Operation"]?.["properties"] as Record<string, Schema>)["kind"]?.["enum"]).toContain("bagCode");
+    const pattern = new RegExp(String(spec.components.schemas["EntityKind"]?.["pattern"]));
+    expect(pattern.test("code-batch")).toBe(true);
   });
 });

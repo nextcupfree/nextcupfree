@@ -6,7 +6,7 @@ const values = (dataset: keyof typeof datasetFields, name: string) => datasetFie
 
 describe("report builder fields", () => {
   it("offers every Operation kind of the protocol", () => {
-    expect(values("operations", "kind")).toEqual(["accrual", "welcome", "redemption", "adjustment", "import", "expiry", "referral", "tier", "happyHour", "birthday", "survey", "partner", "offer"]);
+    expect(values("operations", "kind")).toEqual(["accrual", "welcome", "redemption", "adjustment", "import", "expiry", "referral", "tier", "happyHour", "birthday", "survey", "partner", "offer", "bagCode"]);
   });
 
   it("offers every notification kind of the protocol", () => {

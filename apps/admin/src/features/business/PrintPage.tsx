@@ -8,7 +8,7 @@ import type { Location, Register } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
 import { PrintItem, printItemIds, type PrintItemId } from "./print-items.tsx";
 import { printMessages } from "./print-messages.ts";
-import "./print.css";
+import "../../shared/print.css";
 
 /** `/registers/:registerId/print` (Owner): the print kit with the Register's QR code. */
 export function PrintPage() {
@@ -72,6 +72,7 @@ export function PrintPage() {
           <div>
             <p className="ncf-muted">{t("hint.paper")}</p>
             {item === "sheet" ? null : <p className="ncf-muted">{t(`hint.${item}`)}</p>}
+            {item === "insert" ? <Link to="/bag-codes">{t("insert.codes")}</Link> : null}
           </div>
         </Stack>
       </div>

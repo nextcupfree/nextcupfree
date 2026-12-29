@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: nextcupfree protocol
-  version: 0.1.5
+  version: 0.1.6
   description: |
     Contract between nextcupfree frontends and any server. Semantics: docs/protocol.md.
 
@@ -474,11 +474,12 @@ paths:
         Staff only, own business. Read rights follow the role: Cashier sees
         registers and customers of their locations, programs, locations;
         Owner sees everything (`segment`, `broadcast`, `image`,
-        `card-import`, `plan-payment`, `feedback`, `survey`,
+        `card-import`, `code-batch`, `plan-payment`, `feedback`, `survey`,
         `survey-response` and `partner` are Owner-only).
-        `operation`, `redemption`, `image`, `card-import` and `plan-payment`
-        are read-only kinds (images are created with `POST /images`, Card
-        imports with `cardImport.create`, Plan payments with
+        `operation`, `redemption`, `image`, `card-import`, `code-batch` and
+        `plan-payment` are read-only kinds (images are created with
+        `POST /images`, Card imports with `cardImport.create`, Code batches
+        with `codeBatch.create`, Plan payments with
         `planPayment.create`); `feedback` is created only by a guest
         (`createFeedback`) and changed only as `FeedbackPatch` says;
         `survey-response` is created only by a guest
@@ -486,7 +487,8 @@ paths:
         Partnership seen from the caller's business, created only by
         `partnerInvite.accept`. Filter
         fields of `card-import`: `status`, `programId`, `label` (`contains`),
-        `createdAt`; of `plan-payment`: `status`, `createdAt`; of `feedback`:
+        `createdAt`; of `code-batch`: `status`, `programId`, `createdAt`; of
+        `plan-payment`: `status`, `createdAt`; of `feedback`:
         `readAt`, `resolvedAt` (`exists`), `rating`, `locationId`,
         `staffId`, `customerId`, `createdAt`; of `survey`: `status`, `createdAt`; of
         `survey-response`: `surveyId`, `customerId`, `createdAt`; of
@@ -525,10 +527,10 @@ paths:
         `segment`, `broadcast` (as `draft`), `survey` (as `draft`; needs the
         plan feature `surveys`, `FEATURE_NOT_IN_PLAN` checked first) and
         custom `x-*` kinds. Business,
-        staff, customers, operations, redemptions, Card imports, Plan
+        staff, customers, operations, redemptions, Card imports, Code batches, Plan
         payments, Feedback, Survey responses and Partnerships (`partner`) are
         created by sign-up, invites, scans (customers also by a Guest code
-        lookup, a Card import claim, a Referral link or a Partner offer),
+        lookup, a Card import claim, a Bag code, a Referral link or a Partner offer),
         commands (`partnerInvite.accept` for partners) and guest requests. Quotas (`locations.max`, `registers.max`,
         `programs.max`, `attrs.maxBytes`) are checked; a registered entity
         schema validates attrs.
@@ -1757,6 +1759,96 @@ paths:
           $ref: "#/components/responses/NotFound"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /commands/codeBatch.create:
+    post:
+      tags: [commands]
+      operationId: codeBatchCreate
+      summary: Issue a Code batch of one-time Bag codes
+      description: |
+        Owner only, on every plan (ADR-0022). Issues `count` Bag codes to be
+        printed and put into delivery and takeaway bags: a guest who opens
+        one gets 1 unit of `counter` without a Cashier
+        (`POST /guest/bag-codes/use`). All codes or none.
+
+        Checks, in this order: role (a Cashier gets `FORBIDDEN`); `programId`
+        is an active Program of the business (`VALIDATION_FAILED`,
+        `details.field: programId`); `counter` exists in it and has no `earn`
+        (`details.field: counter`); `count` is an integer from 1 to 480
+        (`details.field: count`); quota `bagCodes.max`: unused codes of the
+        `active` Code batches of the business plus `count`
+        (`QUOTA_EXCEEDED`, `details.quota`, `details.limit`).
+
+        The response is the Code batch with `links`, one
+        `<guest app>/bag?code=<code>` per unused code. The server keeps only
+        hashes, so the links are shown only here. The codes work 90 days. A
+        replay with the same `Idempotency-Key` returns the same Code batch
+        (same id and `expiresAt`) with new codes instead of the unused ones;
+        the earlier ones stop working. `links` is empty when the Code batch
+        is no longer `active`.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeBatchInput"
+      responses:
+        "200":
+          description: The Code batch with the links of its codes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeBatchLinks"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/QuotaExceeded"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /commands/codeBatch.cancel:
+    post:
+      tags: [commands]
+      operationId: codeBatchCancel
+      summary: Cancel a Code batch
+      description: |
+        Owner only (a Cashier gets `FORBIDDEN`). An unknown Code batch or one
+        of another business → `NOT_FOUND`; one that is not `active` →
+        `VALIDATION_FAILED` (`details.field: status`). Otherwise its unused
+        codes stop working at once; the units already given stay.
+      security:
+        - staffSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeBatchRef"
+      responses:
+        "200":
+          description: The cancelled Code batch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeBatch"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /commands/partnerInvite.create:
     post:
       tags: [commands]
@@ -2166,6 +2258,69 @@ paths:
                 $ref: "#/components/schemas/CardImportClaim"
         "400":
           $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /guest/bag-codes/use:
+    post:
+      tags: [guest]
+      operationId: useBagCode
+      summary: Get a unit of the counter with a Bag code
+      description: |
+        Called by the guest app on `/bag?code=<code>` (ADR-0022). Without a
+        device cookie the server creates a guest and a device and sets
+        `ncf_device`, like the first scan. The code is checked first
+        (`VALIDATION_FAILED`, `details.field: code`, `details.reason`), in
+        this order: `unknown` (no such code, also a replaced one), `used`
+        (another guest has used it; for this very guest the response is `200`
+        again and nothing changes), `cancelled`, `expired`, `program` (the
+        Program is inactive; the code works again once it is active).
+
+        Then the limits (`LIMIT_EXCEEDED`, `details.limit`,
+        `details.allowed: 0`): `carryOver` (the counter has no carry-over and
+        the balance has reached the largest reward cost); `maxPerDay` when the
+        counter has it (staff accruals plus Bag codes of the rolling 24
+        hours); otherwise `bagCodesPerDay` (5 Bag codes of the Customer on
+        this counter in the rolling 24 hours). The last two carry
+        `details.retryAfterSeconds`. `maxPerOperation` and `cooldownMinutes`
+        do not apply. A refusal changes nothing: the code stays unused, and
+        no guest, device or Customer is created.
+
+        On success, in one transaction: a missing Customer is created with the
+        Welcome Stamps of every active Program (without a register); an
+        Operation of kind `bagCode` adds 1 to the counter; `lastSeenAt` is
+        updated. No Scan, no events and no server bonuses: those come only
+        with a staff accrual (ADR-0012). Bag codes never count toward the
+        limits of staff accruals or the tier value. The response names the
+        business and lists the cards of the guest.
+      security:
+        - guestDevice: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BagCodeInput"
+      responses:
+        "200":
+          description: The business of the Bag code and the cards of the guest.
+          headers:
+            Set-Cookie:
+              description: "`ncf_device` token, when the device had none."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BagCodeUse"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "422":
+          $ref: "#/components/responses/LimitExceeded"
         "429":
           $ref: "#/components/responses/RateLimited"
         "501":
@@ -4608,7 +4763,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [accrual, welcome, redemption, adjustment, import, expiry, referral, tier, happyHour, birthday, partner, survey, offer]
+          enum: [accrual, welcome, redemption, adjustment, import, expiry, referral, tier, happyHour, birthday, partner, survey, offer, bagCode]
           description: |
             `welcome` operations are created by the server and have no `staffId`
             (ADR-0009). `import` operations are created when a guest takes a
@@ -4626,6 +4781,8 @@ components:
             ADR-0015) are written the same way with the next staff accrual
             in their program and carry its `staffId` and `registerId`.
             `offer` (Personal offer, ADR-0020) is written the same way.
+            `bagCode` (a guest used a Bag code, ADR-0022) is always 1 unit,
+            without `staffId` and `registerId`.
 
         amount:
           type: integer
@@ -4772,7 +4929,7 @@ components:
           enum: [succeeded, canceled]
     EntityKind:
       type: string
-      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|card-import|plan-payment|feedback|survey|survey-response|partner|x-[a-z][a-z0-9-]{0,31})$"
+      pattern: "^(business|location|register|staff|program|customer|segment|broadcast|operation|redemption|image|card-import|code-batch|plan-payment|feedback|survey|survey-response|partner|x-[a-z][a-z0-9-]{0,31})$"
       example: location
     Trial:
       type: object
@@ -4836,7 +4993,8 @@ components:
             queued in the rolling 7 days; `broadcasts.perCustomerPerYear` counts
             Broadcast recipients only; `images.max` counts stored images;
             `cardImports.max` (hard limit on every plan) counts waiting Card
-            imports; `partners.max` counts the Partnerships of the business
+            imports; `bagCodes.max` (hard limit on every plan) counts unused
+            Bag codes of active Code batches; `partners.max` counts the Partnerships of the business
             (free 2, trial and paid 10; over it after a downgrade the
             existing ones keep working, `partnerInvite.accept` is refused).
           additionalProperties:
@@ -5240,6 +5398,90 @@ components:
         cardImportId:
           $ref: "#/components/schemas/Id"
     CardImportClaim:
+      type: object
+      required: [businessId, cards]
+      properties:
+        businessId:
+          $ref: "#/components/schemas/Id"
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuestCard"
+    CodeBatchStatus:
+      type: string
+      enum: [active, cancelled, expired]
+      description: |
+        Computed at read time with the server time: `cancelled` once the Owner
+        has cancelled it; otherwise `expired` when `expiresAt` has passed;
+        otherwise `active`.
+    CodeBatch:
+      type: object
+      required: [id, programId, counter, status, issued, used, expiresAt, createdAt]
+      description: Bag codes the Owner issued at once for one Program. Owner only; no attrs.
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        programId:
+          $ref: "#/components/schemas/Id"
+        counter:
+          type: string
+          description: The counter that gets 1 unit per code.
+        status:
+          $ref: "#/components/schemas/CodeBatchStatus"
+        issued:
+          type: integer
+          minimum: 1
+          description: Codes in the batch.
+        used:
+          type: integer
+          minimum: 0
+          description: Codes guests have used.
+        expiresAt:
+          $ref: "#/components/schemas/Timestamp"
+        cancelledAt:
+          $ref: "#/components/schemas/Timestamp"
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+    CodeBatchLinks:
+      allOf:
+        - $ref: "#/components/schemas/CodeBatch"
+        - type: object
+          required: [links]
+          properties:
+            links:
+              type: array
+              description: "`<guest app>/bag?code=<code>` of every unused code; only in the response of `codeBatch.create`."
+              items:
+                type: string
+    CodeBatchInput:
+      type: object
+      required: [programId, counter, count]
+      additionalProperties: false
+      properties:
+        programId:
+          $ref: "#/components/schemas/Id"
+        counter:
+          type: string
+        count:
+          type: integer
+          description: 1 to 480 (checked by the server in the documented order).
+    CodeBatchRef:
+      type: object
+      required: [codeBatchId]
+      additionalProperties: false
+      properties:
+        codeBatchId:
+          $ref: "#/components/schemas/Id"
+    BagCodeInput:
+      type: object
+      required: [code]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 256
+    BagCodeUse:
       type: object
       required: [businessId, cards]
       properties:
@@ -6000,6 +6242,7 @@ components:
         - $ref: "#/components/schemas/Redemption"
         - $ref: "#/components/schemas/Image"
         - $ref: "#/components/schemas/CardImport"
+        - $ref: "#/components/schemas/CodeBatch"
         - $ref: "#/components/schemas/PlanPayment"
         - $ref: "#/components/schemas/Feedback"
         - $ref: "#/components/schemas/Survey"

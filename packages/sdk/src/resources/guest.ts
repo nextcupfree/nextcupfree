@@ -31,6 +31,12 @@ export function guest(ctx: Context) {
     /** Take a Card import with the token of its Claim link; returns its business and every card of the guest. */
     claimCardImport: (input: Body<"claimCardImport">): Promise<Ok<"claimCardImport">> =>
       t.request("POST", "/guest/card-imports/claim", { body: input }),
+    /**
+     * Use a Bag code: 1 unit of its counter without a Cashier; returns its business and every card of the guest.
+     * Pass the same `idempotencyKey` when a guest without a device repeats a call whose answer was lost.
+     */
+    useBagCode: (input: Body<"useBagCode">, o: CommandOptions = {}): Promise<Ok<"useBagCode">> =>
+      t.request("POST", "/guest/bag-codes/use", { body: input, ...(o.idempotencyKey ? { idempotencyKey: o.idempotencyKey } : {}) }),
     /** Redemption confirmation with the one-time token from the notification. */
     confirmRedemption: (redemptionId: string, input: Body<"confirmRedemption">): Promise<Ok<"confirmRedemption">> =>
       t.request("POST", `/guest/redemptions/${enc(redemptionId)}/confirm`, { body: input }),
