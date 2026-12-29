@@ -2,6 +2,7 @@ import { Spinner } from "@nextcupfree/ui";
 import { createBrowserRouter, type RouteObject } from "react-router";
 import { AccountPage } from "../features/account/index.ts";
 import { lazyAccrualControlPage } from "../features/accrual-control/index.ts";
+import { lazyCameBackPage } from "../features/came-back/index.ts";
 import { InvitePage, SignInPage, SignUpPage } from "../features/auth/index.ts";
 import { RegistersPage } from "../features/registers/index.ts";
 import { lazyFeedbackPage, lazyFeedbackStatsPage } from "../features/feedback/index.ts";
@@ -62,6 +63,7 @@ export const routes: RouteObject[] = [
               { path: "partners", lazy: async () => ({ Component: (await import("../features/partners/index.ts")).PartnersPage }) },
               { path: "reports", lazy: async () => ({ Component: (await import("../features/reports/index.ts")).ReportsPage }) },
               { path: "reports/accruals", lazy: lazyAccrualControlPage },
+              { path: "reports/came-back", lazy: lazyCameBackPage },
               { path: "reports/builder", lazy: async () => ({ Component: (await import("../features/reports/index.ts")).ReportBuilderPage }) },
               { path: "reports/builder/:reportId", lazy: async () => ({ Component: (await import("../features/reports/index.ts")).ReportBuilderPage }) },
               { path: "feedback", lazy: lazyFeedbackPage },

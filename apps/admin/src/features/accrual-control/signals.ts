@@ -1,5 +1,7 @@
 // Accrual signals: Accruals of Cashiers that the Owner may want to ask about. A signal is a reason to check,
 // not proof of a mistake. Pure functions over the rows of `load-signals.ts`.
+import { dayNumberIn } from "../../shared/day-number.ts";
+import { groupBy } from "../../shared/group-by.ts";
 
 /** Accruals of one Cashier to one Customer in one Program: this many in a day … */
 export const manyInDay = 3;
@@ -38,26 +40,6 @@ export type WithoutScanSignal = {
 };
 
 const newestFirst = (a: Accrual, b: Accrual) => b.at - a.at;
-
-function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): T[][] {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    const group = groups.get(key);
-    if (group) group.push(item);
-    else groups.set(key, [item]);
-  }
-  return [...groups.values()];
-}
-
-/** The number of the local calendar day; neighbouring days differ by one. */
-function dayNumberIn(timeZone: string): (at: number) => number {
-  const format = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "numeric", day: "numeric" });
-  return (at) => {
-    const parts = Object.fromEntries(format.formatToParts(at).map((p) => [p.type, Number(p.value)]));
-    return Date.UTC(parts["year"] ?? 0, (parts["month"] ?? 1) - 1, parts["day"] ?? 1) / (24 * 60 * minuteMs);
-  };
-}
 
 /** Many Accruals of one Cashier to one Customer, the most first. */
 export function findManyToOne(accruals: readonly Accrual[], timeZone: string): ManyToOneSignal[] {

@@ -43,6 +43,7 @@ export function ReportsPage() {
       <h1>{t("reports.title")}</h1>
       <Stack direction="row" gap={3} wrap>
         <Link to="/reports/builder">{builder ? t("reports.builderLink") : `${t("reports.builderLink")} 🔒`}</Link>
+        <Link to="/reports/came-back">{t("reports.cameBackLink")}</Link>
         <Link to="/reports/accruals">{t("reports.accrualsLink")}</Link>
         <Link to="/feedback/stats">{t("reports.feedbackLink")}</Link>
       </Stack>

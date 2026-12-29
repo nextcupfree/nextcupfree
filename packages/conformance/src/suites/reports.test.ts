@@ -148,6 +148,43 @@ describe("reports", () => {
       expect(Math.abs(instant(rows[0]?.[2]) - lookedUpAt.getTime())).toBeLessThan(5000);
     }));
 
+  it("returns single Broadcast and Reminder notifications with their Customer and sending time", (ctx) =>
+    skipIfNotImplemented(ctx, async () => {
+      w = await world(exampleProgram({ welcome: 1 }), { planA: { features: ["broadcasts", "reminders"] } });
+      await w.ownerA.client.entities.update("program", w.a.programId, { reminders: { winBack: { afterDays: 7 } } });
+      await advanceToLocal(23, 0);
+      const customerId = await scanIn(w.a, w.guest);
+      await makePushReady(w.guest, w.a.businessId);
+
+      // Sent in quiet hours: the time of the row is the delivery at 09:00, not the moment of `broadcast.send`.
+      const segment = (await w.ownerA.client.entities.create("segment", { name: "Все клиенты", query: { dataset: "customers", filters: [] } })) as Segment;
+      const draft = (await w.ownerA.client.entities.create("broadcast", { title: "Новое меню", body: "Тыквенный латте", segmentId: segment.id })) as Broadcast;
+      await w.ownerA.client.commands.broadcastSend({ broadcastId: draft.id });
+      const single = { dataset: "notifications", measures: ["min:createdAt"] } as const;
+      const broadcasts = () =>
+        query(w.ownerA, { ...single, measures: [...single.measures], dimensions: ["id", "customerId", "broadcastId"], filters: [{ field: "kind", op: "eq", value: "broadcast" }] });
+      expect((await broadcasts()).rows).toEqual([]);
+      const morning = await advanceToLocal(9, 1);
+      await waitForNotifications(customerId, 1, "broadcast");
+      const { rows } = await broadcasts();
+      expect(rows.map((r) => [r[1], r[2]])).toEqual([[customerId, draft.id]]);
+      expect(Math.abs(instant(rows[0]?.[3]) - morning.getTime())).toBeLessThan(10_000);
+
+      await advance(8 * day);
+      const week = await advanceToLocal(12, 0);
+      await waitForNotifications(customerId, 1, "reminder.winBack");
+      const reminders = await query(w.ownerA, {
+        ...single,
+        measures: [...single.measures],
+        dimensions: ["id", "customerId", "kind"],
+        filters: [{ field: "kind", op: "in", value: ["reminder.almostThere", "reminder.rewardWaiting", "reminder.winBack", "reminder.expiring", "reminder.birthday"] }],
+      });
+      expect(reminders.rows.map((r) => [r[1], r[2]])).toEqual([[customerId, "reminder.winBack"]]);
+      const sentAt = instant(reminders.rows[0]?.[3]);
+      expect(sentAt).toBeGreaterThan(morning.getTime());
+      expect(sentAt).toBeLessThan(week.getTime() + 10_000);
+    }));
+
   it("returns one row without dimensions, also on no data", (ctx) =>
     skipIfNotImplemented(ctx, async () => {
       const r = await query(w.ownerA, { dataset: "operations", measures: ["count", "sum:amount", "max:createdAt"], filters: [{ field: "kind", op: "eq", value: "redemption" }] });

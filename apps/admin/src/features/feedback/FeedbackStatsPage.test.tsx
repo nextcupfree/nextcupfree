@@ -6,6 +6,8 @@ import type { Query } from "../../shared/types.ts";
 import { cashier, cashierSession, errorBody, fakeServer, location, ownerSession, renderApp, sessionWithFeatures, type Reply } from "../../test-utils.tsx";
 
 const day = 24 * 60 * 60 * 1000;
+/** One moment for all answers: the page joins the hours of two queries by their exact time. */
+const at = new Date(Date.now() - day).toISOString();
 const has = (q: Query, field: string, op?: string) => Boolean(q.filters?.some((f) => f.field === field && (!op || f.op === op)));
 const previous = (q: Query) => has(q, "createdAt", "lt");
 
@@ -19,7 +21,6 @@ function rowsOf(q: Query): unknown[][] {
   if (first === "rating") return previous(q) ? [[3, 4], [4, 4]] : [[1, 1], [3, 2], [5, 7]];
   if (first === "locationId") return [["loc_1", 5, 6], ["loc_2", 1, 5], [null, 4, 1]];
   if (first === "staffId") return [["stf_cashier", 5, 5], ["stf_gone", 2, 6]];
-  const at = new Date(Date.now() - day).toISOString();
   return has(q, "rating") ? [[at, 3]] : [[at, 10, 42]];
 }
 
