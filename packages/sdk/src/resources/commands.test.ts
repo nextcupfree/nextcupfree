@@ -81,6 +81,18 @@ describe("commands.cardImportLink", () => {
   });
 });
 
+describe("guest.useBagCode", () => {
+  it("posts the code with the given key", async () => {
+    const f = fakeFetch([json(200, { businessId: "biz_1", cards: [] })]);
+    const c = createClient({ baseUrl: base, fetch: f.fetch });
+    const out = await c.guest.useBagCode({ code: "abc" }, { idempotencyKey: "key-bag-1" });
+    expect(f.calls[0]?.url).toBe(`${base}/guest/bag-codes/use`);
+    expect(JSON.parse(String(f.calls[0]?.init.body))).toEqual({ code: "abc" });
+    expect(header(f.calls[0], "Idempotency-Key")).toBe("key-bag-1");
+    expect(out.businessId).toBe("biz_1");
+  });
+});
+
 describe("guest.claimCardImport", () => {
   it("posts the token and returns the business and the cards", async () => {
     const f = fakeFetch([json(200, { businessId: "biz_1", cards: [] })]);
