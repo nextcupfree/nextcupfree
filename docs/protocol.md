@@ -2,7 +2,7 @@
 
 # Протокол v0.1 — черновик
 
-> **Статус: v0.1 (`0.1.5`), контракт закреплён.** Транспорт: REST + SSE. Весь протокол формально описан в [`packages/protocol/openapi/openapi.yaml`](../packages/protocol/openapi/openapi.yaml), документы вне HTTP — в [`packages/protocol/schemas`](../packages/protocol/schemas). Сервер реализует весь контракт. Этот документ задаёт смысл протокола.
+> **Статус: v0.1 (`0.1.6`), контракт закреплён.** Транспорт: REST + SSE. Весь протокол формально описан в [`packages/protocol/openapi/openapi.yaml`](../packages/protocol/openapi/openapi.yaml), документы вне HTTP — в [`packages/protocol/schemas`](../packages/protocol/schemas). Сервер реализует весь контракт. Этот документ задаёт смысл протокола.
 
 ## Общее
 
@@ -33,7 +33,7 @@
 
 `GET /meta` → 
 ```json
-{ "protocol": "0.1.5", "supports": ">=0.1.0 <0.2.0", "vapidPublicKey": "B...", "limits": { "queryMaxRows": 10000 } }
+{ "protocol": "0.1.6", "supports": ">=0.1.0 <0.2.0", "vapidPublicKey": "B...", "limits": { "queryMaxRows": 10000 } }
 ```
 
 `vapidPublicKey` есть, только когда на сервере настроены уведомления. `planOffers` — что владелец может оплатить онлайн (см. «Оплата тарифа»); нет поля или пустой список — онлайн-оплата выключена. `socialProviders` — включённые на сервере провайдеры входа (`telegram`, `yandex`, `vk`, `google`, `apple`), см. «Вход через провайдеров»; нет поля или пустой список — вход через провайдеров выключен. `walletProviders` — включённые кошельки (`apple`, `google`), см. «Карты в Wallet»; нет поля или пустой список — карты в Wallet выключены.
@@ -90,6 +90,7 @@
 | `broadcast` | `title`, `body`, `imageUrl?`, `url?`, `segmentId`, `surveyId?` (приглашение пройти опрос), `offer?: { programId, counter, amount, validDays }` (см. «Персональные предложения»), `scheduledAt?`, `status` |
 | `image` | `contentType`, `bytes`, `width`, `height`, `url` (загружается через `POST /images`, см. «Картинки и брендинг») |
 | `card-import` | `programId`, `counter`, `amount`, `label?`, `status`, `expiresAt`, `claimedAt?`, `customerId?` (создаётся командой `cardImport.create`, см. «Перенос карт») |
+| `code-batch` | `programId`, `counter`, `status`, `issued`, `used`, `expiresAt`, `cancelledAt?` (создаётся командой `codeBatch.create`, см. «Коды в пакет») |
 | `plan-payment` | `offerId`, `days`, `price`, `status`, `confirmationUrl?`, `paidFrom?`, `paidUntil?`, `staffId`, `settledAt?` (создаётся командой `planPayment.create`, см. «Оплата тарифа») |
 | `feedback` | `customerId`, `rating`, `reasons?`, `text?`, `locationId?`, `staffId?`, `readAt?`, `resolvedAt?`, `note?` (отзыв гостя владельцу, см. «Отзывы владельцу») |
 | `survey` | `title`, `questions`, `status: draft\|active\|closed`, `showAfterAccrual`, `reward?`, `responses`, `activatedAt?`, `closedAt?` (опрос, см. «Опросы») |
@@ -199,6 +200,8 @@ DELETE /entity-schemas/{kind}
 | `broadcast.send` `{broadcastId}` | Owner | проверяет функцию тарифа, квоты, тихие часы и согласия, ставит рассылку в очередь (см. «Рассылки») |
 | `cardImport.create` `{programId, counter, rows}` | Owner | создаёт переносы карт с личными ссылками, на любом тарифе (см. «Перенос карт») |
 | `cardImport.link` `{cardImportId}` | Owner | выдаёт переносу новую ссылку на 90 дней, прежняя перестаёт работать (см. «Перенос карт») |
+| `codeBatch.create` `{programId, counter, count}` | Owner | выпускает партию одноразовых кодов в пакет, на любом тарифе (см. «Коды в пакет») |
+| `codeBatch.cancel` `{codeBatchId}` | Owner | отменяет партию: неиспользованные коды перестают работать (см. «Коды в пакет») |
 | `trial.start` (без тела) | Owner | включает пробный период платного тарифа на 14 дней, один раз на бизнес; возвращает бизнес (см. «Тариф и пробный период») |
 | `planPayment.create` `{offerId}` | Owner | начинает оплату тарифа у платёжного провайдера; возвращает оплату с `confirmationUrl` (см. «Оплата тарифа») |
 | `partnerInvite.create` (без тела) | Owner | выдаёт одноразовую ссылку-приглашение партнёра на 7 дней, прежняя перестаёт работать (см. «Партнёры») |
@@ -332,6 +335,7 @@ POST /guest/recovery/passkey/login/options | /verify      восстановле
 POST /guest/recovery/email           { email } — по желанию
 POST /guest/recovery/email/verify    { token }
 POST /guest/card-imports/claim       { token } → { businessId, cards } — забрать перенос карты по ссылке
+POST /guest/bag-codes/use            { code } → { businessId, cards } — получить отметку по коду в пакет
 POST /guest/recovery/social/{provider}/start  { returnTo? } → { authorizeUrl, expiresAt } — «Привязать кабинет»
 POST /guest/recovery/social/complete { state, params } → { outcome: linked | joined, returnTo?, cards }
 DELETE /guest/recovery/social/{provider}       отвязать кабинет
@@ -357,6 +361,7 @@ DELETE /guest                        удаление данных (152-ФЗ)
 | `/?install=<token>` | `start_url` манифеста Install link (`GET /manifest/{token}`); `id` манифеста постоянный — `"/"`, иначе каждая установка станет отдельным приложением |
 | `/recover?token=<token>` | ссылка в письме восстановления; приложение передаёт токен в `POST /guest/recovery/email/verify` |
 | `/claim?token=<token>` | `claimUrl` переноса карты (Claim link); приложение передаёт токен в `POST /guest/card-imports/claim` |
+| `/bag?code=<code>` | QR-код в пакет (Bag code); приложение передаёт код в `POST /guest/bag-codes/use` |
 | `/invite?code=<code>` | Referral link гостя; приложение передаёт код в `POST /guest/referrals/accept` |
 | `/social/<provider>` | куда провайдер возвращает гостя после входа; приложение передаёт `state` и остальные параметры в `POST /guest/recovery/social/complete` |
 | `/cards/<businessId>` | ссылка «Открыть карту» на обороте карты в Wallet |
@@ -650,6 +655,73 @@ GET  /images/{imageId}   байты картинки, без входа
 
 Ответ — `{ "businessId": "biz_…", "cards": [...] }`: бизнес переноса и все карты гостя; приложение сразу открывает карту этого бизнеса. Перенос меняет баланс, поэтому начинает новый повод для напоминаний. Отзыв после переноса не предлагается: его просит только начисление на кассе.
 
+## Коды в пакет
+
+**Bag code** (код в пакет) — одноразовый QR-код на бумаге, который кладут в пакет с доставкой или заказом навынос. Гость сканирует его и получает одну отметку без кассира ([ADR-0022](adr/0022-bag-codes.md)). Владелец выпускает коды партиями — **Code batch** (партия кодов) — и сразу печатает. Доступно на любом тарифе.
+
+```json
+{ "id": "cbt_01J…", "programId": "prg_01J…", "counter": "stamps", "status": "active",
+  "issued": 24, "used": 3, "expiresAt": "2027-03-29T10:00:00Z", "createdAt": "2026-12-29T10:00:00Z",
+  "links": ["https://nextcupfree.com/bag?code=…"] }
+```
+
+| Поле | Что значит |
+|---|---|
+| `programId`, `counter` | куда добавляются отметки; один код — одна единица счётчика |
+| `status` | `active` — коды работают; `cancelled` — партию отменил владелец; `expired` — `expiresAt` прошёл. Считается в момент чтения по времени сервера |
+| `issued`, `used` | сколько кодов выпущено и сколько использовано |
+| `expiresAt` | до какого времени работают коды: 90 дней от выпуска |
+| `cancelledAt` | когда партию отменили |
+| `links` | ссылки неиспользованных кодов; только в ответе `codeBatch.create` |
+
+Партии видит только Owner (кассиру — `FORBIDDEN`): `GET /entities/code-batch` с фильтрами по `status`, `programId` и `createdAt`, `GET /entities/code-batch/{id}`. Создать, изменить или удалить партию через CRUD нельзя (`FORBIDDEN`), attrs у неё нет.
+
+### Выпуск и отмена
+
+`POST /commands/codeBatch.create` `{ programId, counter, count }` проверяет по порядку:
+
+1. роль: только Owner, кассиру — `FORBIDDEN`;
+2. `programId` — активная программа этого бизнеса (`VALIDATION_FAILED`, `details.field: "programId"`);
+3. `counter` есть в программе и у него нет кэшбэка `earn` (`details.field: "counter"`);
+4. `count` — целое от 1 до 480 (`details.field: "count"`);
+5. квота `bagCodes.max`: неиспользованные коды действующих партий бизнеса вместе с новыми (`QUOTA_EXCEEDED`, `details.quota`, `details.limit`). Использованные, отменённые и истёкшие коды не считаются.
+
+Ответ — партия с `links`. Сервер хранит только хеши кодов, поэтому ссылки видны только в этом ответе: админка сразу предлагает их напечатать. **Повтор** с тем же `Idempotency-Key` возвращает ту же партию (те же `id` и `expiresAt`) с новыми кодами вместо неиспользованных, прежние перестают работать. Если партия уже не `active`, `links` пустой.
+
+`POST /commands/codeBatch.cancel` `{ codeBatchId }`: чужая или неизвестная партия — `NOT_FOUND`, партия не `active` — `VALIDATION_FAILED` (`details.field: "status"`). Иначе неиспользованные коды сразу перестают работать, а выданные отметки остаются.
+
+### Как гость использует код
+
+Гость открывает `/bag?code=<code>`, приложение вызывает `POST /guest/bag-codes/use` `{ code }`. Если у устройства нет cookie, сервер создаёт гостя и устройство, как при первом скане. Проверки по порядку, ошибка кода — `VALIDATION_FAILED`, `details.field: "code"`, `details.reason`:
+
+| `reason` | Когда |
+|---|---|
+| `unknown` | кода нет: неверный или заменённый повтором выпуска |
+| `used` | код использовал другой гость. Если его использовал этот же гость, ответ снова `200`, ничего не меняется |
+| `cancelled` | партия отменена |
+| `expired` | `expiresAt` прошёл |
+| `program` | программа выключена; после включения код снова работает |
+
+Дальше — лимиты, ошибка `LIMIT_EXCEEDED` с `details.limit` и `details.allowed: 0`:
+
+1. `carryOver` — на карте нет места: `carryOver` счётчика выключен, и баланс уже равен стоимости самой дорогой награды;
+2. `maxPerDay` — в программе задан `maxPerDay`, и начисления сотрудников вместе с кодами за последние 24 часа его исчерпали;
+3. `bagCodesPerDay` — `maxPerDay` не задан, и клиент уже использовал 5 кодов на этот счётчик за последние 24 часа.
+
+У двух последних есть `details.retryAfterSeconds`. `maxPerOperation` и `cooldownMinutes` не проверяются. **Отказ ничего не меняет:** код не тратится, гость, устройство и клиент не создаются.
+
+Успех, одной транзакцией:
+
+- клиента в этом бизнесе нет — он создаётся с приветственными отметками всех активных программ, как при первом скане, но без кассы;
+- к счётчику добавляется Operation `bagCode` на 1, без `staffId` и `registerId`;
+- `lastSeenAt` клиента обновляется; скан не создаётся, и касса ничего не получает;
+- бонусов сервера нет: уровень, счастливые часы, день рождения, приглашение, партнёр, опрос и персональное предложение ждут начисления сотрудника. Значение уровня и лимиты начислений сотрудника коды не считают;
+- код становится использованным.
+
+Ответ — `{ "businessId": "biz_…", "cards": [...] }`: бизнес кода и все карты гостя; приложение сразу открывает карту этого бизнеса. Код меняет баланс, поэтому начинает новый повод для напоминаний. Отзыв после кода не предлагается.
+
+После `DELETE /guest` код остаётся использованным, но связь с клиентом стирается.
+
 ## Квоты (проверяет сервер)
 
 | Квота | Бесплатно |
@@ -662,6 +734,7 @@ GET  /images/{imageId}   байты картинки, без входа
 | `attrs.maxBytes` | 4096 |
 | `images.max` (картинок у бизнеса, загрузка требует `branding`) | 20 |
 | `cardImports.max` (ожидающих переносов карт у бизнеса, жёсткий предел для всех тарифов) | 10 000 |
+| `bagCodes.max` (неиспользованных кодов в пакет у бизнеса, жёсткий предел для всех тарифов) | 5000 |
 | `partners.max` (партнёрств у бизнеса; на платном и пробном тарифе — 10) | 2 |
 
 Нет квоты в тарифе — нет и ограничения. Квоты рассылок действуют, только когда в тарифе есть `broadcasts`. Квоты рассылок — по скользящим 365 и 7 дням. Получатель учитывается в момент постановки рассылки в очередь, отменённые рассылки не считаются. Недельный предел считает и напоминания (см. «Напоминания»), годовая квота — только рассылки.
@@ -774,11 +847,11 @@ GET  /images/{imageId}   байты картинки, без входа
 - `welcome` — сколько приветственных отметок (Welcome Stamp) сервер начисляет новому клиенту при первом скане ([ADR-0009](adr/0009-welcome-stamps.md)); `0` или нет поля — не начисляет. Отметки получает только клиент, созданный этим сканом, по каждой активной программе, действующей в точке кассы. Должно быть меньше самой дешёвой награды этого счётчика. В журнале это Operation вида `welcome` без сотрудника.
 - `carryOver` — можно ли копить сверх стоимости награды (по умолчанию `false`). Если `false` и у счётчика есть награды, баланс не может превысить самую дорогую из них: начисление сверх этого отклоняется с `LIMIT_EXCEEDED`, `limit: "carryOver"`, а `allowed` говорит, сколько ещё можно начислить. Начисление не урезается.
 
-Лимиты проверяются по порядку `maxPerOperation` → `carryOver` → `cooldownMinutes` → `maxPerDay`, в ответе — первое нарушение. `maxPerOperation`, `maxPerDay` и `cooldownMinutes` считают только начисления сотрудников (`accrual`), приветственные отметки в них не входят.
+Лимиты проверяются по порядку `maxPerOperation` → `carryOver` → `cooldownMinutes` → `maxPerDay`, в ответе — первое нарушение. `maxPerOperation`, `maxPerDay` и `cooldownMinutes` считают только начисления сотрудников (`accrual`), приветственные отметки в них не входят. Отметка по коду в пакет проверяется по своим правилам (см. «Коды в пакет»).
 
 **Новая карта после награды** начинается всегда: списание вычитает стоимость награды, и карта продолжается с остатка (без переноса — с нуля). Отдельной настройки нет.
 
-Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка), `import` (перенос карты: гость забрал отметки по Claim link), `expiry` (сгорание баланса, пишет сервер), `tier` (бонус уровня), `happyHour` (бонус счастливых часов), `birthday` (подарок ко дню рождения), `referral` (бонус за приглашение друга), `partner` (бонус от партнёра), `survey` (награда за опрос) и `offer` (бонус по персональному предложению) — их сервер пишет вместе с начислением сотрудника ([ADR-0012](adr/0012-server-bonuses.md), [ADR-0013](adr/0013-happy-hours-birthday.md), [ADR-0014](adr/0014-surveys.md), [ADR-0015](adr/0015-partners.md), [ADR-0020](adr/0020-personal-offers.md)). Лимиты `maxPerOperation`, `maxPerDay`, `cooldownMinutes` и значение уровня считают только `accrual`. У `adjustment` есть поле `reason` — причина, которую указал владелец. У `import` `staffId` — владелец, создавший перенос, кассы нет. У `expiry` нет ни сотрудника, ни кассы. У начисления за чек и у списания скидкой есть `receiptAmount`.
+Виды Operation: `accrual` (начисление сотрудника), `welcome` (приветственные отметки), `redemption` (списание), `adjustment` (ручная корректировка), `import` (перенос карты: гость забрал отметки по Claim link), `bagCode` (отметка по коду в пакет), `expiry` (сгорание баланса, пишет сервер), `tier` (бонус уровня), `happyHour` (бонус счастливых часов), `birthday` (подарок ко дню рождения), `referral` (бонус за приглашение друга), `partner` (бонус от партнёра), `survey` (награда за опрос) и `offer` (бонус по персональному предложению) — их сервер пишет вместе с начислением сотрудника ([ADR-0012](adr/0012-server-bonuses.md), [ADR-0013](adr/0013-happy-hours-birthday.md), [ADR-0014](adr/0014-surveys.md), [ADR-0015](adr/0015-partners.md), [ADR-0020](adr/0020-personal-offers.md)). Лимиты `maxPerOperation`, `maxPerDay`, `cooldownMinutes` и значение уровня считают только `accrual`. У `adjustment` есть поле `reason` — причина, которую указал владелец. У `import` `staffId` — владелец, создавший перенос, кассы нет. У `expiry` и `bagCode` нет ни сотрудника, ни кассы. У начисления за чек и у списания скидкой есть `receiptAmount`.
 
 ## Баллы, чеки и сгорание
 
