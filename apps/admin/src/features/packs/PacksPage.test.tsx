@@ -10,6 +10,7 @@ function server(extra: Record<string, Handler> = {}) {
   return fakeServer({
     "GET /entities/pack-type": () => ({ body: { items: [packType({ id: "pkt_off", title: "Старый", active: false }), packType()] } }),
     "GET /entities/prepaid-pack": () => ({ body: { items: [prepaidPack(), prepaidPack({ id: "ppk_2", status: "refunded", left: 0, refundAmount: 50000 })] } }),
+    "GET /entities/prepaid-pack/ppk_1": () => ({ body: prepaidPack() }),
     "GET /entities/customer": () => ({ body: { items: [customerEntity()] } }),
     "GET /entities/staff": () => ({ body: { items: [owner(), cashier()] } }),
     "POST /query": (call) =>
@@ -105,7 +106,7 @@ describe("Prepaid packs page", () => {
     expect(closed?.textContent).toContain("Refunded 500 ₽");
     expect(within(closed as HTMLElement).queryByRole("button")).toBeNull();
     await userEvent.click(within(active as HTMLElement).getByRole("button", { name: "Refund" }));
-    const amount = screen.getByLabelText(/^Refund amount/) as HTMLInputElement;
+    const amount = (await screen.findByLabelText(/^Refund amount/)) as HTMLInputElement;
     expect(amount.value).toBe("1120");
     await userEvent.clear(amount);
     await userEvent.type(amount, "1601");
@@ -122,5 +123,69 @@ describe("Prepaid packs page", () => {
     expect(await screen.findByText("Refunded 1,000 ₽")).toBeTruthy();
     expect(s.find("POST /commands/pack.refund")[0]?.body).toEqual({ packId: "ppk_1", amount: 100000 });
     await waitFor(() => expect(s.find("POST /query").length).toBeGreaterThan(queries));
+  });
+
+  /** The answers of `GET /entities/prepaid-pack/ppk_1` in turn; the last one repeats. */
+  const packNow = (...answers: ReturnType<typeof prepaidPack>[]): Record<string, Handler> => {
+    let asked = 0;
+    return {
+      "GET /entities/prepaid-pack/ppk_1": () => ({ body: answers[Math.min(asked++, answers.length - 1)] }),
+      "POST /commands/pack.refund": () => ({ body: { pack: prepaidPack({ status: "refunded", left: 0, refundAmount: 80000 }), entry: {} } }),
+    };
+  };
+  const fewer = prepaidPack({ left: 5, suggestedRefund: 80000 });
+  const usedUp = prepaidPack({ left: 0, status: "used" });
+  const openRefund = async () => {
+    const [row] = await rowsOf("Packs sold");
+    await userEvent.click(within(row as HTMLElement).getByRole("button", { name: "Refund" }));
+  };
+  const confirmRefund = async () => {
+    await userEvent.click(screen.getByRole("button", { name: "Record the refund" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Record" }));
+  };
+
+  it("suggests the refund for what is left now, not when the list was loaded", async () => {
+    await open(server(packNow(fewer)));
+    await openRefund();
+    expect(((await screen.findByLabelText(/^Refund amount/)) as HTMLInputElement).value).toBe("800");
+    expect((await rowsOf("Packs sold"))[0]?.textContent).toContain("5 of 10");
+  });
+
+  it("does not record an amount for servings given out while the form was open", async () => {
+    const s = await open(server(packNow(prepaidPack(), fewer)));
+    await openRefund();
+    const amount = (await screen.findByLabelText(/^Refund amount/)) as HTMLInputElement;
+    expect(amount.value).toBe("1120");
+    await confirmRefund();
+    expect(await screen.findByText(/servings left have changed/)).toBeTruthy();
+    expect(s.find("POST /commands/pack.refund")).toHaveLength(0);
+    expect(amount.value).toBe("800");
+    await confirmRefund();
+    await waitFor(() => expect(s.find("POST /commands/pack.refund")[0]?.body).toEqual({ packId: "ppk_1", amount: 80000 }));
+  });
+
+  it.each([
+    ["before the form opens", [usedUp]],
+    ["while the form is open", [prepaidPack(), usedUp]],
+  ])("says that the pack was closed %s", async (_when, answers) => {
+    const s = await open(server(packNow(...answers)));
+    await openRefund();
+    if (answers.length > 1) {
+      await screen.findByLabelText(/^Refund amount/);
+      await confirmRefund();
+    }
+    expect(await screen.findByText("This pack is already closed.")).toBeTruthy();
+    expect(screen.queryByLabelText(/^Refund amount/)).toBeNull();
+    expect(s.find("POST /commands/pack.refund")).toHaveLength(0);
+  });
+
+  it("does not record a refund when what is left cannot be checked", async () => {
+    let asked = 0;
+    const s = await open(server({ "GET /entities/prepaid-pack/ppk_1": () => (asked++ ? { status: 500, body: errorBody("INTERNAL") } : { body: prepaidPack() }) }));
+    await openRefund();
+    await screen.findByLabelText(/^Refund amount/);
+    await confirmRefund();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(s.find("POST /commands/pack.refund")).toHaveLength(0);
   });
 });

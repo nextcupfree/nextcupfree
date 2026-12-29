@@ -17,6 +17,7 @@ export const packsMessages = defineMessages({
     "entry.forfeit": "Остаток потерян",
     "lost.title": "Вы потеряете оплаченные порции. Сначала заберите их или попросите заведение вернуть деньги:",
     "lost.item": "{business}: {title}, осталось {left}",
+    "lost.unknown": "Не удалось проверить, остались ли у вас оплаченные порции. Если вы покупали абонемент, проверьте остаток, когда появится связь: после удаления его не вернуть.",
   },
   en: {
     "packs.title": "Prepaid packs",
@@ -33,6 +34,7 @@ export const packsMessages = defineMessages({
     "entry.forfeit": "Lost",
     "lost.title": "You will lose servings you have paid for. Collect them or ask the business for a refund first:",
     "lost.item": "{business}: {title}, {left} left",
+    "lost.unknown": "We could not check whether you have paid servings left. If you bought a prepaid pack, check it once you are back online: it cannot be restored after the deletion.",
   },
   kk: {
     "packs.title": "Абонементтер",
@@ -49,6 +51,7 @@ export const packsMessages = defineMessages({
     "entry.forfeit": "Қалдық жоғалды",
     "lost.title": "Ақшасы төленген порцияларды жоғалтасыз. Алдымен оларды алыңыз немесе мекемеден ақшаны қайтаруды сұраңыз:",
     "lost.item": "{business}: {title}, қалғаны {left}",
+    "lost.unknown": "Ақшасы төленген порцияларыңыз қалған-қалмағанын тексере алмадық. Абонемент сатып алған болсаңыз, байланыс пайда болғанда қалдықты тексеріңіз: жойғаннан кейін оны қайтару мүмкін емес.",
   },
   uz: {
     "packs.title": "Abonementlar",
@@ -65,6 +68,7 @@ export const packsMessages = defineMessages({
     "entry.forfeit": "Qoldiq yoʻqotildi",
     "lost.title": "Toʻlangan porsiyalarni yoʻqotasiz. Avval ularni oling yoki muassasadan pulni qaytarishni soʻrang:",
     "lost.item": "{business}: {title}, qoldi {left}",
+    "lost.unknown": "Toʻlangan porsiyalaringiz qolgan-qolmaganini tekshirib boʻlmadi. Abonement sotib olgan boʻlsangiz, aloqa paydo boʻlganda qoldiqni tekshiring: oʻchirilgandan keyin uni qaytarib boʻlmaydi.",
   },
   de: {
     "packs.title": "Mehrfachkarten",
@@ -81,5 +85,6 @@ export const packsMessages = defineMessages({
     "entry.forfeit": "Rest verfallen",
     "lost.title": "Sie verlieren bereits bezahlte Portionen. Holen Sie sie vorher ab oder bitten Sie den Betrieb um Erstattung:",
     "lost.item": "{business}: {title}, noch {left}",
+    "lost.unknown": "Wir konnten nicht prüfen, ob Sie noch bezahlte Portionen haben. Wenn Sie eine Mehrfachkarte gekauft haben, sehen Sie nach, sobald Sie wieder online sind: Nach dem Löschen lässt sie sich nicht wiederherstellen.",
   },
 });

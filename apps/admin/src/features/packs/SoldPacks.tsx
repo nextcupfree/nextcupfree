@@ -1,5 +1,5 @@
 import type { Client } from "@nextcupfree/sdk";
-import { Button, Field, Spinner, Stack, useFormatters, useLocale, useT } from "@nextcupfree/ui";
+import { Button, Field, Notice, Spinner, Stack, useFormatters, useLocale, useT } from "@nextcupfree/ui";
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useSdk } from "../../app/sdk-context.tsx";
@@ -10,6 +10,7 @@ import { formatRubles } from "../../shared/money.ts";
 import type { PackStatus, PrepaidPack } from "../../shared/types.ts";
 import { useLoad } from "../../shared/useLoad.ts";
 import { loadNames } from "../reports/index.ts";
+import { loadPack } from "./load-pack.ts";
 import { packsMessages } from "./messages.ts";
 import { RefundForm } from "./RefundForm.tsx";
 
@@ -49,8 +50,39 @@ export function SoldPacks({ onRefunded }: { onRefunded: () => void }) {
   const loadStaff = useCallback(async () => (await loadNames(sdk, ["staff"])).staff, [sdk]);
   const staff = useLoad(loadStaff, "pack sellers");
   const [refunding, setRefunding] = useState<string | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const [openError, setOpenError] = useState<unknown>(null);
+  const [closed, setClosed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<unknown>(null);
+
+  const replace = (pack: PrepaidPack) => setData((data) => ({ ...data, items: data.items.map((p) => (p.id === pack.id ? pack : p)) }));
+
+  const onClosed = () => {
+    setRefunding(null);
+    setClosed(true);
+    reload();
+    onRefunded();
+  };
+
+  /** The Owner pays out what the form suggests, so it opens with the servings left now. */
+  const openRefund = async (id: string) => {
+    setOpening(id);
+    setRefunding(null);
+    setOpenError(null);
+    setClosed(false);
+    try {
+      const pack = await loadPack(sdk, id);
+      if (pack.status !== "active") return onClosed();
+      replace(pack);
+      setRefunding(id);
+    } catch (cause) {
+      if (import.meta.env.DEV) console.warn("[admin] pack to refund failed", protocolCode(cause));
+      setOpenError(cause);
+    } finally {
+      setOpening(null);
+    }
+  };
 
   const more = async ({ listId, nextCursor }: SoldList) => {
     if (!nextCursor) return;
@@ -88,6 +120,8 @@ export function SoldPacks({ onRefunded }: { onRefunded: () => void }) {
               value={status ?? ""}
               onChange={(event) => {
                 setRefunding(null);
+                setOpenError(null);
+                setClosed(false);
                 setSearch(event.target.value ? { status: event.target.value } : {}, { replace: true });
               }}
             >
@@ -103,16 +137,19 @@ export function SoldPacks({ onRefunded }: { onRefunded: () => void }) {
         {state.status === "loading" ? <Spinner /> : null}
         {state.status === "error" ? <ErrorNotice error={state.error} onRetry={reload} /> : null}
         {state.status === "ready" && state.data.items.length === 0 ? <p className="ncf-muted">{t("sold.empty")}</p> : null}
+        {closed ? <Notice tone="warning">{t("refuse.closed")}</Notice> : null}
+        {openError ? <ErrorNotice error={openError} /> : null}
         {chosen ? (
           <RefundForm
             key={chosen.id}
             pack={chosen}
             onDone={(pack) => {
               setRefunding(null);
-              setData((data) => ({ ...data, items: data.items.map((p) => (p.id === pack.id ? pack : p)) }));
+              replace(pack);
               onRefunded();
             }}
-            onStale={reload}
+            onChanged={replace}
+            onClosed={onClosed}
             onCancel={() => setRefunding(null)}
           />
         ) : null}
@@ -143,7 +180,7 @@ export function SoldPacks({ onRefunded }: { onRefunded: () => void }) {
                     <td>{seller(pack.staffId)}</td>
                     <td>
                       {pack.status === "active" ? (
-                        <Button variant="ghost" onClick={() => setRefunding(pack.id)}>
+                        <Button variant="ghost" loading={opening === pack.id} disabled={opening !== null} onClick={() => void openRefund(pack.id)}>
                           {t("sold.refund")}
                         </Button>
                       ) : null}

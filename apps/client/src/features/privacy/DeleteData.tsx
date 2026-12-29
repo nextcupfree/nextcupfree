@@ -16,7 +16,10 @@ export function DeleteData() {
   const sdk = useSdk();
   const navigate = useNavigate();
   const { dispatch } = useCardsActions();
-  const { cards } = useCards();
+  const { status, cards, complete, stale, saved } = useCards();
+  // Paid servings are lost with the data: the guest decides after the cards arrive, or knows that they did not.
+  const waiting = !complete && !stale && status !== "error";
+  const known = Object.values({ ...saved, ...cards });
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -43,10 +46,10 @@ export function DeleteData() {
           {confirming ? (
             <Notice tone="warning">
               <Stack gap={2} align="start">
-                <PacksLost cards={Object.values(cards)} />
+                <PacksLost cards={known} unknown={!complete && !waiting} />
                 <span>{t("delete.confirm")}</span>
                 <Stack direction="row" gap={2} wrap>
-                  <Button variant="danger" loading={busy} onClick={() => void erase()}>
+                  <Button variant="danger" loading={busy || waiting} onClick={() => void erase()}>
                     {t("delete.yes")}
                   </Button>
                   <Button variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>
